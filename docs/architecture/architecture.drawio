@@ -1,0 +1,79 @@
+<mxfile host="drawio">
+  <diagram id="arch" name="아키텍처">
+    <mxGraphModel dx="1200" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1210" pageHeight="560" background="#ffffff" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="bg" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="0" y="0" width="1210" height="560" as="geometry" />
+        </mxCell>
+        <mxCell id="group" value="jobdama 컨테이너 (FastAPI)" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#82B366;dashed=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontStyle=1;fontColor=#4D7A3A;" vertex="1" parent="1">
+          <mxGeometry x="230" y="30" width="730" height="500" as="geometry" />
+        </mxCell>
+        <mxCell id="browser" value="&lt;b&gt;브라우저&lt;/b&gt;&lt;br&gt;링크 붙여넣기·수집 조건" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;" vertex="1" parent="1">
+          <mxGeometry x="30" y="65" width="160" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="cron" value="&lt;b&gt;스케줄러&lt;/b&gt;&lt;br&gt;cron · 작업 스케줄러&lt;br&gt;POST /api/v1/collect" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;" vertex="1" parent="1">
+          <mxGeometry x="30" y="315" width="160" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="routes" value="&lt;b&gt;app/routes&lt;/b&gt;&lt;br&gt;화면·API" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#6C8EBF;" vertex="1" parent="1">
+          <mxGeometry x="250" y="60" width="170" height="320" as="geometry" />
+        </mxCell>
+        <mxCell id="service" value="&lt;b&gt;JobService&lt;/b&gt;&lt;br&gt;URL 정규화·중복 조회·직렬 처리" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#6C8EBF;" vertex="1" parent="1">
+          <mxGeometry x="480" y="60" width="200" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="runner" value="&lt;b&gt;CollectRunner&lt;/b&gt;&lt;br&gt;검색 목록 수집·조건 선별" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#6C8EBF;" vertex="1" parent="1">
+          <mxGeometry x="480" y="310" width="200" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="data" value="&lt;b&gt;data/&lt;/b&gt;&lt;br&gt;수집 조건·마지막 결과" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=10;fillColor=#F5F5F5;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="480" y="440" width="200" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="store" value="&lt;b&gt;NotionStore&lt;/b&gt;&lt;br&gt;스키마 해석·기업 연결·페이지 생성" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#6C8EBF;" vertex="1" parent="1">
+          <mxGeometry x="740" y="60" width="200" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="collector" value="&lt;b&gt;Collector&lt;/b&gt;&lt;br&gt;httpx → Playwright 재시도&lt;br&gt;사이트별·범용 파서" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#6C8EBF;" vertex="1" parent="1">
+          <mxGeometry x="740" y="190" width="200" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="notion" value="&lt;b&gt;노션 API&lt;/b&gt;&lt;br&gt;채용 지원 관리 DB&lt;br&gt;관심 기업 리스트 DB" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=10;fillColor=#F5F5F5;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="50" width="180" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="sites" value="&lt;b&gt;채용 사이트&lt;/b&gt;&lt;br&gt;사람인·잡코리아·원티드&lt;br&gt;인크루트·점핏·그리팅&lt;br&gt;자소설닷컴·캐치&lt;br&gt;기업 자체 채용 사이트" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="190" width="180" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeColor=#333333;entryX=0;entryY=0.109;" edge="1" parent="1" source="browser" target="routes">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeColor=#333333;entryX=0;entryY=0.89;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="cron" target="routes">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="링크 저장" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeColor=#333333;exitX=1;exitY=0.109;entryX=0;entryY=0.5;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="routes" target="service">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" value="자동 수집" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeColor=#333333;exitX=1;exitY=0.89;entryX=0;entryY=0.5;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="routes" target="runner">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" value="run_one" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeColor=#333333;exitX=0.2;exitY=0;entryX=0.2;entryY=1;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="runner" target="service">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeColor=#333333;exitX=0.5;exitY=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="runner" target="data">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeColor=#333333;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="service" target="store">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeColor=#333333;exitX=0.7;exitY=1;entryX=0;entryY=0.5;" edge="1" parent="1" source="service" target="collector">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeColor=#333333;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="store" target="notion">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e10" value="공고 페이지" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeColor=#333333;exitX=1;exitY=0.5;entryX=0;entryY=0.21;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="collector" target="sites">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e11" value="검색 목록 (호스트당 1.0~1.5초 간격)" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeColor=#333333;exitX=1;exitY=0.5;entryX=0;entryY=0.816;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="runner" target="sites">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
