@@ -17,7 +17,7 @@
 <a class="skip-link" href="#settings-form">담기 조건으로 건너뛰기</a>
 <a class="skip-link" href="#collect-run">담기 실행으로 건너뛰기</a>
 <header class="topbar">
-  <a class="brand" href="/" aria-label="잡담아 홈"><span class="brand-name">잡담아</span></a>
+  <a class="brand" href="/" aria-label="잡담아 홈"><img class="brand-logo" src="/static/logo.svg" alt="" width="44" height="44"><span class="brand-name">잡담아</span></a>
   <nav class="nav" aria-label="주 메뉴"><a href="/">공고 담기</a><a href="/collect" aria-current="page">자동 담기</a></nav>
   <div class="status-wrap">
     <button class="status-button{% if notion_ready %} connected{% endif %}" id="status-button" data-connected="{{ 'true' if notion_ready else 'false' }}" aria-expanded="false"{% if notion_ready %} aria-haspopup="dialog" aria-controls="connection-popover"{% endif %}><span class="dot"></span><span id="status-label">{% if notion_ready %}Notion 연결됨{% else %}Notion 미연결{% endif %}</span><span class="chevron" aria-hidden="true">⌄</span></button>

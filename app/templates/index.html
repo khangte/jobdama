@@ -13,7 +13,7 @@
 <body>
 <a class="skip-link" href="#url">공고 입력으로 건너뛰기</a>
 <header class="topbar">
-  <a class="brand" href="/" aria-label="잡담아 홈"><span class="brand-name">잡담아</span></a>
+  <a class="brand" href="/" aria-label="잡담아 홈"><img class="brand-logo" src="/static/logo.svg" alt="" width="44" height="44"><span class="brand-name">잡담아</span></a>
   <nav class="nav" aria-label="주 메뉴"><a href="/" aria-current="page">공고 담기</a><a href="/collect">자동 담기</a></nav><div class="status-wrap">
     <button class="status-button{% if not problems %} connected{% endif %}" id="status-button" data-connected="{{ 'false' if problems else 'true' }}" aria-expanded="false" aria-haspopup="dialog" aria-controls="{{ 'connect-dialog' if problems else 'connection-popover' }}"><span class="dot"></span><span id="status-label">{% if problems %}Notion 미연결{% else %}Notion 연결됨{% endif %}</span><span class="chevron" aria-hidden="true">⌄</span></button>
     {% if not problems %}<section class="popover" id="connection-popover" role="dialog" aria-label="Notion 연결 정보" hidden>
