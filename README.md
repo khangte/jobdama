@@ -1,251 +1,96 @@
 # jobdama
 
-채용공고 링크나 채용 사이트 검색 목록에서 공고를 수집해 노션 "채용 지원 관리 DB"에 페이지로 저장하는 로컬 웹
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.162-009688?logo=fastapi&logoColor=white)
+![httpx](https://img.shields.io/badge/httpx-0.28-1F6FEB)
+![Playwright](https://img.shields.io/badge/Playwright-1.64-2EAD33?logo=playwright&logoColor=white)
+![Notion API](https://img.shields.io/badge/Notion%20API-notion--client%203.1-000000?logo=notion&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker%20Compose-local-2496ED?logo=docker&logoColor=white)
 
-## 프로젝트 개요
+채용공고 링크나 채용 사이트 검색 목록에서 공고를 수집해, 노션 "채용 지원 관리 DB"에 같은 형식의 페이지로 저장하는 로컬 웹입니다.
 
-- 기간: 2026.11.03 ~ 진행 중
-- 목적: 여러 채용 사이트의 공고를 노션 DB 한 곳에 같은 형식으로 모으기
-- 배경: 공고마다 링크 복사 → 노션 페이지 생성 → 기업·마감일·경력 입력을 손으로 반복하던 작업을 자동화
-- 링크 저장: 붙여넣은 공고를 선별 없이 그대로 저장
-- 자동 수집: 검색 목록에서 설정한 조건에 따라 공고를 선별해 저장
-- 하지 않는 것: 직무 분류, 직무적합성 판정, 공고 요약
+공고마다 링크를 복사하고, 노션 페이지를 만들고, 기업과 마감일과 경력을 손으로 입력하던 작업을 자동화했습니다.
 
-### 한계
-
-- 직무 분류 없음: 직무·산업군 등 그 밖의 열은 비워 둠. 노션에서 직접 선택
-- 직무적합성 판정 없음: 자동 수집은 설정한 조건만 확인
-- 공고 요약 없음: 원문 구간 발췌만 저장. 못 찾은 항목은 "공고에서 확인 불가"
+**개발 기간** 2026.11 ~ 진행 중
 
 ## 아키텍처
 
 ![아키텍처](docs/architecture/architecture.png)
 
-- 원본: `docs/architecture/architecture.drawio`
-- 링크 저장: `app/routes` → `JobService` → `Collector`(수집·파싱) → `NotionStore`
-- 자동 수집: `app/routes` → `CollectRunner`(검색 목록·조건 선별) → `JobService.run_one`
-- 처리 순서: URL 검증·정규화 → 같은 URL 조회 → 수집 → 필드 추출 → 기업 조회·생성 → 페이지 생성
-- 모듈 구성
-
-| 경로                   | 역할                                                     |
-| ---------------------- | -------------------------------------------------------- |
-| `app/routes/`          | 화면·API 엔드포인트                                      |
-| `app/service.py`       | 링크 저장 흐름, 같은 URL 직렬 처리                       |
-| `app/collect_runner.py`| 자동 수집 실행·결과 저장                                 |
-| `app/collection/`      | URL 정규화, 수집기(httpx·Playwright), 검색 목록, 조건 필터 |
-| `app/parsers/`         | 사이트별 파서(`sites/`), 범용 파서, 본문 구간 추출       |
-| `app/notion/`          | DB 스키마 해석, 속성 값 생성, 페이지 본문 블록, 저장     |
-| `app/snapshot.py`      | 진단용 HTML 저장·파싱 결과 출력                          |
-
 ## 기술 스택
 
-| 구분     | 사용 기술                                  |
-| -------- | ------------------------------------------ |
-| 언어     | Python 3.12                                |
-| 웹       | FastAPI, Uvicorn, Jinja2                   |
-| 수집     | httpx, Playwright(Chromium)                |
-| 파싱     | selectolax                                 |
-| 저장     | Notion API(notion-client)                  |
-| 설정     | pydantic-settings, `.env`                  |
-| 인프라   | Docker, Docker Compose, uv                 |
-| 테스트   | pytest, pytest-asyncio, ruff               |
+| 항목 | 내용 |
+| --- | --- |
+| 웹 | Python 3.12, FastAPI, Jinja2 |
+| 수집, 파싱 | httpx, Playwright (Chromium), selectolax |
+| 저장 | Notion API (`notion-client`) |
+| 실행 환경 | Docker Compose, uv |
 
-## 주요 기능
+### 기술 선택 이유
+
+- **httpx 먼저, 실패 시 Playwright**: 대부분 서버 렌더링이라 httpx로 충분하고, 브라우저는 JS로 그리는 사이트에만 사용
+- **노션 열을 DB 스키마에서 읽어 매핑**: 열 이름을 고정하면 구성이 다른 DB를 연결할 수 없음
+- **앱 안 스케줄러 없음**: cron, 작업 스케줄러의 `curl` 호출로 충분
+
+## 기능
 
 ### 링크 저장
 
-- 입력란에 붙여넣으면(Ctrl+V) 바로 접수, 입력란 비움. 연달아 붙여넣기 가능
-- 직접 타이핑하면 Enter로 접수
-- 여러 링크를 한 번에 붙여넣으면 각각 따로 접수
-- 결과 목록은 서버 메모리에만 보관(재시작 시 비워짐, 노션 페이지는 유지)
+공고 링크를 붙여넣으면 바로 수집해 노션에 저장합니다. 같은 공고가 이미 있으면 저장하지 않고, 본문을 찾지 못한 공고(이미지형 등)는 확인된 속성만 저장합니다.
 
-| 상태      | 의미                                                                                         |
-| --------- | -------------------------------------------------------------------------------------------- |
-| 저장 완료 | 새 페이지 생성. 본문 구간도 발췌함                                                           |
-| 부분 저장 | 제목은 확인했지만 본문 구간을 못 찾음(이미지형 공고 등). 페이지 상단에 미확인 안내           |
-| 이미 있음 | 같은 공고 URL이 DB에 있어 저장하지 않음. 기존 페이지 링크 표시                               |
-| 수집 실패 | 공고 제목을 확인할 수 없음(차단, 봇 확인 화면, 404, 다른 공고로 이동, 공고가 아닌 페이지 등) |
-| 저장 실패 | 노션 조회·기업 생성·페이지 생성 실패                                                         |
-| 입력 오류 | 지원 사이트의 공고 상세 링크가 아님(목록·검색 페이지 등), 내부 주소                          |
+지원 사이트: 사람인, 잡코리아, 원티드, 인크루트, 점핏, 그리팅, 자소설닷컴, 캐치. 그 밖의 기업 채용 사이트는 범용 파서(JSON-LD, 메타, 본문 제목)로 처리합니다.
 
-### 지원 사이트
+### 자동 담기
 
-| 사이트                | 받는 링크                                                             | 수집 방법                                                           | 상태      |
-| --------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------- | --------- |
-| 사람인                | `/zf_user/jobs/view?rec_idx=`, `/zf_user/jobs/relay/view?...rec_idx=` | 공고 페이지                                                         | 확인됨    |
-| 잡코리아              | `/Recruit/GI_Read/{번호}`                                             | 공고 페이지 + 본문 페이지(`GI_Read_Comt_Ifrm?Gno=`)                 | 확인됨    |
-| 원티드                | `/wd/{번호}`                                                          | 공고 페이지 내장 데이터                                             | 확인됨    |
-| 인크루트              | `/jobdb_info/jobpost.asp?job={번호}`                                  | 공고 페이지 + 본문 페이지(`jobpostcont.asp`)                        | 확인됨    |
-| 점핏                  | `/position/{번호}`                                                    | 공고 페이지                                                         | 확인됨    |
-| 그리팅                | `{회사}.career.greetinghr.com/ko/o/{번호}`                            | 공고 페이지 내장 데이터                                             | 확인됨    |
-| 자소설닷컴            | `/recruit/{번호}`                                                     | 공고 페이지 내장 데이터 + JSON-LD                                   | 확인됨    |
-| 캐치                  | `/NCS/RecruitInfoDetails/{번호}`                                      | 공고 페이지 JSON-LD + 본문 페이지(`/controls/recruitDetail/{번호}`) | 확인됨    |
-| 기업 자체 채용 사이트 | 위에 없는 모든 http(s) 주소                                           | 범용 파서(JSON-LD, 메타, 본문 제목) + Playwright                    | 일부 확인 |
+- 사람인, 잡코리아, 원티드, 인크루트, 점핏, 캐치 검색 목록에서 사이트당 최대 20건을 가져옴
+- 마감, 근무지, 경력, 고용 형태, 제목 제외 단어, 본문 필수 단어로 걸러 저장
+- 조건은 화면 /collect에서 바꾸고 `data/collect_settings.json`에 저장
+- 차단되거나 연속으로 실패하면 그 사이트를 중단. 인크루트는 접속 인증(HTTP 520)을 요구하면 바로 중단하고 휴대폰 인증 안내 표시
 
-- "확인됨": 2026-11 실제 공고 HTML로 파서 검증(`tests/fixtures`)
-- 자소설닷컴·캐치: 브라우저 렌더링 시 추천 공고 정보가 섞여 Playwright로 다시 열지 않음(httpx 실패 시만 사용)
-- 캐치·자소설닷컴: 이미지형 공고는 부분 저장될 수 있음. 자동 수집은 캐치의 별도 본문 페이지 요청을 생략
-- 기업 자체 채용 사이트: JSON-LD 공고 정보·본문 구간·주소나 제목의 채용 관련 단어(채용, 모집, 공고, recruit, career, job 등) 중 하나가 있어야 저장
+### 노션 스키마 매핑
 
-### 자동 수집
+시작 시 DB 스키마를 읽어 열 형식과 이름 키워드로 값을 넣을 열을 정합니다. 열 이름이 달라도 연결됩니다.
 
-- 대상: 사람인·잡코리아·원티드·인크루트·점핏·캐치 6곳의 검색 목록
-- 사이트당 최대 20건(기본값)을 골라 마감·근무지·경력·고용 형태·제목 제외 단어·본문 필수 단어를 확인. 고용 형태나 본문을 확인하지 못하면 해당 조건은 건너뜀
-- 링크 붙여넣기 저장에는 선별 미적용
-- 조건: 화면 /collect 위쪽 수집 조건에서 변경, `data/collect_settings.json`에 저장, 다음 수집부터 적용
-- 마지막 결과: `data/last_collect.json`(재시작 뒤에도 유지)
-- PC가 꺼져 있으면 실행되지 않음
-
-| 용도                | 엔드포인트                         | 비고                                                        |
-| ------------------- | ---------------------------------- | ----------------------------------------------------------- |
-| 실행                | `POST /api/v1/collect`             | 본문 없으면 스케줄 실행, 실행 중이면 409, 노션 미연결이면 503 |
-| 조건 조회·저장      | `GET`·`PUT /api/v1/collect/settings` | 안 보낸 항목은 기본값                                       |
-| 마지막 결과         | `GET /api/v1/collect/last`         |                                                             |
-| 화면                | http://localhost:8765/collect      |                                                             |
-
-### 노션 저장 내용
-
-- 값을 넣을 열은 시작 시(그리고 "다시 점검" 시) DB 스키마를 읽어 결정. 열 이름은 달라도 됨
-- 형식이 하나뿐이면 그 열 사용, 아니면 이름 키워드로 선택
-- 키워드 비교: 소문자·공백 제거 뒤 포함 여부. 후보가 여러 개면 앞선 형식 우선, 그래도 여러 개면 미결정
-
-| 값        | 받는 형식(앞일수록 우선)  | 정하는 법                                         | 넣는 값                                                               | 못 정하면     |
-| --------- | ------------------------- | ------------------------------------------------- | --------------------------------------------------------------------- | ------------ |
-| 공고명    | 제목                      | DB의 제목 열                                      | `[기업명] 공고명`. 공고명 앞에 같은 기업명이 있으면 지운다            | -            |
-| 기업      | 관계형 / 텍스트 / 선택    | 관계형이 하나면 그 열, 아니면 `기업·회사·company` | 관계형: 관심 기업 리스트 DB에서 찾아 연결(없으면 새로 만듦). 그 외: 기업명 | 연결 실패    |
-| URL       | URL / 텍스트              | URL 열이 하나면 그 열, 아니면 `url·링크·link`     | 사이트별 정규화 주소(지원 사이트 표 참고). 같은 공고 조회에도 쓴다    | 연결 실패    |
-| 마감일    | 날짜 / 텍스트             | 이름에 `마감·deadline·due`                        | 날짜. 텍스트 열이면 상시·채용시 마감 같은 원문도 넣는다               | 비우고 경고  |
-| 경력      | 선택 / 다중 선택 / 텍스트 | 이름에 `경력·career·연차·experience`              | 신입 / 신입/경력 / 경력무관 / 1년 이상 / 2년 이상 / 3년 이상          | 비우고 경고  |
-| 지원 단계 | 상태 / 선택               | 상태 열이 하나면 그 열, 아니면 `단계·상태·stage·status` | `📌 시작 전` 옵션이 있으면 그것, 없으면 상태는 첫 그룹(할 일)의 첫 옵션, 선택은 첫 옵션 | 비우고 경고  |
-
-- 날짜·선택 열은 하나뿐이어도 이름에 키워드가 있어야 사용(`지원일` 열에 마감일이 들어가지 않도록)
-- 관심 기업 리스트 DB: 기업명은 제목 열, 상태는 이름에 `상태·단계·status·stage`가 들어간 상태/선택 열
-- 새 기업 상태: `⚪️ 리서치 중` 옵션이 있으면 그것, 없으면 지원 단계와 같은 규칙
-- 미결정 열은 상단 `Notion 연결됨` 정보에 표시. 열 이름에 키워드를 넣고 "다시 점검"을 누르면 반영
-- 그 밖의 열(직무, 산업군 등)은 비워 둠
-- 페이지 본문: 공고 요약(기업, 출처, 근무지, 경력 조건, 고용 형태, 마감일, 수집일), 주요 업무, 자격 요건, 우대 사항, 전형 절차, 원문 링크
-- 본문은 요약 없이 원문 구간 발췌. 못 찾은 항목은 "공고에서 확인 불가"
-
-## 핵심 기술 구현 및 개선
-
-### 기술적 의사결정
-
-| 결정 | 검토한 대안 | 이유 |
-| --- | --- | --- |
-| 규칙 처리는 웹, 직무적합성 판정은 별도 Claude routine으로 분리 | 전부 규칙으로 처리 / 웹에서 Claude API 호출 | 적합성은 단어 일치로 판정 불가. API 호출은 키 관리·비용·의존성이 늘고 routine과 중복 |
-| httpx 먼저, 실패 시 Playwright | 처음부터 Playwright | 대부분 서버 렌더링이라 httpx로 충분. 브라우저는 JS 렌더링 사이트에만 사용 |
-| 포털은 본문이 비어도 Playwright로 다시 열지 않음 | 항상 브라우저로 다시 열기 | 이미지형 공고라 다시 열어도 본문 없음. 자소설닷컴·캐치는 렌더링하면 추천 공고가 섞임 |
-| 자동 수집은 브라우저 재시도 없는 전용 수집기(동시 1건, 1.0~1.5초 간격) | 링크 저장과 같은 수집기 공유 | 봇 확인 화면을 우회하지 않고, 사이트에 주는 부하를 제한 |
-| 자동 수집용 `JobService.run_one` 별도 추가 | 기존 `submit`에 선별 인자 추가 | `submit`은 결과를 작업 목록에 넣어 수집 결과와 섞임. 링크 저장 경로는 그대로 유지 |
-| 노션 열을 이름 고정 대신 DB 스키마에서 읽어 매핑 | 열 이름을 `.env`(`PROP_*`)에 고정 | 열 구성이 다른 DB는 연결할 수 없었음 |
-| 앱 안 스케줄러 없이 cron·작업 스케줄러가 API 호출 | 앱 안 스케줄러 | 앱 안 스케줄러의 필요가 확인되지 않음. 호스트 스케줄러의 `curl` 호출로 충분 |
-
-### 동시성
-
-- 같은 URL은 조회부터 생성까지 한 번에 하나씩 처리 → 같은 링크를 연달아 붙여넣어도 페이지 하나만 생성
-- 자동 수집은 한 번에 하나만 실행(실행 중 요청은 409)
-- 자동 수집은 같은 호스트에 1.0~1.5초 간격으로 한 건씩 요청
-
-### 중복 방지
-
-- 예전에 다른 형식으로 저장된 URL(추적 파라미터가 붙은 주소, 사람인 `relay/view` 등)도 같은 공고 번호면 같은 공고로 판단
-- 자체 채용 사이트의 URL은 정규화 주소가 같으면 중복으로 판단
-- 자동 수집은 URL이 달라도 같은 기업·공고명이 있으면 중복으로 처리
-
-### 수집 안정성
-
-- httpx로 먼저 수집, 실패하면 Playwright로 한 번 더 시도
-- JS로 화면을 그리는 자체 채용 사이트는 본문이 비어도 Playwright로 다시 열기
-- 채용 포털(사람인, 잡코리아, 자소설닷컴, 캐치 등)은 이미지형 공고라 본문이 비어도 다시 열지 않음
-- httpx는 연결이 중간에 끊기면 한 번 더 요청
-
-### 보안
-
-- 자체 채용 사이트: localhost·사설 IP로 연결되는 주소 요청 차단
-- 리디렉션은 매 단계 같은 사이트 호스트인지(자체 사이트는 공개 IP인지) 확인
-- 요청한 공고 번호와 다른 공고가 열리면 수집 실패 처리
-- httpx: 리디렉션을 따라가기 전에 확인, 막힌 주소면 Playwright 재시도 안 함
-- Playwright: 첫 주소는 요청 전, 리디렉션 뒤 주소는 요청 후 확인. 서비스 워커 차단
-- 봇 확인 화면(Cloudflare, Vercel 등)은 우회하지 않고 수집 실패 처리(자동 수집은 그 사이트 중단)
-
-### 노션 저장 정합성
-
-- 페이지 생성 응답이 끊기면(시간 초과, 연결 끊김, 5xx) 같은 URL을 다시 조회, 없을 때만 한 번 재시도 → 중복 페이지 방지
-- 연결 뒤 노션 열이 바뀌어 요청이 거부되면(400 validation_error) 스키마를 다시 읽고 한 번 재시도
-- 다시 읽은 스키마에 공고명·기업·URL 열이 없으면 재시도 없이 저장 실패 처리
+| 값 | 이름 키워드 |
+| --- | --- |
+| 공고명 | 제목 열 |
+| 기업 | `기업, 회사, company` (관계형이면 관심 기업 리스트 DB에 연결) |
+| URL | `url, 링크, link` |
+| 마감일 | `마감, deadline, due` |
+| 경력 | `경력, career, 연차, experience` |
+| 지원 단계 | `단계, 상태, stage, status` |
 
 ## 실행 방법
 
 ### 노션 준비 (한 번만)
 
-웹의 `Notion 연결하기`에서도 토큰과 DB 정보를 입력할 수 있다. 서버를 재시작하면 `.env` 설정을 읽는다.
+1. https://app.notion.com/developers/connections 에서 connection 생성(API token)
+2. 토큰(`ntn_...`)을 `.env`의 `NOTION_TOKEN=`에 입력
+3. 두 DB가 있는 페이지의 `···` → 연결 → 연결 추가하기로 connection 추가
+4. 채용 지원 관리 DB 링크를 `.env`의 `JOB_DATA_SOURCE_ID=`에 입력
 
-1. https://app.notion.com/developers/connections 에서 new connection 생성. Authentication method은 API token 선택
-2. 발급된 토큰(`ntn_...`)을 `.env`의 `NOTION_TOKEN=`에 입력
-3. 두 DB가 들어 있는 페이지에서 `···` → 더보기 → 연결 → 연결 추가하기로 connection 추가(권한은 하위로 이어짐)
-4. 채용 지원 관리 DB 링크를 `.env`의 `JOB_DATA_SOURCE_ID=`에 입력. 관심 기업 리스트 DB는 기업 relation 대상으로 자동 탐색
-
-| 키                 | 기본값 | 설명                                                        |
-| ------------------ | ------ | ----------------------------------------------------------- |
-| NOTION_TOKEN       | (없음) | integration 토큰                                            |
-| JOB_DATA_SOURCE_ID | (없음) | 채용 지원 관리 DB (관심 기업 리스트는 기업명 relation 대상) |
-| USE_PLAYWRIGHT     | true   | Playwright 재시도 사용 여부. false면 httpx만 사용           |
-
-### 도커로 실행 (권장)
-
-- 접속 주소: **http://localhost:8765**
-- Docker Desktop(WSL 연동)이 켜져 있으면 컨테이너 자동 재시작(`restart: unless-stopped`)
+### 도커로 실행
 
 ```bash
-cd ~/projects/jobdama
-cp .env.example .env && nano .env      # 처음 한 번: NOTION_TOKEN, data source ID 입력
-mkdir -p data snapshots                # 처음 한 번: 없으면 Docker가 root 소유로 만들어 조건·결과를 저장하지 못한다
-docker compose up -d --build           # 빌드 + 실행, 코드 업데이트 후에도 동일 (처음엔 Chromium 포함 몇 분 걸림)
-docker compose logs -f                 # 로그 보기 (Ctrl+C로 빠져나옴)
-docker compose stop                    # 끄기
+cp .env.example .env && nano .env      # 처음 한 번
+mkdir -p data snapshots                # 처음 한 번
+docker compose up -d --build
 ```
 
-### 직접 실행 (WSL, 포트 8000)
+접속 주소는 **http://localhost:8765**입니다.
+
+### 자동 담기 예약
 
 ```bash
-# uv가 없으면 설치
-curl -LsSf https://astral.sh/uv/install.sh | sh
-source ~/.bashrc
-
-cd jobdama
-uv sync                                         # Python 3.12가 없으면 uv가 함께 받는다
-uv run playwright install --with-deps chromium  # sudo 비밀번호를 물을 수 있다
-cp .env.example .env && nano .env
-
-uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
-```
-
-- Windows 브라우저에서 `http://localhost:8000` 접속, 종료는 `Ctrl+C`
-- 상단 빨간 안내: 노션 설정 문제(토큰 없음, integration 미연결, 공고명·기업·URL 열 없음). 고친 뒤 "다시 점검"
-
-### 자동 수집 실행
-
-```bash
-# 미리보기(노션에 저장하지 않음)
-curl -fsS -X POST http://localhost:8765/api/v1/collect -H 'Content-Type: application/json' -d '{"dry_run": true}'
-# 조건 저장
-curl -fsS -X PUT http://localhost:8765/api/v1/collect/settings -H 'Content-Type: application/json' -d '{"keyword": "데이터 엔지니어", "region": "seoul"}'
-```
-
-```bash
-# WSL cron (crontab -e). 시스템 시간대가 KST가 아니면 CRON_TZ를 둔다
+# WSL cron (crontab -e)
 CRON_TZ=Asia/Seoul
 30 9 * * * curl -fsS -X POST http://localhost:8765/api/v1/collect
-# Windows 작업 스케줄러
-schtasks /Create /SC DAILY /ST 09:30 /TN jobdama-collect /TR "curl.exe -fsS -X POST http://localhost:8765/api/v1/collect"
 ```
 
-### 진단 (값이 이상한 공고)
+## 한계
 
-- 노션에 쓰지 않고 수집 HTML 저장 + 파싱 결과 출력
-- 결과: `snapshots/<사이트>_<공고번호>_httpx.html`, `..._playwright.html`(본문 별도 페이지가 있으면 `_body.html`)
-
-```bash
-docker compose exec jobdama python -m app.snapshot "공고 링크"   # 도커
-uv run python -m app.snapshot "공고 링크1" "공고 링크2"          # 직접 실행
-```
+- 직무적합성 판정과 공고 요약 없음. 원문 구간만 발췌
+- 이미지형 공고는 부분 저장
+- 봇 확인 화면과 인크루트 접속 인증은 우회하지 않음
+- 사이트 HTML 구조가 바뀌면 파서 수정 필요
+- 로컬 단일 사용자용. PC가 꺼져 있으면 자동 담기 미실행
