@@ -1,4 +1,4 @@
-"""자동 수집 실행기.
+"""자동 담기 실행기.
 
 사이트 목록 → 후보 링크 → 한 건씩 JobService.run_one(선별·중복 판정·저장) 순서로 돌리고,
 끝나면 결과를 JSON 파일에 원자적으로 써서 재시작 뒤에도 마지막 결과를 보여 준다.
@@ -29,7 +29,7 @@ log = logging.getLogger(__name__)
 BLOCK_MARKERS = ("봇 확인", "HTTP 403", "HTTP 429")  # 상세 실패 메시지에 있으면 그 사이트를 바로 중단
 MAX_CONSECUTIVE_FETCH_FAILURES = 3
 # 인크루트는 요청이 몰리면 IP를 막고 HTTP 520을 준다. 브라우저 휴대폰 인증 전까지 계속 막히므로 첫 520에서 멈춘다(재시도 금지).
-INCRUIT_AUTH_ERROR = "인크루트 접속 인증 필요: 브라우저로 인크루트 공고를 열어 휴대폰 인증을 한 뒤 다시 수집하세요."
+INCRUIT_AUTH_ERROR = "인크루트 접속 인증 필요: 브라우저로 인크루트 공고를 열어 휴대폰 인증을 한 뒤 다시 담기를 실행하세요."
 
 
 class AlreadyRunning(Exception):

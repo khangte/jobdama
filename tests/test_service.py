@@ -349,7 +349,7 @@ async def test_store_swapped_mid_job_keeps_using_original_store():
     assert len(old.pages) == 1 and not new.pages and not new.companies
 
 
-# ---------------------------------------------------------------- 자동 수집 경로 (run_one)
+# ---------------------------------------------------------------- 자동 담기 경로 (run_one)
 
 CLOSED = {"properties": {"지원 단계": {"type": "status", "status": {"name": "⏹️ 종료"}}}}
 
@@ -440,7 +440,7 @@ def test_status_group():
 
 
 async def test_collector_skips_catch_body_only_when_configured():
-    """자동 수집용 Collector(skip_body_sites)는 캐치 /controls 본문을 요청하지 않고, 기본 Collector는 요청한다."""
+    """자동 담기용 Collector(skip_body_sites)는 캐치 /controls 본문을 요청하지 않고, 기본 Collector는 요청한다."""
     target = normalize("https://www.catch.co.kr/NCS/RecruitInfoDetails/578555")
     page = load("catch_578555.html")
     auto, manual = FakeFetcher(page), FakeFetcher(page)

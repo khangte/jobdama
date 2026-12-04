@@ -1,4 +1,4 @@
-"""자동 수집 조건 모델. 화면(/collect)에서 바꾸고 data/collect_settings.json에 저장한다."""
+"""자동 담기 조건 모델. 화면(/collect)에서 바꾸고 data/collect_settings.json에 저장한다."""
 
 from __future__ import annotations
 
@@ -77,7 +77,7 @@ def _error(field: str, message: str, **ctx) -> PydanticCustomError:
 
 
 class CollectConfig(BaseModel):
-    """자동 수집 조건: 사이트 공통 검색 필터 8개와 우리 쪽 선별 조건 4개."""
+    """자동 담기 조건: 사이트 공통 검색 필터 8개와 우리 쪽 선별 조건 4개."""
 
     # 수집할 사이트 키 목록
     sites: list[str] = Field(default_factory=lambda: list(SITE_KEYS))

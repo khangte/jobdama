@@ -64,8 +64,8 @@ class JobStatus(str, Enum):
     FETCH_FAILED = "수집 실패"
     SAVE_FAILED = "저장 실패"
     INVALID = "입력 오류"
-    SKIPPED = "저장 안 함"  # 자동 수집에서 선별 조건에 걸려 저장하지 않은 공고
-    PREVIEW = "저장 대상"  # 자동 수집 미리보기에서 조건을 통과한 공고
+    SKIPPED = "저장 안 함"  # 자동 담기에서 선별 조건에 걸려 저장하지 않은 공고
+    PREVIEW = "저장 대상"  # 자동 담기 미리보기에서 조건을 통과한 공고
 
     @property
     def css(self) -> str:

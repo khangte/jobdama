@@ -41,7 +41,7 @@ def get_service(s: StateDep) -> JobService:
 
 
 def get_runner(s: StateDep) -> CollectRunner:
-    """자동 수집 실행기."""
+    """자동 담기 실행기."""
     return s.collect
 
 

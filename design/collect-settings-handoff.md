@@ -15,11 +15,11 @@ Penpot 보드 6개와 부품 4세트의 식별자는 [구성 기록](penpot-orga
 | M04-01 · 수집 조건 / 기본 | 390px 기본 | 검색 조건 1열, 버튼 전체 폭 |
 | M04-02 · 수집 조건 / 입력 오류 | 390px 오류 | 요약·필드 오류, 버튼 전체 폭 |
 
-`D03-03 · 수집 / 완료`의 `선별 조건`은 설정값 12개를 보여 주고 `조건 바꾸기`를 `/collect/settings`로 연결한다. 설정 화면의 `← 자동 수집`은 `/collect`로 돌아간다. 모바일도 같은 정보 순서와 문구를 쓴다.
+`D03-03 · 수집 / 완료`의 `선별 조건`은 설정값 12개를 보여 주고 `조건 바꾸기`를 `/collect/settings`로 연결한다. 설정 화면의 `← 자동 담기`는 `/collect`로 돌아간다. 모바일도 같은 정보 순서와 문구를 쓴다.
 
 ## 데이터·상호작용
 
-- `GET /collect/settings`는 `config`, `problem`, `running`, `choices`를 표시한다. 현재 메뉴는 `자동 수집`이며 `aria-current="page"`다.
+- `GET /collect/settings`는 `config`, `problem`, `running`, `choices`를 표시한다. 현재 메뉴는 `자동 담기`이며 `aria-current="page"`다.
 - 사이트 체크박스는 `sites[]`, 숫자 입력은 `max_per_site`, 검색어는 `keyword`, 선택 상자는 `job`, `region`, `career`, `education`, `employment`, `salary`, `sort`, 여러 줄 입력은 `title_exclude_words`, `body_signal_words`에 대응한다.
 - 모든 선택 상자의 첫 항목은 `무관`; 검색어의 빈 값도 무관이다. 선택지와 순서는 계획서의 `CHOICES`·사이트 매핑 표를 따른다.
 - `기본값 불러오기`는 폼만 기본값으로 되돌리고 `기본값을 불러왔어요. 저장해야 적용돼요.`를 알린다. `저장`은 `PUT /api/v1/collect/settings` JSON을 호출하고 성공 시 `저장했어요. 다음 수집부터 적용돼요.`를 `role="status"`로 알린다.

@@ -1,4 +1,4 @@
-"""자동 수집 화면과 API."""
+"""자동 담기 화면과 API."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ class CollectIn(BaseModel):
 
 @api.post("/collect", status_code=202)
 async def start_collect(request: Request, runner: RunnerDep, body: CollectIn | None = None):
-    """자동 수집을 백그라운드로 시작한다. 본문 없는 호출은 스케줄 실행으로 본다."""
+    """자동 담기를 백그라운드로 시작한다. 본문 없는 호출은 스케줄 실행으로 본다."""
     if denied := foreign_origin(request):
         return denied
     body = body or CollectIn()
@@ -37,7 +37,7 @@ async def start_collect(request: Request, runner: RunnerDep, body: CollectIn | N
     except NotionNotReady:
         return JSONResponse({"problems": ["노션 미연결: 먼저 노션을 연결"]}, status_code=503)
     except AlreadyRunning:
-        return JSONResponse({"problems": ["이미 수집 실행 중"]}, status_code=409)
+        return JSONResponse({"problems": ["이미 담기 실행 중"]}, status_code=409)
     return {"started": True, "dry_run": body.dry_run, "trigger": body.trigger}
 
 
@@ -82,7 +82,7 @@ def _collect_context(s: State, status: str) -> dict:
 
 @pages.get("/collect", response_class=HTMLResponse)
 async def collect_page(request: Request, s: StateDep, status: str = "all"):
-    """자동 수집 화면 전체."""
+    """자동 담기 화면 전체."""
     form = {"config": s.collect.config.model_dump(), "defaults": CollectConfig().model_dump(), "problem": s.collect.config_problem,
             "choices": {**CHOICES, "sites": list(SITE_NAMES.items())}}
     return templates.TemplateResponse(request, "collect.html", {**_collect_context(s, status), **form})
@@ -96,5 +96,5 @@ async def collect_settings_page():
 
 @pages.get("/collect/results", response_class=HTMLResponse)
 async def collect_partial(request: Request, s: StateDep, status: str = "all"):
-    """자동 수집 화면의 갱신 조각(실행 중 폴링·필터 전환용)."""
+    """자동 담기 화면의 갱신 조각(실행 중 폴링·필터 전환용)."""
     return templates.TemplateResponse(request, "_collect.html", _collect_context(s, status))

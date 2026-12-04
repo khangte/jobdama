@@ -1,4 +1,4 @@
-"""사이트별 공고 목록에서 상세 링크를 뽑는다(자동 수집용). 목록 요청 주소와 링크 추출 규칙은 이 모듈에서만 고친다."""
+"""사이트별 공고 목록에서 상세 링크를 뽑는다(자동 담기용). 목록 요청 주소와 링크 추출 규칙은 이 모듈에서만 고친다."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ Pairs = list[tuple[str, str | None]]
 
 @dataclass(frozen=True)
 class ListingSource:
-    """자동 수집 대상 사이트와 그 목록 페이지 주소."""
+    """자동 담기 대상 사이트와 그 목록 페이지 주소."""
 
     site: Site
     pages: tuple[str, ...]

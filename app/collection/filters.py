@@ -1,4 +1,4 @@
-"""자동 수집 선별 규칙. 기준값은 CollectConfig(화면 /collect)에서 바꾼다."""
+"""자동 담기 선별 규칙. 기준값은 CollectConfig(화면 /collect)에서 바꾼다."""
 
 from __future__ import annotations
 

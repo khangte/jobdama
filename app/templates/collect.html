@@ -14,8 +14,8 @@
 {% macro pick(name, label, hint) %}
 <div class="field"><label for="{{ name }}">{{ label }}</label><select id="{{ name }}" name="{{ name }}">{% for value, text in choices[name].items() %}<option value="{{ value }}"{% if value == config[name] %} selected{% endif %}>{{ text }}</option>{% endfor %}</select><small class="field-hint">{{ hint }}</small><p class="field-error" id="err-{{ name }}" hidden></p></div>
 {% endmacro %}
-<a class="skip-link" href="#settings-form">수집 조건으로 건너뛰기</a>
-<a class="skip-link" href="#collect-run">수집 실행으로 건너뛰기</a>
+<a class="skip-link" href="#settings-form">담기 조건으로 건너뛰기</a>
+<a class="skip-link" href="#collect-run">담기 실행으로 건너뛰기</a>
 <header class="topbar">
   <a class="brand" href="/" aria-label="잡담아 홈"><span class="brand-name">잡담아</span></a>
   <nav class="nav" aria-label="주 메뉴"><a href="/">공고 담기</a><a href="/collect" aria-current="page">자동 담기</a></nav>
@@ -35,14 +35,14 @@
   <button class="collect-settings-toggle" id="collect-settings-toggle" type="button" aria-controls="settings-form" aria-expanded="true"><span class="toggle-open">조건 접기 ‹</span><span class="toggle-closed">조건 펼치기 ›</span></button>
   <form class="settings-form" id="settings-form" aria-labelledby="settings-heading" autocomplete="off" novalidate>
     <div class="settings-intro">
-      <h2 id="settings-heading">수집 조건</h2>
-      <p class="settings-lead">저장하면 다음 수집부터 적용돼요. 수집 실행을 누르면 바뀐 조건을 먼저 저장해요.</p>
+      <h2 id="settings-heading">담기 조건</h2>
+      <p class="settings-lead">저장하면 다음 담기부터 적용돼요. 담기 실행을 누르면 바뀐 조건을 먼저 저장해요.</p>
     </div>
     {% if problem %}<p class="settings-banner warn" id="settings-problem" role="status">{{ problem }}</p>{% endif %}
     <p class="settings-banner error-summary" id="settings-error" role="alert" hidden></p>
-    <p class="settings-banner success" id="settings-success" hidden>저장했어요. 다음 수집부터 적용돼요.</p>
+    <p class="settings-banner success" id="settings-success" hidden>저장했어요. 다음 담기부터 적용돼요.</p>
     <section class="panel settings-panel sites-panel" aria-labelledby="sites-heading">
-      <h3 id="sites-heading"><span class="collect-narrow-copy">찾을 곳</span><span class="collect-desktop-copy">수집 범위</span></h3>
+      <h3 id="sites-heading"><span class="collect-narrow-copy">찾을 곳</span><span class="collect-desktop-copy">담기 범위</span></h3>
       <div class="site-row">
         <div class="field site-field"><fieldset id="sites-field"><legend>대상 사이트</legend><div class="chip-list">
           {% for key, name in choices.sites %}<label class="site-chip"><input type="checkbox" name="sites" value="{{ key }}"{% if key in config.sites %} checked{% endif %}><span class="chip-mark" aria-hidden="true">✓</span>{{ name }}</label>

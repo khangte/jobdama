@@ -1,4 +1,4 @@
-# 자동 수집 인라인 조건 폼 검증
+# 자동 담기 인라인 조건 폼 검증
 
 - 기준 계획: `docs/superpowers/plans/2026-11-08-collect-inline-filters.md`, Task 2.
 - 작업 브랜치: `feat/daily-collector-routine-web`.

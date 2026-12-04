@@ -237,7 +237,7 @@
     runButton.disabled = true;
     try {
       if (settingsDirty() && !(await saveSettings())) {
-        errorMessage = "조건을 저장하지 못해 수집을 시작하지 않았어요.";
+        errorMessage = "조건을 저장하지 못해 담기를 시작하지 않았어요.";
       } else {
         const res = await fetch("/api/v1/collect", {
           method: "POST",
@@ -249,7 +249,7 @@
           started = true;  // 조각 교체가 버튼 상태를 정한다
           return window.htmx && htmx.trigger(document.body, "collect-started");
         }
-        errorMessage = { 409: "이미 수집 중이에요.", 503: "Notion이 연결되지 않았어요." }[res.status] || "요청 실패: 서버 응답 " + res.status;
+        errorMessage = { 409: "이미 담는 중이에요.", 503: "Notion이 연결되지 않았어요." }[res.status] || "요청 실패: 서버 응답 " + res.status;
       }
     } catch {
       errorMessage = "서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.";
@@ -368,7 +368,7 @@
           refreshWords();
           document.getElementById("settings-problem")?.remove();
           success.hidden = false;
-          note.textContent = "저장했어요. 다음 수집부터 적용돼요.";
+          note.textContent = "저장했어요. 다음 담기부터 적용돼요.";
           return true;
         }
         if (res.status === 422) {
@@ -406,7 +406,7 @@
     const onEdit = () => {
       refreshWords();
       success.hidden = true;
-      note.textContent = settingsDirty() ? "저장하지 않은 변경이 있어요. 수집 실행 시 함께 저장돼요." : "";
+      note.textContent = settingsDirty() ? "저장하지 않은 변경이 있어요. 담기 실행 시 함께 저장돼요." : "";
     };
     settingsForm.addEventListener("input", onEdit);
     settingsForm.addEventListener("change", onEdit);

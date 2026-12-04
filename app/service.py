@@ -37,7 +37,7 @@ class Store(Protocol):
 
 @dataclass(frozen=True)
 class Screening:
-    """자동 수집 경로에서만 쓰는 처리 설정: 선별 함수, 전용 수집기, 미리보기 여부."""
+    """자동 담기 경로에서만 쓰는 처리 설정: 선별 함수, 전용 수집기, 미리보기 여부."""
 
     screen: Callable[[Posting], tuple[Posting, str | None]]
     collector: Collector
@@ -72,7 +72,7 @@ class JobService:
         return job
 
     async def run_one(self, raw_url: str, screening: Screening) -> Job:
-        """자동 수집용 한 건 처리. 결과를 작업 목록(self.jobs)에 넣지 않고 끝난 Job을 돌려준다."""
+        """자동 담기용 한 건 처리. 결과를 작업 목록(self.jobs)에 넣지 않고 끝난 Job을 돌려준다."""
         job = Job(input_url=raw_url.strip())
         try:
             target = normalize(raw_url)

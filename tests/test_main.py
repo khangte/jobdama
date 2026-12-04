@@ -287,14 +287,14 @@ def test_manual_api_not_screened(setup_client, monkeypatch):
     svc = main_mod.app.state.service
 
     def boom(*a, **k):
-        raise AssertionError("수동 경로는 자동 수집 처리(run_one)를 타면 안 됨")
+        raise AssertionError("수동 경로는 자동 담기 처리(run_one)를 타면 안 됨")
 
     monkeypatch.setattr(svc, "run_one", boom, raising=False)
     res = client.post("/api/v1/jobs", json={"url": "https://www.saramin.co.kr/zf_user/jobs/view?rec_idx=5"})
     assert res.status_code == 202
 
 
-# ------------------------------------------------------------ 자동 수집 API
+# ------------------------------------------------------------ 자동 담기 API
 
 @pytest.fixture
 def collect_client(monkeypatch, tmp_path):
@@ -419,7 +419,7 @@ async def test_collect_button_disabled_while_running(collect_client):
         running = (await client.get("/collect/results")).text
         await runner.aclose()
         done = (await client.get("/collect/results")).text
-    assert "disabled" in running and "every 2s" in running and "수집 중이에요" in running
+    assert "disabled" in running and "every 2s" in running and "담는 중이에요" in running
     assert "disabled" not in done and "every 2s" not in done
 
 
@@ -428,7 +428,7 @@ async def test_collect_button_disabled_when_notion_missing(collect_client):
     service.notion_ready = False
     async with client:
         res = await client.get("/collect")
-    assert "disabled" in res.text and 'href="/"' in res.text and "Notion을 연결해야 수집할 수 있어요." in res.text
+    assert "disabled" in res.text and 'href="/"' in res.text and "Notion을 연결해야 담을 수 있어요." in res.text
 
 
 async def test_collect_filter(collect_client):
