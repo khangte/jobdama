@@ -30,12 +30,12 @@ def test_foreign_host_rejected():
 def test_local_hosts_allowed():
     for host in ("localhost:8765", "127.0.0.1:8000"):
         client = TestClient(app, base_url=f"http://{host}")
-        assert client.get("/static/app.js").status_code == 200
+        assert client.get("/static/common.js").status_code == 200
 
 
 def test_static_files_revalidate():
-    # 예전 app.js가 캐시에서 쓰이면 폼이 JS 없이 제출돼 JSON 화면으로 넘어간다
-    res = TestClient(app, base_url="http://localhost").get("/static/app.js")
+    # 예전 JS가 캐시에서 쓰이면 폼이 JS 없이 제출돼 JSON 화면으로 넘어간다
+    res = TestClient(app, base_url="http://localhost").get("/static/common.js")
     assert res.headers["cache-control"] == "no-cache"
 
 

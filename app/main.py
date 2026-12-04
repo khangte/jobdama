@@ -68,7 +68,7 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1
 
 
 class RevalidatedStaticFiles(StaticFiles):
-    """브라우저가 예전 app.js를 묻지 않고 재사용하지 않게 매번 ETag로 확인시킨다(바뀌지 않았으면 304)."""
+    """브라우저가 예전 JS·CSS를 묻지 않고 재사용하지 않게 매번 ETag로 확인시킨다(바뀌지 않았으면 304)."""
 
     async def get_response(self, path, scope):
         response = await super().get_response(path, scope)

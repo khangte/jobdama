@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>{% block title %}{% endblock %}</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/common.css">
+  <link rel="stylesheet" href="/static/{{ page }}.css">
+  <script src="/static/htmx.min.js" defer></script>
+  <script src="/static/common.js" defer></script>
+  <script src="/static/{{ page }}.js" defer></script>
+</head>
+<body>
+{% block skip %}{% endblock %}
+<header class="topbar">
+  <a class="brand" href="/" aria-label="잡담아 홈"><img class="brand-logo" src="/static/logo.svg" alt="" width="44" height="44"><span class="brand-name">잡담아</span></a>
+  <nav class="nav" aria-label="주 메뉴"><a href="/"{% if page == "home" %} aria-current="page"{% endif %}>공고 담기</a><a href="/collect"{% if page == "collect" %} aria-current="page"{% endif %}>자동 담기</a></nav>
+  <div class="status-wrap">
+{% block status %}{% endblock %}
+  </div>
+</header>
+{% block main %}{% endblock %}
+{% block end %}{% endblock %}
+</body>
+</html>

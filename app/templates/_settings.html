@@ -1,0 +1,47 @@
+{% macro pick(name, label, hint) %}
+<div class="field"><label for="{{ name }}">{{ label }}</label><select id="{{ name }}" name="{{ name }}">{% for value, text in choices[name].items() %}<option value="{{ value }}"{% if value == config[name] %} selected{% endif %}>{{ text }}</option>{% endfor %}</select><small class="field-hint">{{ hint }}</small><p class="field-error" id="err-{{ name }}" hidden></p></div>
+{% endmacro %}
+  <aside class="settings-aside" id="collect-settings">
+  {# 조건 접기 버튼: 화면에서 뺐다. 다시 쓰려면 아래 주석만 풀면 된다(JS·CSS는 남겨 둠) #}
+  {# <button class="settings-toggle" id="collect-settings-toggle" type="button" aria-controls="settings-form" aria-expanded="true"><span class="toggle-open">조건 접기 ‹</span><span class="toggle-closed">조건 펼치기 ›</span></button> #}
+  <form class="settings-form" id="settings-form" aria-labelledby="settings-heading" autocomplete="off" novalidate>
+    <div class="settings-intro">
+      <h2 id="settings-heading">담기 조건</h2>
+      <p class="settings-lead">저장하면 다음 담기부터 적용돼요. 담기 실행을 누르면 바뀐 조건을 먼저 저장해요.</p>
+    </div>
+    {% if problem %}<p class="settings-banner warn" id="settings-problem" role="status">{{ problem }}</p>{% endif %}
+    <p class="settings-banner error-summary" id="settings-error" role="alert" hidden></p>
+    <p class="settings-banner success" id="settings-success" hidden>저장했어요. 다음 담기부터 적용돼요.</p>
+    <section class="settings-group sites-panel" aria-labelledby="sites-heading">
+      <h3 id="sites-heading"><span class="copy-narrow">찾을 곳</span><span class="copy-desktop">담기 범위</span></h3>
+      <div class="site-row">
+        <div class="field site-field"><fieldset id="sites-field"><legend>대상 사이트</legend><div class="chip-list">
+          {% for key, name in choices.sites %}<label class="site-chip"><input type="checkbox" name="sites" value="{{ key }}"{% if key in config.sites %} checked{% endif %}><span class="chip-mark" aria-hidden="true">✓</span>{{ name }}</label>
+          {% endfor %}
+        </div></fieldset><p class="field-error" id="err-sites" hidden></p></div>
+        <div class="field max-field"><label for="max_per_site">사이트별 최대 후보</label><input id="max_per_site" name="max_per_site" type="number" min="1" max="40" value="{{ config.max_per_site }}"><small class="field-hint">사이트마다 앞에서부터 이만큼만 확인해요. (1~40)</small><p class="field-error" id="err-max_per_site" hidden></p></div>
+      </div>
+    </section>
+    <section class="settings-group search-panel" aria-labelledby="search-heading">
+      <h3 id="search-heading">검색 조건</h3>
+      <div class="search-grid">
+        <div class="field"><label for="keyword">검색어</label><input id="keyword" name="keyword" type="text" value="{{ config.keyword }}" autocomplete="off"><small class="field-hint">비워 두면 검색어 없이 찾아요. 원티드는 공고 제목에서만 찾아요.</small><p class="field-error" id="err-keyword" hidden></p></div>
+        {{ pick("job", "직무", "사이트마다 가장 가까운 직무 분류로 찾아요. 인크루트는 IT개발·데이터 전체로 찾아요. 캐치는 검색어만 적용돼요.") }}
+        {{ pick("region", "근무지", "잡코리아·인크루트와 원티드의 서울·경기 밖 지역은 받은 뒤 주소로 걸러요. 시·도 없이 구만 적힌 주소는 통과시켜요. 캐치도 받은 뒤 주소로 걸러요.") }}
+        {{ pick("career", "경력", "이보다 높은 경력을 요구하는 공고는 제외해요.") }}
+        {{ pick("education", "학력", "원티드·점핏에는 적용되지 않아요. 캐치는 검색어만 적용돼요.") }}
+        {{ pick("employment", "고용형태", "원티드·점핏·캐치는 받은 뒤 공고의 고용형태로 걸러요.") }}
+        {{ pick("salary", "연봉", "사람인·잡코리아에만 적용돼요. 회사 내규인 공고는 빠질 수 있어요. 캐치는 검색어만 적용돼요.") }}
+        {{ pick("sort", "정렬", "사이트에 없는 정렬은 사이트 기본 순서로 받아요. 캐치는 검색어만 적용돼요.") }}
+      </div>
+    </section>
+      <details class="settings-group words-details" id="words-details">
+        <summary id="words-summary"><span class="words-title"><span class="copy-narrow">거르는 단어</span><span class="copy-desktop">단어 필터</span></span><span class="words-counts" id="words-counts">공고명 제외 {{ config.title_words|length }}개 · {% if config.body_words %}본문 신호 {{ config.body_words|length }}개{% else %}본문 신호 검사 안 함{% endif %}</span></summary>
+        <div class="words-grid">
+          <div class="field"><label for="title_exclude_words">공고명 제외 단어</label><textarea id="title_exclude_words" name="title_exclude_words">{{ config.title_exclude_words|join("\n") }}</textarea><small class="field-hint">줄바꿈이나 쉼표(,)로 구분해요. 공고명에 들어 있으면 제외해요. 대소문자는 가리지 않아요.</small><p class="field-error" id="err-title_exclude_words" hidden></p></div>
+          <div class="field"><label for="body_signal_words">본문 필수 신호</label><textarea id="body_signal_words" name="body_signal_words">{{ config.body_signal_words|join("\n") }}</textarea><small class="field-hint">줄바꿈이나 쉼표(,)로 구분해요. 본문에 하나도 없으면 제외해요. 비워 두면 검사하지 않아요.</small><p class="field-error" id="err-body_signal_words" hidden></p></div>
+        </div>
+      </details>
+      <div class="settings-actions"><p class="settings-status" role="status" id="settings-status"></p><button class="secondary" type="button" id="defaults-button">기본값 불러오기</button><button class="primary" type="submit" id="save-button">저장</button></div>
+  </form>
+  </aside>

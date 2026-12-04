@@ -1,20 +1,10 @@
-<!doctype html>
-<html lang="ko">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
-  <title>잡담아 · 채용공고 담기</title>
-  <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/static/style.css">
-  <script src="/static/htmx.min.js" defer></script>
-  <script src="/static/app.js" defer></script>
-</head>
-<body>
+{% set page = "home" %}
+{% extends "base.html" %}
+{% block title %}잡담아 · 채용공고 담기{% endblock %}
+{% block skip %}
 <a class="skip-link" href="#url">공고 입력으로 건너뛰기</a>
-<header class="topbar">
-  <a class="brand" href="/" aria-label="잡담아 홈"><img class="brand-logo" src="/static/logo.svg" alt="" width="44" height="44"><span class="brand-name">잡담아</span></a>
-  <nav class="nav" aria-label="주 메뉴"><a href="/" aria-current="page">공고 담기</a><a href="/collect">자동 담기</a></nav><div class="status-wrap">
+{% endblock %}
+{% block status %}
     <button class="status-button{% if not problems %} connected{% endif %}" id="status-button" data-connected="{{ 'false' if problems else 'true' }}" aria-expanded="false" aria-haspopup="dialog" aria-controls="{{ 'connect-dialog' if problems else 'connection-popover' }}"><span class="dot"></span><span id="status-label">{% if problems %}Notion 미연결{% else %}Notion 연결됨{% endif %}</span><span class="chevron" aria-hidden="true">⌄</span></button>
     {% if not problems %}<section class="popover" id="connection-popover" role="dialog" aria-label="Notion 연결 정보" hidden>
       <h2>Notion 연결</h2><p class="connected-copy">연결이 정상적으로 작동하고 있어요</p>
@@ -22,10 +12,10 @@
       {% if warnings %}<details class="advanced connection-problems"><summary>비워 두는 열 {{ warnings|length }}개</summary><ul>{% for warning in warnings %}<li>{{ warning }}</li>{% endfor %}</ul><p class="popover-note">Notion에서 열 이름을 바꾼 뒤 다시 점검하면 반영돼요.</p><button class="secondary" type="button" id="recheck">다시 점검</button></details>{% endif %}
       <button class="disconnect-link" id="disconnect-open">연결 해제</button><p class="popover-note">저장한 공고는 Notion에 그대로 남아요.</p>
     </section>{% endif %}
-  </div>
-</header>
+{% endblock %}
+{% block main %}
 <main class="workspace">
-  <h1>발견한 기회,<br>여기에 담아두세요.</h1>
+  <h1>발견한 기회, <br>여기에 담아두세요.</h1>
   <p class="subtitle">채용공고 링크만 붙여넣으세요. 공고 정보는 Notion에 차곡차곡 정리해 드릴게요.</p>
   <div class="home-layout"><div>
     {% if problems %}<section class="connection-banner" id="connection-banner"><div><h2>저장할 Notion을 연결해 주세요</h2><p>한 번 연결하면 공고 링크만 붙여넣으면 돼요.</p></div><button class="primary" id="connect-open">Notion 연결하기</button></section>{% endif %}
@@ -37,6 +27,8 @@
   </div><aside class="home-aside"><section class="panel destination-panel"><h2>공고는 이곳에 담겨요</h2><div class="destination"><span class="notion-logo">N</span><div><strong>채용 지원 관리</strong><p>Notion 데이터베이스</p></div></div><ol class="steps"><li>공고 링크 붙여넣기</li><li>공고 내용 가져오기</li><li>Notion에서 이어서 관리</li></ol></section><p class="aside-note">이미 저장한 공고는 다시 만들지 않고<br>기존 Notion 페이지를 연결해 드려요.</p></aside></div>
   <footer class="footer">처리 목록은 서버 재시작 시 초기화돼요. Notion에 저장한 공고는 유지돼요.</footer>
 </main>
+{% endblock %}
+{% block end %}
 {% if problems %}<dialog id="connect-dialog" aria-labelledby="connect-title" aria-describedby="connect-description">
   <form id="connect-form" action="/api/v1/notion/connect" method="post" data-notion-action="connect">
     <div class="dialog-body"><div class="dialog-header"><h2 id="connect-title">Notion 연결</h2><button class="close-button" type="button" data-close="connect-dialog" aria-label="Notion 연결 창 닫기">닫기</button></div><p class="dialog-description" id="connect-description">관심 있는 공고를 모아둘 공간을 연결하세요.</p>
@@ -56,5 +48,4 @@
   <div class="dialog-footer"><button class="secondary" type="button" data-close="disconnect-dialog">연결 유지</button><button class="danger" id="disconnect-confirm" type="submit">연결 해제</button></div>
 </form></dialog>{% endif %}
 <div id="notion-feedback" class="toast" role="status" hidden></div>
-</body>
-</html>
+{% endblock %}
