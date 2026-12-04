@@ -78,6 +78,7 @@ class CollectRunner:
         self._last = load_last(result_path)
         self._current: dict | None = None
         self._task: asyncio.Task | None = None
+        self._stop = False
 
     def update_config(self, cfg: CollectConfig) -> None:
         """설정을 파일에 먼저 저장하고 성공하면 메모리를 바꾼다. 저장이 실패하면 OSError를 올리고 이전 설정을 유지한다."""
@@ -89,6 +90,21 @@ class CollectRunner:
         """수집이 실행 중인지."""
         return self._task is not None and not self._task.done()
 
+    @property
+    def stopping(self) -> bool:
+        """중지를 요청했고 아직 끝나지 않았는지."""
+        return self.running and self._stop
+
+    def stop(self) -> bool:
+        """지금 처리 중인 공고까지만 끝내고 멈추도록 요청한다. 실행 중이 아니면 False.
+
+        저장 도중 취소하면 노션 쓰기 결과를 알 수 없으므로 task를 취소하지 않고 공고 사이에서 멈춘다.
+        """
+        if not self.running:
+            return False
+        self._stop = True
+        return True
+
     def start(self, trigger: str, dry_run: bool) -> None:
         """백그라운드 실행을 시작한다. 실행 중이면 AlreadyRunning, 노션 미연결이면 NotionNotReady."""
         if self.running:
@@ -96,7 +112,8 @@ class CollectRunner:
         if not self._service.notion_ready:
             raise NotionNotReady
         self._current = {"started_at": _now(), "finished_at": None, "trigger": trigger, "dry_run": dry_run,
-                         "error": None, "sites": [], "items": []}
+                         "error": None, "stopped": False, "sites": [], "items": []}
+        self._stop = False
         # 지금의 설정을 실행에 고정한다: 실행 중 update_config는 다음 실행부터 적용된다
         self._task = asyncio.create_task(self._run(self._current, self.config))
 
@@ -124,6 +141,8 @@ class CollectRunner:
             seen: set[str] = set()
             sources = self._sources if self._sources is not None else build_sources(cfg)
             for source in sources:
+                if self._stop:
+                    break
                 await self._run_site(run, source, screening, seen, cfg)
         except asyncio.CancelledError:
             self._current = None
@@ -131,6 +150,7 @@ class CollectRunner:
         except Exception as e:
             log.exception("수집 실행 오류")
             run["error"] = type(e).__name__
+        run["stopped"] = self._stop
         run["finished_at"] = _now()
         self._last, self._current = run, None
         try:
@@ -174,6 +194,8 @@ class CollectRunner:
         site["candidates"] = len(urls)
         failures = 0
         for url in urls:
+            if self._stop:
+                return
             job = await self._service.run_one(url, screening)
             site[job.status.group] += 1
             run["items"].append({

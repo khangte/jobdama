@@ -265,6 +265,25 @@
       error.hidden = false;
     }
   });
+  document.addEventListener("click", async (e) => {
+    const stopButton = e.target.closest("#collect-stop");
+    if (!stopButton || stopButton.disabled) return;
+    stopButton.disabled = true;
+    let errorMessage = "";
+    try {
+      const res = await fetch("/api/v1/collect/stop", { method: "POST" });
+      if (res.status === 202 || res.status === 409) return window.htmx && htmx.trigger(document.body, "collect-started");
+      errorMessage = "중지하지 못했어요: 서버 응답 " + res.status;
+    } catch {
+      errorMessage = "서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.";
+    }
+    if (document.getElementById("collect-stop") === stopButton) stopButton.disabled = false;
+    const error = document.getElementById("collect-error");
+    if (error) {
+      error.textContent = errorMessage;
+      error.hidden = false;
+    }
+  });
   const settingsForm = document.getElementById("settings-form");
   if (settingsForm) {
     const settingsPanel = document.getElementById("collect-settings");

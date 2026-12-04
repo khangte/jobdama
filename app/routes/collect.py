@@ -41,6 +41,16 @@ async def start_collect(request: Request, runner: RunnerDep, body: CollectIn | N
     return {"started": True, "dry_run": body.dry_run, "trigger": body.trigger}
 
 
+@api.post("/collect/stop", status_code=202)
+async def stop_collect(request: Request, runner: RunnerDep):
+    """실행 중인 담기를 지금 처리 중인 공고까지만 하고 멈추게 한다."""
+    if denied := foreign_origin(request):
+        return denied
+    if not runner.stop():
+        return JSONResponse({"problems": ["실행 중인 담기 없음"]}, status_code=409)
+    return {"stopping": True}
+
+
 @api.get("/collect/last")
 async def last_collect(runner: RunnerDep):
     """실행 중이면 지금까지의 상태, 아니면 마지막 실행 결과(없으면 null)."""
@@ -75,7 +85,7 @@ def _collect_context(s: State, status: str) -> dict:
     status = status if status in dict(FILTERS) else "all"
     all_items = run["items"] if run else []
     counts = {key: sum(1 for i in all_items if key == "all" or i["group"] == key) for key, _ in FILTERS}
-    return {"run": run, "running": s.collect.running, "notion_ready": s.service.notion_ready, "status": status,
+    return {"run": run, "running": s.collect.running, "stopping": s.collect.stopping, "notion_ready": s.service.notion_ready, "status": status,
             "items": [i for i in all_items if status == "all" or i["group"] == status],
             "counts": counts, "filters": FILTERS, "site_names": {x["key"]: x["name"] for x in run["sites"]} if run else {}}
 

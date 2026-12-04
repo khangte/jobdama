@@ -420,7 +420,21 @@ async def test_collect_button_disabled_while_running(collect_client):
         await runner.aclose()
         done = (await client.get("/collect/results")).text
     assert "disabled" in running and "every 2s" in running and "담는 중이에요" in running
-    assert "disabled" not in done and "every 2s" not in done
+    assert 'id="collect-stop"' in running and "공고 정보를 가져오고 있어요" in running and "loading-dots" in running
+    assert "disabled" not in done and "every 2s" not in done and 'id="collect-stop"' not in done
+
+
+async def test_collect_stop(collect_client):
+    client, runner, _ = collect_client(delay=0.05)
+    async with client:
+        assert (await client.post("/api/v1/collect/stop")).status_code == 409
+        await client.post("/api/v1/collect")
+        assert (await client.post("/api/v1/collect/stop", headers={"origin": "https://evil.example"})).status_code == 403
+        assert (await client.post("/api/v1/collect/stop")).status_code == 202
+        stopping = (await client.get("/collect/results")).text
+        await runner.wait()
+        done = (await client.get("/collect/results")).text
+    assert "중지하는 중" in stopping and "중지됨" in done
 
 
 async def test_collect_button_disabled_when_notion_missing(collect_client):
@@ -583,7 +597,7 @@ EXPECTED_ROUTES = {
     ("GET", "/collect", 200), ("GET", "/collect/results", 200),
     ("POST", "/api/v1/jobs", 202), ("GET", "/api/v1/jobs", 200), ("POST", "/api/v1/recheck", 200),
     ("POST", "/api/v1/notion/connect", 200), ("POST", "/api/v1/notion/disconnect", 200),
-    ("POST", "/api/v1/collect", 202), ("GET", "/api/v1/collect/last", 200),
+    ("POST", "/api/v1/collect", 202), ("POST", "/api/v1/collect/stop", 202), ("GET", "/api/v1/collect/last", 200),
     ("GET", "/api/v1/collect/settings", 200), ("PUT", "/api/v1/collect/settings", 200),
 }
 

@@ -216,6 +216,18 @@ async def test_cancel_keeps_previous_file(tmp_path):
     assert path.read_text() == '{"previous": true}' and not runner.running
 
 
+async def test_stop_finishes_current_and_writes_partial(tmp_path):
+    runner, _, _ = make(tmp_path, delay=0.05)
+    assert not runner.stop()
+    runner.start("screen", False)
+    await asyncio.sleep(0.02)  # 사람인 목록을 받는 중
+    assert runner.stop() and runner.stopping
+    await runner.wait()
+    run = json.loads((tmp_path / "data" / "last.json").read_text())
+    assert run["stopped"] and [s["key"] for s in run["sites"]] == ["saramin"] and run["items"] == []
+    assert not runner.running and not runner.stopping
+
+
 async def test_runner_uses_saved_config(tmp_path):
     runner, _, _ = make(tmp_path, sources=None, cfg=CollectConfig(sites=["jumpit"]))
     await run_all(runner)

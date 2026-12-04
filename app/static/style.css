@@ -34,7 +34,7 @@ a.brand{color:inherit;text-decoration:none}.composer{margin-bottom:28px}.results
 .run-panel{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;padding:26px 28px}
 .run-panel h2,.section-title{font-size:17px}.run-panel p{color:var(--muted);font-size:12px;margin-top:5px}.run-panel .error{width:100%;margin:0;color:var(--red)}
 .run-controls{display:flex;align-items:center;gap:20px}.preview-check{display:flex;align-items:center;gap:8px;font-size:12px;white-space:nowrap}.preview-check input{accent-color:var(--blue);width:16px;height:16px}
-.run-panel button{white-space:nowrap}.run-panel button:disabled{opacity:.55;background:var(--blue);cursor:not-allowed}
+.run-panel button{white-space:nowrap}.run-panel button:disabled{opacity:.55;background:var(--blue);cursor:not-allowed}.run-panel .danger:disabled{background:var(--red)}
 .notice{padding:17px 21px;background:var(--run-bg);border-radius:10px;color:var(--text);font-size:13px}.notice a{font-weight:700;margin-left:8px}
 .collect-summary{padding:26px 28px}.section-title{margin-bottom:16px}.summary-table{width:100%;border-collapse:collapse;text-align:left;font-size:12px}.summary-table th{color:var(--muted);font-weight:600;background:var(--bg)}.summary-table th,.summary-table td{padding:6px 14px;border-bottom:1px solid var(--border)}.summary-table th:first-child,.summary-table td:first-child{padding-left:16px}.summary-table tr:last-child td{border-bottom:0}.summary-table .site-error{color:var(--bad);font-size:11px;padding:3px 16px 12px}.summary-table .total{font-weight:700;background:#fbfdff}.summary-cards{display:none}
 .collect-results .results-heading{margin:0 0 14px}.filter-list{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:15px}.filter-list a{padding:7px 11px;background:white;border:1px solid var(--border);border-radius:8px;color:var(--muted);font-size:12px}.filter-list a:hover{text-decoration:none}.filter-list a.selected{background:var(--run-bg);color:var(--blue);border-color:#bcd0fa;font-weight:700}
@@ -72,10 +72,15 @@ select,textarea{font:inherit}select:focus-visible,textarea:focus-visible{outline
   .summary-table{table-layout:fixed}
   .summary-table th:not(:first-child){width:14%}
   .collect-status-narrow{display:none}
-  .run-details,.run-status .preview,.run-controls .preview-check{display:none}
-  .run-heading{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
-  .run-heading p{margin:0}
-  .run-status{display:block}
+  .run-status .preview,.run-controls .preview-check{display:none}
+  /* 데스크톱: 1줄 '담기 실행' + 회색 상태 문구, 2줄 설명. 줄 수가 늘 같아 실행 전·중 run-panel 높이가 같다 */
+  .run-info{flex:1 1 0;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;align-items:baseline}
+  .run-heading,.run-status{display:contents}
+  .run-heading p{display:none}
+  .run-status p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;grid-column:1/-1}
+  .run-panel .run-status .run-title{margin:0;grid-column:2}
+  .run-info.is-running .run-heading h2{display:none}
+  .run-panel .run-info.is-running .run-title{grid-column:1/-1;color:var(--text);font-size:17px;font-weight:700}
   .collect-layout{display:grid;grid-template-columns:344px minmax(0,1fr);gap:24px;align-items:start;margin-top:32px}
   .collect-layout:has(.collect-settings.collapsed){grid-template-columns:48px minmax(0,1fr)}
   .collect-settings{position:relative;min-width:0;padding:22px;background:var(--panel);border:1px solid var(--border);border-radius:10px}
@@ -123,3 +128,6 @@ select,textarea{font:inherit}select:focus-visible,textarea:focus-visible{outline
 .brand-logo+.brand-name{display:none}
 @media(max-width:480px){.brand-logo{display:none}.brand-logo+.brand-name{display:block}}
 @media(min-width:481px){.nav a[aria-current]{color:#00349c}}
+.loading-dots{display:inline-block;width:1.2em}.loading-dots::after{content:"";animation:loading-dots 2s steps(1) infinite}@keyframes loading-dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}@media(prefers-reduced-motion:reduce){.loading-dots::after{animation:none;content:"..."}}
+/* 다른 라벨(data-alt)을 높이 0·안 보이게 깔아 버튼 폭을 긴 라벨에 맞춘다. 글자로는 지금 라벨만 들어간다 */
+.button-label{display:inline-grid;justify-items:center}.button-label::after{content:attr(data-alt);height:0;overflow:hidden;visibility:hidden}
