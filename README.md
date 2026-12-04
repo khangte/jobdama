@@ -60,7 +60,7 @@
 | 경력 | `경력, career, 연차, experience` |
 | 지원 단계 | `단계, 상태, stage, status` |
 
-## 실행 방법
+## 로컬 실행
 
 ### 노션 준비 (한 번만)
 
@@ -69,7 +69,7 @@
 3. 두 DB가 있는 페이지의 `···` → 연결 → 연결 추가하기로 connection 추가
 4. 채용 지원 관리 DB 링크를 `.env`의 `JOB_DATA_SOURCE_ID=`에 입력
 
-### 도커로 실행
+### 도커 실행
 
 ```bash
 cp .env.example .env && nano .env      # 처음 한 번
@@ -77,7 +77,18 @@ mkdir -p data snapshots                # 처음 한 번
 docker compose up -d --build
 ```
 
-접속 주소는 **http://localhost:8765**입니다.
+접속 주소는 **<http://localhost:8765>** 입니다.
+
+### uv 실행
+
+```bash
+cp .env.example .env && nano .env                 # 처음 한 번
+uv sync                                           # 의존성 설치
+uv run playwright install --only-shell chromium   # 처음 한 번
+uv run uvicorn app.main:app --host 127.0.0.1 --port 8765
+```
+
+접속 주소는 도커와 같은 **<http://localhost:8765>** 입니다.
 
 ### 자동 담기 예약
 
