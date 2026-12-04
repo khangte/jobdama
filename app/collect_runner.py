@@ -28,6 +28,8 @@ log = logging.getLogger(__name__)
 
 BLOCK_MARKERS = ("봇 확인", "HTTP 403", "HTTP 429")  # 상세 실패 메시지에 있으면 그 사이트를 바로 중단
 MAX_CONSECUTIVE_FETCH_FAILURES = 3
+# 인크루트는 요청이 몰리면 IP를 막고 HTTP 520을 준다. 브라우저 휴대폰 인증 전까지 계속 막히므로 첫 520에서 멈춘다(재시도 금지).
+INCRUIT_AUTH_ERROR = "인크루트 접속 인증 필요: 브라우저로 인크루트 공고를 열어 휴대폰 인증을 한 뒤 다시 수집하세요."
 
 
 class AlreadyRunning(Exception):
@@ -179,6 +181,9 @@ class CollectRunner:
                 "css": job.status.css, "group": job.status.group, "message": job.message,
                 "notion_url": job.notion_url, "url": job.normalized_url or job.input_url})
             failures = failures + 1 if job.status is JobStatus.FETCH_FAILED else 0
+            if job.status is JobStatus.FETCH_FAILED and key == "incruit" and "HTTP 520" in job.message:
+                site["error"] = INCRUIT_AUTH_ERROR
+                return
             if job.status is JobStatus.FETCH_FAILED and (
                     any(m in job.message for m in BLOCK_MARKERS) or failures >= MAX_CONSECUTIVE_FETCH_FAILURES):
                 site["error"] = f"차단·연속 실패로 중단: {job.message}"

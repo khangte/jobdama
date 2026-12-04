@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app.main as main_mod
+from app.collect_runner import INCRUIT_AUTH_ERROR
 import app.routes.notion as notion_routes
 from app.config import Settings, get_settings
 from app.main import app
@@ -399,6 +400,16 @@ async def test_collect_page_shows_reason_and_site_error(collect_client):
     async with client:
         res = await client.get("/collect")
     assert "근무지 제외: 부산" in res.text and "HTTP 403" in res.text and "미리보기" in res.text
+
+
+async def test_collect_page_shows_incruit_auth_error(collect_client):
+    client, runner, _ = collect_client(sources=())
+    site = {"key": "incruit", "name": "인크루트", "candidates": 3, "saved": 0, "exists": 0, "skipped": 0, "failed": 1,
+            "error": INCRUIT_AUTH_ERROR}
+    runner._last = _run([], [site])
+    async with client:
+        res = await client.get("/collect")
+    assert INCRUIT_AUTH_ERROR in res.text
 
 
 async def test_collect_button_disabled_while_running(collect_client):

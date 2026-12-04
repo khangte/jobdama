@@ -108,11 +108,13 @@ async def check_target(url: str, site: Site) -> str | None:
 
 
 class Pacer:
-    """같은 호스트로 가는 요청 사이에 min_gap~max_gap초 간격을 둔다(자동 수집용)."""
+    """같은 호스트로 가는 요청 사이에 min_gap~max_gap초 간격을 둔다(자동 수집용). host_gaps로 호스트별 범위를 따로 줄 수 있다."""
 
-    def __init__(self, min_gap: float, max_gap: float, *, clock=time.monotonic, sleep=asyncio.sleep, rand=random.uniform):
-        """간격 범위(초)와, 테스트에서 바꿀 수 있는 시계·sleep·난수 함수를 받는다."""
+    def __init__(self, min_gap: float, max_gap: float, *, host_gaps: dict[str, tuple[float, float]] | None = None,
+                 clock=time.monotonic, sleep=asyncio.sleep, rand=random.uniform):
+        """기본 간격 범위(초), 호스트별 간격 범위, 테스트에서 바꿀 수 있는 시계·sleep·난수 함수를 받는다."""
         self._gap = (min_gap, max_gap)
+        self._host_gaps = host_gaps or {}
         self._clock, self._sleep, self._rand = clock, sleep, rand
         self._locks: dict[str, asyncio.Lock] = {}
         self._last: dict[str, float] = {}
@@ -121,7 +123,7 @@ class Pacer:
         """호스트별로 마지막 요청 뒤 간격이 모자라면 모자란 만큼 기다린 뒤 시각을 기록한다."""
         async with self._locks.setdefault(host, asyncio.Lock()):
             if host in self._last:
-                short = self._rand(*self._gap) - (self._clock() - self._last[host])
+                short = self._rand(*self._host_gaps.get(host, self._gap)) - (self._clock() - self._last[host])
                 if short > 0:
                     await self._sleep(short)
             self._last[host] = self._clock()

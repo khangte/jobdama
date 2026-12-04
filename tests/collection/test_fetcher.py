@@ -250,6 +250,19 @@ async def test_pacer_no_wait_after_gap():
     assert slept == []
 
 
+async def test_pacer_host_gap_override():
+    now, slept = [100.0], []
+
+    async def sleep(sec):
+        slept.append(sec)
+        now[0] += sec
+
+    pacer = Pacer(1.0, 1.5, host_gaps={"slow": (3.0, 5.0)}, clock=lambda: now[0], sleep=sleep, rand=lambda a, b: a)
+    for host in ("slow", "slow", "fast", "fast"):
+        await pacer.wait(host)
+    assert slept == [pytest.approx(3.0), pytest.approx(1.0)]
+
+
 async def test_http_fetcher_uses_pacer():
     class Recorder:
         def __init__(self):

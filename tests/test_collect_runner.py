@@ -5,11 +5,11 @@ import json
 
 import pytest
 
-from app.collect_runner import AlreadyRunning, CollectRunner, NotionNotReady, load_last
+from app.collect_runner import INCRUIT_AUTH_ERROR, AlreadyRunning, CollectRunner, NotionNotReady, load_last
 from app.collection.collect_config import CONFIG_PROBLEM, CollectConfig, save_config
 from app.collection.fetcher import FetchError
 from app.collection.listing import ListingSource
-from app.collection.urls import JOBKOREA, SARAMIN
+from app.collection.urls import INCRUIT, JOBKOREA, SARAMIN
 from app.service import JobService
 from tests.helpers import load
 from tests.test_service import FakeStore
@@ -127,6 +127,27 @@ async def test_three_consecutive_failures_stop_site(tmp_path):
     runner, _, _ = make(tmp_path, mapping, sources=SOURCES[:1])
     run = await run_all(runner)
     assert len(run["items"]) == 3 and run["sites"][0]["candidates"] == 5 and run["sites"][0]["failed"] == 3
+
+
+async def test_incruit_520_stops_site_at_first(tmp_path):
+    in_list = "https://job.incruit.com/list"
+    mapping = {in_list: '<input type="hidden" name="JobPostNoList" value="1,2,3">'}
+    for i in (1, 2, 3):
+        mapping[f"https://job.incruit.com/jobdb_info/jobpost.asp?job={i}"] = FetchError("HTTP 520")
+    runner, _, _ = make(tmp_path, mapping, sources=(ListingSource(INCRUIT, (in_list,)),))
+    run = await run_all(runner)
+    assert len(run["items"]) == 1 and run["sites"][0]["candidates"] == 3
+    assert run["sites"][0]["error"] == INCRUIT_AUTH_ERROR
+
+
+async def test_other_site_520_keeps_consecutive_rule(tmp_path):
+    ids = range(1, 6)
+    mapping = {SA_LIST: saramin_list(*ids)}
+    for i in ids:
+        mapping[f"https://www.saramin.co.kr/zf_user/jobs/view?rec_idx={i}"] = FetchError("HTTP 520")
+    runner, _, _ = make(tmp_path, mapping, sources=SOURCES[:1])
+    run = await run_all(runner)
+    assert len(run["items"]) == 3 and run["sites"][0]["error"].startswith("차단·연속 실패로 중단")
 
 
 async def test_cross_site_duplicate_once(tmp_path):
