@@ -13,8 +13,8 @@
 <body>
 <a class="skip-link" href="#url">공고 입력으로 건너뛰기</a>
 <header class="topbar">
-  <a class="brand" href="/" aria-label="잡담아 홈"><span class="brand-mark">jd.</span><div class="brand-name">잡담아<small>JOBDAMA</small></div></a>
-  <nav class="nav" aria-label="주 메뉴"><a href="/" aria-current="page">공고 담기</a><a href="/collect">자동 수집</a></nav><div class="status-wrap">
+  <a class="brand" href="/" aria-label="잡담아 홈"><span class="brand-name">잡담아</span></a>
+  <nav class="nav" aria-label="주 메뉴"><a href="/" aria-current="page">공고 담기</a><a href="/collect">자동 담기</a></nav><div class="status-wrap">
     <button class="status-button{% if not problems %} connected{% endif %}" id="status-button" data-connected="{{ 'false' if problems else 'true' }}" aria-expanded="false" aria-haspopup="dialog" aria-controls="{{ 'connect-dialog' if problems else 'connection-popover' }}"><span class="dot"></span><span id="status-label">{% if problems %}Notion 미연결{% else %}Notion 연결됨{% endif %}</span><span class="chevron" aria-hidden="true">⌄</span></button>
     {% if not problems %}<section class="popover" id="connection-popover" role="dialog" aria-label="Notion 연결 정보" hidden>
       <h2>Notion 연결</h2><p class="connected-copy">연결이 정상적으로 작동하고 있어요</p>
@@ -25,7 +25,7 @@
   </div>
 </header>
 <main class="workspace">
-  <p class="eyebrow">COLLECT YOUR NEXT OPPORTUNITY</p><h1>발견한 기회,<br>여기에 담아두세요.</h1>
+  <h1>발견한 기회,<br>여기에 담아두세요.</h1>
   <p class="subtitle">채용공고 링크만 붙여넣으세요. 공고 정보는 Notion에 차곡차곡 정리해 드릴게요.</p>
   <div class="columns"><div>
     {% if problems %}<section class="connection-banner" id="connection-banner"><div><h2>저장할 Notion을 연결해 주세요</h2><p>한 번 연결하면 공고 링크만 붙여넣으면 돼요.</p></div><button class="primary" id="connect-open">Notion 연결하기</button></section>{% endif %}

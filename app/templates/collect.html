@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>잡담아 · 자동 수집</title>
+  <title>잡담아 · 자동 담기</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/htmx.min.js" defer></script>
@@ -17,8 +17,8 @@
 <a class="skip-link" href="#settings-form">수집 조건으로 건너뛰기</a>
 <a class="skip-link" href="#collect-run">수집 실행으로 건너뛰기</a>
 <header class="topbar">
-  <a class="brand" href="/" aria-label="잡담아 홈"><span class="brand-mark">jd.</span><div class="brand-name">잡담아<small>JOBDAMA</small></div></a>
-  <nav class="nav" aria-label="주 메뉴"><a href="/">공고 담기</a><a href="/collect" aria-current="page">자동 수집</a></nav>
+  <a class="brand" href="/" aria-label="잡담아 홈"><span class="brand-name">잡담아</span></a>
+  <nav class="nav" aria-label="주 메뉴"><a href="/">공고 담기</a><a href="/collect" aria-current="page">자동 담기</a></nav>
   <div class="status-wrap">
     <button class="status-button{% if notion_ready %} connected{% endif %}" id="status-button" data-connected="{{ 'true' if notion_ready else 'false' }}" aria-expanded="false"{% if notion_ready %} aria-haspopup="dialog" aria-controls="connection-popover"{% endif %}><span class="dot"></span><span id="status-label">{% if notion_ready %}Notion 연결됨{% else %}Notion 미연결{% endif %}</span><span class="chevron" aria-hidden="true">⌄</span></button>
     {% if notion_ready %}<section class="popover" id="connection-popover" role="dialog" aria-label="Notion 연결 정보" hidden>
@@ -28,7 +28,7 @@
   </div>
 </header>
 <main class="collect-workspace">
-  <p class="eyebrow">COLLECT YOUR NEXT OPPORTUNITY</p><h1>자동 수집</h1>
+  <h1>자동 담기</h1>
   <p class="subtitle">매일 정해진 사이트에서 조건에 맞는 공고만 골라 Notion에 담아요.</p>
   <div class="collect-layout">
   <aside class="collect-settings" id="collect-settings">
