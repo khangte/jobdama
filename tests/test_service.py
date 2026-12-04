@@ -111,12 +111,14 @@ async def test_same_url_pasted_three_times_creates_one():
 
 async def test_existing_url_skips_fetch():
     store = FakeStore()
-    store.pages.append({"id": "old", "url": "https://notion.so/old", "url_prop": CANON})
+    store.pages.append({"id": "old", "url": "https://notion.so/old", "url_prop": CANON,
+                        "properties": {"공고명": {"type": "title", "title": [{"plain_text": "백엔드 "}, {"plain_text": "개발자"}]}}})
     http = FakeFetcher(LIVE)
     svc = make(http, store)
     job = svc.submit(URL)
     await svc.wait_idle()
     assert job.status is JobStatus.EXISTS and job.notion_url == "https://notion.so/old"
+    assert job.title == "백엔드 개발자"
     assert http.calls == 0
 
 

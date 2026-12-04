@@ -19,7 +19,7 @@ from app.collection.fetcher import FetchError
 from app.collection.urls import NormalizedURL, UnsupportedURL, normalize
 from app.models import Job, JobStatus, Posting
 from app.notion.errors import is_uncertain_write_error
-from app.notion.pages import is_closed, page_url
+from app.notion.pages import is_closed, page_title, page_url
 from app.parsers.common import today_kst
 
 log = logging.getLogger(__name__)
@@ -116,6 +116,7 @@ class JobService:
             return
         if existing:
             job.notion_url = page_url(existing)
+            job.title = job.title or page_title(existing)  # 공고를 받지 않으므로 노션에 저장된 공고명을 보여 준다
             self._finish(job, JobStatus.EXISTS, "같은 공고 URL의 항목이 이미 있음" + self._closed_note(existing, screening))
             return
 

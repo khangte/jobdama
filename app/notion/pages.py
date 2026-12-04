@@ -40,3 +40,11 @@ def is_closed(page: dict) -> bool:
 def page_url(page: dict) -> str:
     """페이지의 노션 URL. 응답에 url이 없으면 ID로 만든다."""
     return page.get("url") or f"https://www.notion.so/{page['id'].replace('-', '')}"
+
+
+def page_title(page: dict) -> str | None:
+    """페이지의 제목(title 형식) 속성 글자. 없으면 None."""
+    for prop in page.get("properties", {}).values():
+        if prop.get("type") == "title":
+            return "".join(t.get("plain_text", "") for t in prop.get("title") or []) or None
+    return None
