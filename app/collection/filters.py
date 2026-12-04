@@ -66,10 +66,10 @@ def evaluate(posting: Posting, today: date, cfg: CollectConfig) -> str | None:
     if cfg.employment != "any" and et and CHOICES["employment"][cfg.employment] not in et:
         return f"고용형태 제외: {et}"
     # 기업명이 붙은 title이 아니라 공고명만 본다. 단어 경계로 찾아 "Linux"의 "ux"에 걸리지 않게 한다
-    exclude = word_re(tuple(cfg.title_exclude_words))
+    exclude = word_re(tuple(cfg.title_words))
     if exclude and (m := exclude.search(posting.raw_title)):
         return f"공고명 제외 단어: {m.group().lower()}"
-    pattern = word_re(tuple(cfg.body_signal_words))
+    pattern = word_re(tuple(cfg.body_words))
     if pattern and posting.body_found:  # 본문을 못 읽은 공고(이미지 등)는 판단 근거가 없으니 통과시킨다
         text = " ".join([posting.title, *(line for lines in posting.sections.values() for line in lines)])
         if not pattern.search(text):

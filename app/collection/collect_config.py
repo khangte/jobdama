@@ -41,20 +41,33 @@ CONFIG_PROBLEM = "설정 파일을 읽지 못해 기본값을 쓰고 있어요. 
 # 선별 단어 한 개의 최대 글자 수 / 단어 목록의 최대 개수 / 검색어의 최대 글자 수
 MAX_WORD_LEN, MAX_WORDS, MAX_KEYWORD_LEN = 30, 100, 30
 
-# 제목에 있으면 공고에서 뺄 단어 기본값(시니어·프론트엔드·비개발 직군 등)
+# 제목에 있으면 공고에서 뺄 단어 기본값(시니어·프론트엔드·비개발 직군 등). 한 항목이 한 줄, 비슷한 단어는 쉼표로 묶는다
 DEFAULT_TITLE_EXCLUDE_WORDS = (
-    "시니어", "senior", "팀장", "테크리드", "팀리드", "lead", "leader", "head", "principal",
-    "프론트엔드", "frontend", "front-end", "UI", "UX", "웹퍼블리셔",
-    "ios", "android", "안드로이드", "퍼블리셔", 
-    "로봇", "robot", "QA", "검증", "검수", "품질", "품질보증",
-    "디자이너", "강사", "영업",
-    "기획", "마케팅", "인사담당", "인사팀", "재무", "회계", "총무", "법무", "CS", "고객센터", "사무"
+    "시니어, senior",
+    "팀장, 팀리드, 테크리드, lead, leader, head, principal",
+    "프론트엔드, frontend, front-end, 웹퍼블리셔, 퍼블리셔",
+    "디자이너, UI, UX",
+    "ios, android, 안드로이드",
+    "로봇, robot",
+    "QA, 검증, 검수, 품질, 품질보증",
+    "강사",
+    "영업",
+    "기획",
+    "마케팅",
+    "인사담당, 인사팀",
+    "재무, 회계",
+    "총무",
+    "법무",
+    "CS, 고객센터",
+    "사무",
 )
-# 제목·본문에 하나는 있어야 통과하는 필수 신호 단어 기본값(파이썬·데이터 파이프라인 계열)
+# 본문에 하나도 없으면 공고에서 뺄 신호 단어 기본값
 DEFAULT_BODY_SIGNAL_WORDS = (
-    "python", "파이썬", "django", "fastapi", "flask",
-    "데이터 엔지니어", "data engineer", "데이터 엔지니어링", "data engineering", "etl", "elt",
-    "데이터 파이프라인", "data pipeline"
+    "python, 파이썬",
+    "django, fastapi, flask",
+    "데이터 엔지니어, data engineer, 데이터 엔지니어링, data engineering",
+    "etl, elt",
+    "데이터 파이프라인, data pipeline",
 )
 
 
@@ -152,14 +165,35 @@ class CollectConfig(BaseModel):
     @field_validator("title_exclude_words", "body_signal_words")
     @classmethod
     def _words(cls, v: list[str], info) -> list[str]:
-        """공백을 지우고 소문자로 바꾼 뒤 빈 줄·중복을 버리고 단어·목록 길이를 제한한다."""
-        words = list(dict.fromkeys(w for w in (x.strip().lower() for x in v) if w))
-        for w in words:
-            if len(w) > MAX_WORD_LEN:
-                raise _error(info.field_name, "단어는 30자 이내로 입력하세요: {word}", word=w)
-        if len(words) > MAX_WORDS:
+        """한 항목을 한 줄로 보고 쉼표로 단어를 나눈다. 단어는 공백을 지우고 소문자로 바꾸며, 앞 줄에 나온 중복과 빈 줄을 버린 뒤 단어 길이·개수를 제한한다."""
+        seen: set[str] = set()
+        lines = []
+        for line in v:
+            words = [w for w in dict.fromkeys(x.strip().lower() for x in line.split(",")) if w and w not in seen]
+            for w in words:
+                if len(w) > MAX_WORD_LEN:
+                    raise _error(info.field_name, "단어는 30자 이내로 입력하세요: {word}", word=w)
+            seen.update(words)
+            if words:
+                lines.append(", ".join(words))
+        if len(seen) > MAX_WORDS:
             raise _error(info.field_name, "단어는 100개까지 넣을 수 있어요.")
-        return words
+        return lines
+
+    @property
+    def title_words(self) -> list[str]:
+        """공고명 제외 단어를 줄·쉼표 구분 없이 펼친 목록."""
+        return split_words(self.title_exclude_words)
+
+    @property
+    def body_words(self) -> list[str]:
+        """본문 필수 신호 단어를 줄·쉼표 구분 없이 펼친 목록."""
+        return split_words(self.body_signal_words)
+
+
+def split_words(lines: list[str]) -> list[str]:
+    """검증을 거친 줄 목록("a, b")을 단어 목록으로 펼친다."""
+    return [w for line in lines for w in line.split(", ")]
 
 
 def load_config(path: Path) -> tuple[CollectConfig, str | None]:

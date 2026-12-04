@@ -25,7 +25,7 @@ def test_defaults():
     assert c.education == c.employment == c.salary == "any" and c.sort == "latest"
     for words in (c.title_exclude_words, c.body_signal_words):
         assert words and all(w == w.lower() for w in words)
-    assert {"ui", "qa"} <= set(c.title_exclude_words)
+    assert {"ui", "qa"} <= set(c.title_words) and "시니어, senior" in c.title_exclude_words
 
 
 def test_choices_start_with_any():
@@ -52,6 +52,11 @@ def test_choice_rejects_unknown(field, value):
 
 def test_lists_normalized():
     assert CollectConfig(title_exclude_words=[" Senior ", "senior", "", "C++"]).title_exclude_words == ["senior", "c++"]
+
+
+def test_words_keep_comma_groups():
+    c = CollectConfig(title_exclude_words=[" Senior ,시니어,, senior", "시니어", "lead"])
+    assert c.title_exclude_words == ["senior, 시니어", "lead"] and c.title_words == ["senior", "시니어", "lead"]
 
 
 def test_word_limits():

@@ -285,6 +285,7 @@
     const success = document.getElementById("settings-success");
     const note = document.getElementById("settings-status");
     const field = (name) => settingsForm.elements[name];
+    const lines = (text) => text.split("\n").map((w) => w.trim()).filter(Boolean);  // 한 줄 = 한 항목, 쉼표 묶음은 서버가 나눈다
     const words = (text) => text.split(/[\n,]/).map((w) => w.trim()).filter(Boolean);
 
     function clearErrors() {
@@ -312,7 +313,7 @@
         max_per_site: field("max_per_site").value,  // 문자열 그대로 보내 2.5·2e1도 서버가 거른다
       };
       SELECTS.forEach((name) => { body[name] = field(name).value; });
-      WORDS.forEach((name) => { body[name] = words(field(name).value); });
+      WORDS.forEach((name) => { body[name] = lines(field(name).value); });
       return body;
     }
 
