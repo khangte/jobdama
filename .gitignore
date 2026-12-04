@@ -22,3 +22,4 @@ DESIGN.md
 .github/agents
 .github/hooks
 .github/skills/impeccable
+*.drawio
