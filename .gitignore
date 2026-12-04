@@ -18,3 +18,7 @@ docs/audit/
 docs/research/
 docs/superpowers/
 data/
+DESIGN.md
+.github/agents
+.github/hooks
+.github/skills/impeccable
