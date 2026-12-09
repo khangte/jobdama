@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import weakref
 
 from notion_client import AsyncClient
 from notion_client.errors import HTTPResponseError
@@ -45,7 +46,7 @@ class NotionStore:
         """설정과 노션 클라이언트를 받아 저장소를 만든다."""
         self.s = settings
         self.client = client or AsyncClient(auth=settings.notion_token, timeout_ms=30_000)
-        self._company_locks: dict[str, asyncio.Lock] = {}
+        self._company_locks: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()  # 쓰는 작업이 없으면 저절로 지워진다
         # 아래 값은 check_schema가 스키마를 읽어 채운다
         self.company_source_id = ""  # 기업 열이 relation일 때 그 relation이 가리키는 관심 기업 리스트 DB
         self.job_props: Found = {}

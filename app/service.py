@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import weakref
 from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -50,7 +51,7 @@ class JobService:
         self.store = store
         self.notion_ready = notion_ready
         self.jobs: OrderedDict[str, Job] = OrderedDict()
-        self._url_locks: dict[str, asyncio.Lock] = {}
+        self._url_locks: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()  # 쓰는 작업이 없으면 저절로 지워진다
         self._tasks: set[asyncio.Task] = set()
 
     # ------------------------------------------------------------ 접수
