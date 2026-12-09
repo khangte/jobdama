@@ -100,6 +100,7 @@
     renderCollectPagination();
     const history = document.querySelector(".run-history");
     if (history) history.open = historyOpen;
+    restoreRunPreset();
     if (reasonJump) {
       reasonJump = false;
       const spot = document.querySelector(".reason-note") || document.querySelector('.filter-list [aria-current="page"]');
@@ -115,6 +116,42 @@
   collectDesktop.addEventListener("change", renderCollectPagination);
   renderCollectPagination();
 
+  // 실행 조건: 보관한 조건으로 이번 실행만 돌린다. 2초 폴링 교체에도 고른 값을 유지한다
+  let runPreset = "";
+  function cronLine() {
+    // cron은 %를 줄바꿈으로 읽어 \%로, 셸 작은따옴표 안의 '는 '\''로 바꾼다
+    const body = JSON.stringify({ preset: runPreset }).replace(/'/g, "'\\''").replace(/%/g, "\\%");
+    return `30 9 * * * curl -fsS -X POST ${location.origin}/api/v1/collect -H 'Content-Type: application/json' -d '${body}'`;
+  }
+  function restoreRunPreset(names) {
+    // names를 주면 목록을 다시 그린다. 실행 중(잠김)에는 서버가 그린 값을 그대로 둔다
+    const select = document.getElementById("run-preset");
+    if (!select || select.disabled) return;
+    if (names) select.replaceChildren(new Option("현재 설정", ""), ...names.map((name) => new Option(name, name)));
+    select.value = [...select.options].some((o) => o.value === runPreset) ? runPreset : "";
+    runPreset = select.value;
+    const cron = document.getElementById("run-cron");
+    cron.hidden = !runPreset;
+    cron.title = runPreset ? cronLine() : "";
+  }
+  restoreRunPreset();
+  document.addEventListener("change", (e) => {
+    if (e.target.id !== "run-preset") return;
+    runPreset = e.target.value;
+    restoreRunPreset();
+  });
+  document.addEventListener("click", async (e) => {
+    const button = e.target.closest("#run-cron");
+    if (!button) return;
+    try {
+      await navigator.clipboard.writeText(cronLine());
+      button.textContent = "복사했어요";
+    } catch {
+      button.textContent = "복사 실패";
+    }
+    setTimeout(() => { button.textContent = "cron 복사"; }, 2000);
+  });
+
   let collectPending = false;
   document.addEventListener("submit", async (e) => {
     const collectForm = e.target.closest("#collect-form");
@@ -124,25 +161,27 @@
     if (collectPending || runButton.disabled) return;
     collectPending = true;
     const dryRun = collectForm.elements.dry_run.checked;
+    const presetSelect = collectForm.elements.preset;
+    const preset = presetSelect && !presetSelect.disabled ? presetSelect.value : "";
     let started = false;
     let errorMessage = "";
     document.getElementById("collect-error").hidden = true;
     runButton.disabled = true;
     try {
-      if (settingsDirty() && !(await saveSettings())) {
+      if (!preset && settingsDirty() && !(await saveSettings())) {
         errorMessage = "조건을 저장하지 못해 담기를 시작하지 않았어요.";
       } else {
         const res = await fetch("/api/v1/collect", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ dry_run: dryRun, trigger: "screen" }),
+          body: JSON.stringify({ dry_run: dryRun, trigger: "screen", ...(preset && { preset }) }),
         });
         if (res.status === 202) {
           collectPage = 1;
           started = true;  // 조각 교체가 버튼 상태를 정한다
           return window.htmx && htmx.trigger(document.body, "collect-started");
         }
-        errorMessage = { 409: "이미 담는 중이에요.", 503: "Notion이 연결되지 않았어요." }[res.status] || "요청 실패: 서버 응답 " + res.status;
+        errorMessage = { 404: "보관한 조건을 찾지 못했어요. 목록을 다시 확인하세요.", 409: "이미 담는 중이에요.", 503: "Notion이 연결되지 않았어요." }[res.status] || "요청 실패: 서버 응답 " + res.status;
       }
     } catch {
       errorMessage = "서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.";
@@ -419,7 +458,7 @@
           body: body && JSON.stringify(body),
         });
         const data = await res.json().catch(() => null);
-        if (res.ok) { presets = data.presets; return true; }
+        if (res.ok) { presets = data.presets; restoreRunPreset(Object.keys(presets)); return true; }
         if (res.status === 422) showValidation(data.detail || []);
         else showSummary(data?.problems?.[0] || "요청 실패: 서버 응답 " + res.status);
       } catch {

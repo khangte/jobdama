@@ -171,7 +171,7 @@ def _collect_context(s: State, status: str, reason: str = "") -> dict:
         status = "skipped"  # 사유는 제외 공고 안에서만 고른다
     items = [i for i in all_items if (status == "all" or i["group"] == status) and (not reason or _skip_reason(i) == reason)]
     return {"run": run, "running": s.collect.running, "stopping": s.collect.stopping, "notion_ready": s.service.notion_ready, "status": status,
-            "reason": reason, "items": items, "history": [{**h, "when": _when(h["started_at"])} for h in s.collect.history[:HISTORY_SHOWN]],
+            "reason": reason, "items": items, "presets": list(s.collect.presets), "history": [{**h, "when": _when(h["started_at"])} for h in s.collect.history[:HISTORY_SHOWN]],
             "counts": counts, "skip_reasons": skip_reasons, "filters": FILTERS, "site_names": {x["key"]: x["name"] for x in run["sites"]} if run else {}}
 
 

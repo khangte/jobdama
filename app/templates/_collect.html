@@ -15,12 +15,15 @@
         {# 점 span은 hx-preserve로 2초 폴링 교체에도 살아남아 애니메이션이 끊기지 않는다 #}
         {# 데스크톱 전용: run-title은 '담기 실행' 오른쪽 회색 글자, 실행 중에는 '담기 실행' 대신 제목 자리에 온다. 다음 p는 아래 줄. 건수는 아래 결과 필터에 있어 넣지 않는다 #}
         {% if running %}<p class="run-title">{{ '중지하는 중이에요' if stopping else '공고 정보를 가져오고 있어요' }}<span id="collect-dots" class="loading-dots" hx-preserve aria-hidden="true"></span></p><p>{{ '지금 확인 중인 공고까지만 처리하고 멈춰요.' if stopping else '잠시만 기다려 주세요.' }} 지금까지 {{ counts.all }}건을 처리했어요.</p>
-        {% elif run %}<p class="run-title">마지막 실행 {{ run.started_at[:16].replace('T', ' ') }}</p><p>{{ '화면' if run.trigger == 'screen' else '스케줄' }}에서 {{ '실행했다가 중지했어요.' if run.stopped else '실행했어요.' }}{% if run.error %} 실행 오류: {{ run.error }}{% endif %}</p>
+        {% elif run %}<p class="run-title">마지막 실행 {{ run.started_at[:16].replace('T', ' ') }}</p><p>{{ '화면' if run.trigger == 'screen' else '스케줄' }}에서 {% if run.preset %}'{{ run.preset }}' 조건으로 {% endif %}{{ '실행했다가 중지했어요.' if run.stopped else '실행했어요.' }}{% if run.error %} 실행 오류: {{ run.error }}{% endif %}</p>
         {% else %}<p class="run-title">아직 실행 기록이 없어요</p><p>설정한 조건으로 지금 공고를 확인해요.</p>{% endif %}
         {% if run and run.dry_run %}<span class="state-chip preview">미리보기</span>{% endif %}
       </div>
     </div>
     <form id="collect-form" class="run-controls">
+      {# 보관한 조건을 골라 이번 실행에만 쓴다. 현재 설정·설정 폼은 바꾸지 않는다 #}
+      <label class="run-preset">실행 조건<select name="preset" id="run-preset"{% if running %} disabled{% endif %}><option value="">현재 설정</option>{% for name in presets %}<option value="{{ name }}"{% if running and run and run.preset == name %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+      <button class="run-cron" type="button" id="run-cron" hidden>cron 복사</button>
       <label class="preview-check"><input type="checkbox" name="dry_run"{% if running %} disabled{% if run and run.dry_run %} checked{% endif %}{% endif %}>미리보기 (Notion에 저장하지 않음)</label>
       {% if running %}<button class="danger" type="button" id="collect-stop"{% if stopping %} disabled{% endif %}><span class="button-label" data-alt="{{ '중지' if stopping else '중지하는 중' }}">{{ '중지하는 중' if stopping else '중지' }}</span></button>{% endif %}
       <button class="primary" type="submit" id="collect-run"{% if running or not notion_ready %} disabled{% endif %}><span class="button-label" data-alt="{{ '담기 실행' if running else '담는 중' }}">{{ '담는 중' if running else '담기 실행' }}</span></button>

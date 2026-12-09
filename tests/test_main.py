@@ -738,6 +738,8 @@ async def test_collect_runs_selected_preset(collect_client):
     assert runner.config.model_dump() == before
     assert runner.snapshot()["preset"] == "점핏만" and runner.history[0]["preset"] == "점핏만"
     assert "스케줄 · 점핏만 미리보기" in page.text
+    assert "스케줄에서 '점핏만' 조건으로 실행했어요." in page.text
+    assert '<select name="preset" id="run-preset"><option value="">현재 설정</option><option value="점핏만">점핏만</option></select>' in page.text
 
 
 async def test_collect_unknown_preset_rejected(collect_client):

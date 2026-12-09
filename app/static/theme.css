@@ -150,6 +150,10 @@ dialog::backdrop{background:rgba(18,26,51,.36);backdrop-filter:none}
 .preset-row optgroup{background:var(--brand-wash);color:var(--brand);font-weight:600}.preset-row optgroup option{background:var(--brand-wash);color:var(--ink);font-weight:400}
 .preset-delete{grid-column:2;grid-row:1;padding:0;border:0;background:none;font:inherit;font-size:12px;color:var(--pencil);text-decoration:underline;text-underline-offset:3px;cursor:pointer}.preset-delete:hover{color:var(--st-failed)}
 #defaults-button{display:none}.preset-save{display:inline-block}
+.run-preset{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--ink);white-space:nowrap}
+.run-preset select{min-height:36px;max-width:180px;padding:6px 38px 6px 10px;border:1px solid var(--rule);border-radius:10px;font:inherit;font-size:13px;font-weight:400;color:var(--ink);appearance:none;background:#fff url("/static/collect-select-chevron.png") no-repeat right 8px top calc(50% - 5px)/20px 24px;text-overflow:ellipsis}
+.run-preset select:disabled{color:var(--pencil);background-color:var(--desk);cursor:not-allowed}
+.run-cron{display:inline-block;padding:0;border:0;background:none;font:inherit;font-size:12px;color:var(--pencil);text-decoration:underline;text-underline-offset:3px;cursor:pointer;white-space:nowrap}.run-cron:hover{color:var(--brand)}.run-cron[hidden]{display:none}
 .words-details summary:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 
 .run-stack{gap:20px}
