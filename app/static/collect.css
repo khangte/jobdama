@@ -37,7 +37,7 @@
 .settings-actions .secondary{order:1}.settings-actions .primary{order:2}.settings-status{order:0;flex:1;font-size:12px;color:var(--ok)}
 @media(max-width:600px){.settings-form{margin-top:24px;gap:18px}.settings-intro h2{font-size:20px}.settings-lead{font-size:12px}.settings-group{padding:23px 19px;gap:20px}.settings-group h3,.words-details summary{font-size:16px}.sites-panel{gap:16px}.site-row{gap:18px}.settings-group .site-field legend{margin-bottom:8px}.search-panel{padding-bottom:36px}.search-grid,.words-grid{grid-template-columns:1fr;gap:23px}.search-grid{grid-auto-rows:minmax(133px,auto)}.words-details[open] summary{margin-bottom:20px}.words-counts{display:block;margin:6px 0 0}.settings-group .field textarea{height:94px;min-height:94px;font-size:11px}.words-grid .field-hint{font-size:10px}.words-grid{gap:18px}.settings-actions{display:grid;grid-template-columns:minmax(0,1fr)}.settings-actions button{width:100%;order:initial!important}.settings-status{order:initial!important}}
 @media(max-width:340px){.site-chip{padding:8px 10px}}
-.copy-desktop,.collect-pagination,.settings-toggle,.run-status,.sieve,.words-counts-wide,.retry-link{display:none}
+.copy-desktop,.collect-pagination,.settings-toggle,.run-status,.sieve,.words-counts-wide,.retry-link,.preset-row,.preset-save{display:none}
 @media(min-width:1100px){
   .summary-table{table-layout:fixed}
   .summary-table th:not(:first-child){width:14%}

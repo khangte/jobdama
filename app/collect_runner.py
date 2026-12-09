@@ -15,7 +15,7 @@ from datetime import datetime
 from pathlib import Path
 
 from app.collection import filters
-from app.collection.collect_config import CAREER_YEARS, CollectConfig, load_config, save_config
+from app.collection.collect_config import CAREER_YEARS, CollectConfig, load_config, load_presets, save_config, save_presets
 from app.collection.collector import Collector, Fetcher
 from app.collection.fetcher import FetchError
 from app.collection.listing import ListingSource, build_sources, extract_links
@@ -74,6 +74,8 @@ class CollectRunner:
         self._sources = sources
         self._screen = screen
         self.config, self.config_problem = load_config(config_path)
+        self._presets_path = config_path.with_name("collect_presets.json")
+        self.presets = load_presets(self._presets_path)  # 이름 → 저장한 조건. 불러오기만 하고 실행 조건은 바꾸지 않는다
         self._collector = Collector(fetcher, None, skip_body_sites=("catch",))  # 브라우저 재시도 없음: 봇 확인 화면을 우회하지 않는다
         self._last = load_last(result_path)
         self._current: dict | None = None
@@ -84,6 +86,18 @@ class CollectRunner:
         """설정을 파일에 먼저 저장하고 성공하면 메모리를 바꾼다. 저장이 실패하면 OSError를 올리고 이전 설정을 유지한다."""
         save_config(self._config_path, cfg)
         self.config, self.config_problem = cfg, None
+
+    def put_preset(self, name: str, cfg: CollectConfig) -> None:
+        """조건을 이름으로 저장한다(같은 이름은 덮어쓴다). 파일 저장이 실패하면 OSError를 올리고 목록을 유지한다."""
+        presets = {**self.presets, name: cfg}
+        save_presets(self._presets_path, presets)
+        self.presets = presets
+
+    def delete_preset(self, name: str) -> None:
+        """저장한 조건을 지운다. 파일 저장이 실패하면 OSError를 올리고 목록을 유지한다."""
+        presets = {k: v for k, v in self.presets.items() if k != name}
+        save_presets(self._presets_path, presets)
+        self.presets = presets
 
     @property
     def running(self) -> bool:

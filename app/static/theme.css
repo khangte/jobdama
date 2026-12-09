@@ -140,6 +140,13 @@ dialog::backdrop{background:rgba(18,26,51,.36);backdrop-filter:none}
 #words-counts{display:none}
 .words-counts-wide{display:inline-block}
 .settings-actions button{padding-left:12px;padding-right:12px;white-space:nowrap}
+/* 불러올 조건: 이름표 줄 오른쪽에 삭제, 아래 줄은 선택 상자가 다 쓴다. 기본값도 여기서 고르므로 기본값 버튼은 모바일에만 남긴다 */
+.preset-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px 12px;font-size:13px}.preset-pick{display:contents}
+.preset-row label{font-weight:600;color:var(--ink)}.preset-row select{grid-column:1/-1;grid-row:2;min-width:0;min-height:42px;padding:0 42px 0 12px;border:1px solid var(--rule);border-radius:10px;font:inherit;font-size:14px;color:var(--ink);appearance:none;background:#fff url("/static/collect-select-chevron.png") no-repeat right 10px center/20px 24px}
+/* 펼친 목록에서 보관한 조건 묶음을 옅은 파랑으로 칠해 기본값과 나눈다(지원하는 브라우저만) */
+.preset-row optgroup{background:var(--brand-wash);color:var(--brand);font-weight:600}.preset-row optgroup option{background:var(--brand-wash);color:var(--ink);font-weight:400}
+.preset-delete{grid-column:2;grid-row:1;padding:0;border:0;background:none;font:inherit;font-size:12px;color:var(--pencil);text-decoration:underline;text-underline-offset:3px;cursor:pointer}.preset-delete:hover{color:var(--st-failed)}
+#defaults-button{display:none}.preset-save{display:inline-block}
 .words-details summary:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 
 .run-stack{gap:20px}
@@ -224,6 +231,7 @@ dialog::backdrop{background:rgba(18,26,51,.36);backdrop-filter:none}
   /* 조건 묶음은 패널 안 선으로 나눈다 */
   .collect-layout .settings-group{padding:20px 0;border-top:1px solid var(--rule-soft);gap:14px}
   .collect-layout .settings-intro{padding-bottom:20px}
+  .collect-layout .preset-row{padding-bottom:20px}
   .collect-layout .settings-actions{padding-top:20px;border-top:1px solid var(--rule-soft)}
   /* 좁은 두 칸에서 길게 꺾이던 설명은 그 칸을 쓸 때만 보인다. 화면 밖으로만 옮겨 화면 낭독기는 계속 읽는다 */
   .collect-layout .search-grid .field:not(:focus-within) .field-hint{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -233,3 +241,8 @@ dialog::backdrop{background:rgba(18,26,51,.36);backdrop-filter:none}
   /* 왼쪽 패널의 담기 순서와 같은 내용이라 뺀다 */
   .empty .flow{display:none}
 }
+/* 조건 보관 창의 이름 칸: 폼의 입력 상자와 같은 모양 */
+.ask-field{margin-top:20px}.ask-field input{min-height:40px;padding:8px 12px;border:1px solid var(--rule);border-radius:10px;font-size:14px}.ask-field input[aria-invalid="true"]{border-color:var(--st-failed)}.ask-field .field-error{margin-top:8px;font-size:12px;color:var(--st-failed)}
+#ask-copy{word-break:keep-all}
+/* 조건 보관 창은 내용이 짧아 위아래 여백과 버튼 높이를 줄인다 */
+#ask-dialog .dialog-body{padding:26px 28px 22px}#ask-dialog .dialog-footer{padding:12px 20px;gap:8px}#ask-dialog .dialog-footer button{min-height:36px;padding-top:0;padding-bottom:0}

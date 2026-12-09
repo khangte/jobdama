@@ -38,6 +38,8 @@ CAREER_YEARS = {"new": 0, "upto1": 1, "upto2": 2}
 
 # 설정 파일을 못 읽어 기본값으로 시작했을 때 화면에 띄우는 경고 문구
 CONFIG_PROBLEM = "설정 파일을 읽지 못해 기본값을 쓰고 있어요. 저장하면 새로 만들어요."
+# 저장한 조건(프리셋)의 최대 개수 / 이름의 최대 글자 수
+MAX_PRESETS, MAX_PRESET_NAME = 20, 20
 # 선별 단어 한 개의 최대 글자 수 / 단어 목록의 최대 개수 / 검색어의 최대 글자 수
 MAX_WORD_LEN, MAX_WORDS, MAX_KEYWORD_LEN = 30, 100, 30
 
@@ -213,9 +215,37 @@ def load_config(path: Path) -> tuple[CollectConfig, str | None]:
         return CollectConfig(), CONFIG_PROBLEM
 
 
-def save_config(path: Path, cfg: CollectConfig) -> None:
-    """같은 폴더의 임시 파일에 쓴 뒤 교체해, 쓰다 끊겨도 이전 설정이 깨지지 않게 한다. OSError는 그대로 올린다."""
+def _write_json(path: Path, data: object) -> None:
+    """같은 폴더의 임시 파일에 쓴 뒤 교체해, 쓰다 끊겨도 이전 파일이 깨지지 않게 한다. OSError는 그대로 올린다."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(cfg.model_dump(), ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     os.replace(tmp, path)
+
+
+def save_config(path: Path, cfg: CollectConfig) -> None:
+    """설정을 파일에 저장한다. OSError는 그대로 올린다."""
+    _write_json(path, cfg.model_dump())
+
+
+def load_presets(path: Path) -> dict[str, CollectConfig]:
+    """저장한 조건 목록(이름 → 조건)을 읽는다. 파일이 없거나 깨졌으면 빈 목록, 검증에 실패한 항목은 버린다."""
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as e:  # shortcut: 깨진 파일은 다음 저장 때 덮어쓴다, 잃으면 안 될 만큼 쌓이면 백업을 남길 것
+        log.warning("저장한 조건 읽기 실패: %s", e)
+        return {}
+    presets = {}
+    for name, cfg in (raw.items() if isinstance(raw, dict) else ()):
+        try:
+            presets[name] = CollectConfig.model_validate(cfg)
+        except ValidationError as e:
+            log.warning("저장한 조건 %r이 올바르지 않아 뺌: %s", name, e)
+    return presets
+
+
+def save_presets(path: Path, presets: dict[str, CollectConfig]) -> None:
+    """저장한 조건 목록을 파일에 저장한다. OSError는 그대로 올린다."""
+    _write_json(path, {name: cfg.model_dump() for name, cfg in presets.items()})

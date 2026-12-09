@@ -255,6 +255,19 @@
       summary.hidden = false;
     }
 
+    function showValidation(detail) {
+      // 422 응답의 오류를 필드에 붙이고 첫 오류로 포커스를 옮긴다.
+      detail.forEach((d) => { showFieldError(d.type, d.msg) || showFieldError(d.loc[d.loc.length - 1], d.msg); });
+      const named = detail.find((d) => d.type === "preset_name");  // 이름 오류는 붙일 필드가 없어 요약에 띄운다
+      showSummary(named ? named.msg : "입력값을 확인하세요.");
+      const first = settingsForm.querySelector('[aria-invalid="true"]');
+      if (first) {
+        // 첫 오류가 접힌 칸 밖에 있어도 안쪽 오류가 가려지지 않게 연다
+        if (settingsForm.querySelector('#words-details [aria-invalid="true"]')) document.getElementById("words-details").open = true;
+        (first.matches("fieldset") ? first.querySelector("input") : first).focus();
+      }
+    }
+
     let baseline = JSON.stringify(payload());  // 마지막으로 불러오거나 저장한 값
 
     function refreshWords() {
@@ -285,7 +298,7 @@
         controls.forEach((control) => { control.disabled = false; });
         if (res.ok) {
           fill(data.settings);
-          baseline = JSON.stringify(payload());
+          baseline = loaded = JSON.stringify(payload());
           refreshWords();
           document.getElementById("settings-problem")?.remove();
           success.hidden = false;
@@ -293,15 +306,7 @@
           return true;
         }
         if (res.status === 422) {
-          const detail = data.detail || [];
-          detail.forEach((d) => { showFieldError(d.type, d.msg) || showFieldError(d.loc[d.loc.length - 1], d.msg); });
-          showSummary("입력값을 확인하세요.");
-          const first = settingsForm.querySelector('[aria-invalid="true"]');
-          if (first) {
-            // 첫 오류가 접힌 칸 밖에 있어도 안쪽 오류가 가려지지 않게 연다
-            if (settingsForm.querySelector('#words-details [aria-invalid="true"]')) document.getElementById("words-details").open = true;
-            (first.matches("fieldset") ? first.querySelector("input") : first).focus();
-          }
+          showValidation(data.detail || []);
         } else {
           showSummary({ 403: "다른 사이트에서 온 요청이라 저장하지 않았어요.", 500: "설정을 저장하지 못했어요." }[res.status] || "요청 실패: 서버 응답 " + res.status);
         }
@@ -337,6 +342,108 @@
       fill(JSON.parse(document.getElementById("settings-defaults").textContent));
       refreshWords();
       note.textContent = "기본값을 불러왔어요. 저장해야 적용돼요.";
+    });
+
+    // 불러올 조건: 기본값과 보관한 조건을 고르면 폼만 채운다. 실행 조건은 저장을 눌러야 바뀐다.
+    const DEFAULT = " default";  // 앞 공백 때문에 보관 이름(앞뒤 공백 제거)과 겹치지 않는다
+    let presets = JSON.parse(document.getElementById("settings-presets").textContent);
+    const presetSelect = document.getElementById("preset-select");
+    const presetDelete = document.getElementById("preset-delete");
+    let picked = "";
+    let loaded = JSON.stringify(payload());  // 마지막으로 불러오거나 저장한 폼 값. 이후 고친 내용을 덮기 전에 묻는다
+    function pick(name) {
+      picked = name in presets || name === DEFAULT ? name : "";
+      presetSelect.value = picked;
+      presetDelete.hidden = !(picked in presets);
+    }
+    function renderPresets(selected) {
+      const group = document.createElement("optgroup");
+      group.label = "보관한 조건";
+      group.append(...Object.keys(presets).map((name) => new Option(name, name)));
+      presetSelect.replaceChildren(new Option("고르세요", ""), new Option("기본값", DEFAULT), ...(group.children.length ? [document.createElement("hr"), group] : []));
+      pick(selected);
+    }
+    const askDialog = document.getElementById("ask-dialog");
+    const askName = document.getElementById("ask-name");
+    const askError = document.getElementById("ask-error");
+    function ask({ title, copy, ok, danger = false, name = null }) {
+      // 모달로 묻는다. 확인이면 true(이름 칸이 있으면 이름), 취소·Esc면 null.
+      document.getElementById("ask-title").textContent = title;
+      document.getElementById("ask-copy").textContent = copy;
+      const okButton = document.getElementById("ask-ok");
+      okButton.textContent = ok;
+      okButton.className = danger ? "danger" : "primary";
+      document.getElementById("ask-field").hidden = name === null;
+      askName.value = name ?? "";
+      askError.hidden = true;
+      askName.removeAttribute("aria-invalid");
+      askDialog.returnValue = "";  // close()는 이전 값을 남기므로 비운다
+      const opener = document.activeElement;
+      askDialog.showModal();
+      (name !== null ? askName : danger ? document.getElementById("ask-cancel") : okButton).focus();
+      return new Promise((resolve) => askDialog.addEventListener("close", () => {
+        opener?.focus();  // common.js가 상태 버튼으로 옮긴 포커스를 연 자리로 되돌린다
+        resolve(askDialog.returnValue !== "ok" ? null : name === null ? true : askName.value.trim());
+      }, { once: true }));
+    }
+    askDialog.querySelector("form").addEventListener("submit", (e) => {
+      if (document.getElementById("ask-field").hidden || askName.value.trim()) return;
+      e.preventDefault();
+      askError.textContent = "이름을 입력하세요.";
+      askError.hidden = false;
+      askName.setAttribute("aria-invalid", "true");
+      askName.focus();
+    });
+    async function presetRequest(method, path, body) {
+      // 성공하면 새 목록을 반영하고 true, 실패하면 요약에 사유를 띄우고 false.
+      clearErrors();
+      try {
+        const res = await fetch("/api/v1/collect/presets" + path, {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: body && JSON.stringify(body),
+        });
+        const data = await res.json().catch(() => null);
+        if (res.ok) { presets = data.presets; return true; }
+        if (res.status === 422) showValidation(data.detail || []);
+        else showSummary(data?.problems?.[0] || "요청 실패: 서버 응답 " + res.status);
+      } catch {
+        showSummary("서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.");
+      }
+      return false;
+    }
+    presetSelect.addEventListener("change", async (e) => {
+      e.stopPropagation();  // 폼의 onEdit가 안내 문구를 덮지 않게 한다
+      const name = presetSelect.value;
+      if (!name) { pick(""); return; }
+      if (JSON.stringify(payload()) !== loaded && !(await ask({
+        title: "고친 내용을 덮을까요?", copy: "폼에서 고친 내용은 사라져요.", ok: "불러오기" }))) { pick(picked); return; }
+      clearErrors();
+      fill(name === DEFAULT ? JSON.parse(document.getElementById("settings-defaults").textContent) : presets[name]);
+      refreshWords();
+      loaded = JSON.stringify(payload());
+      pick(name);
+      note.textContent = `${name === DEFAULT ? "기본값" : `'${name}' 조건`}을 불러왔어요. 저장해야 다음 담기에 적용돼요.`;
+    });
+    document.getElementById("preset-save").addEventListener("click", async () => {
+      const name = await ask({ title: "조건 보관", copy: "보관만 하고, 실행 조건은 바뀌지 않아요.",
+        ok: "보관", name: picked in presets ? picked : "" });
+      if (!name) return;
+      if (presets[name] && !(await ask({ title: "같은 이름이 있어요", copy: `보관한 '${name}' 조건을 지금 조건으로 바꿀까요?`, ok: "바꾸기" }))) return;
+      if (await presetRequest("PUT", "", { name, settings: payload() })) {
+        loaded = JSON.stringify(payload());
+        renderPresets(name);
+        note.textContent = `'${name}' 이름으로 보관했어요. 다음 담기에 쓰려면 저장하세요.`;
+      }
+    });
+    presetDelete.addEventListener("click", async () => {
+      const name = picked;
+      if (!(await ask({ title: "보관한 조건을 지울까요?", copy: `'${name}' 조건을 목록에서만 지워요.`, ok: "지우기", danger: true }))) return;
+      if (await presetRequest("DELETE", "/" + encodeURIComponent(name))) {
+        renderPresets("");
+        note.textContent = `'${name}' 조건을 지웠어요.`;
+        presetSelect.focus();
+      }
     });
   }
 })();

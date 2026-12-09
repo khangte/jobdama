@@ -19,7 +19,16 @@
   <div class="collect-layout">
   {% include "_settings.html" %}
   <script type="application/json" id="settings-defaults">{{ defaults|tojson }}</script>
+  <script type="application/json" id="settings-presets">{{ presets|tojson }}</script>
   {% include "_collect.html" %}
   </div>
 </main>
+{% endblock %}
+{% block end %}
+{# 조건 보관·덮어쓰기·삭제를 묻는 창. 문구와 버튼은 collect.js의 ask()가 채운다 #}
+<dialog id="ask-dialog" class="confirm-dialog" aria-labelledby="ask-title" aria-describedby="ask-copy">
+  <form method="dialog" novalidate><div class="dialog-body"><h2 id="ask-title"></h2><p class="confirm-copy" id="ask-copy"></p>
+    <div class="field ask-field" id="ask-field" hidden><label for="ask-name">이름</label><input id="ask-name" maxlength="20" autocomplete="off" spellcheck="false" aria-describedby="ask-error"><p class="field-error" id="ask-error" hidden></p></div></div>
+  <div class="dialog-footer"><button class="secondary" type="button" id="ask-cancel" data-close="ask-dialog">취소</button><button class="primary" id="ask-ok" value="ok">확인</button></div></form>
+</dialog>
 {% endblock %}

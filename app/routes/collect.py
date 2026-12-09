@@ -8,11 +8,11 @@ from typing import Literal
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from starlette.datastructures import State
 
 from app.collect_runner import AlreadyRunning, NotionNotReady
-from app.collection.collect_config import CHOICES, SITE_NAMES, CollectConfig
+from app.collection.collect_config import CHOICES, MAX_PRESET_NAME, MAX_PRESETS, SITE_NAMES, CollectConfig, _error
 from app.routes.deps import RunnerDep, StateDep, foreign_origin, templates
 
 log = logging.getLogger("jobdama")
@@ -80,6 +80,63 @@ async def put_collect_settings(request: Request, body: CollectConfig, runner: Ru
     return {"settings": body.model_dump()}
 
 
+class PresetIn(BaseModel):
+    """조건 저장 요청 본문: 이름과 조건."""
+
+    name: str
+    settings: CollectConfig
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v: str) -> str:
+        """앞뒤 공백을 지우고 1~20자만 받는다."""
+        v = v.strip()
+        if not 1 <= len(v) <= MAX_PRESET_NAME:
+            raise _error("preset_name", "이름은 1~20자로 입력하세요.")
+        return v
+
+
+def _presets(runner) -> dict:
+    """저장한 조건 목록 응답."""
+    return {"presets": {name: cfg.model_dump() for name, cfg in runner.presets.items()}}
+
+
+@api.get("/collect/presets")
+async def get_presets(runner: RunnerDep):
+    """저장한 조건 목록(이름 → 조건)."""
+    return _presets(runner)
+
+
+@api.put("/collect/presets")
+async def put_preset(request: Request, body: PresetIn, runner: RunnerDep):
+    """조건을 이름으로 저장한다. 같은 이름은 덮어쓴다. 지금 실행 조건은 바꾸지 않는다."""
+    if denied := foreign_origin(request):
+        return denied
+    if body.name not in runner.presets and len(runner.presets) >= MAX_PRESETS:
+        return JSONResponse({"problems": [f"조건은 {MAX_PRESETS}개까지 저장할 수 있어요."]}, status_code=409)
+    try:
+        runner.put_preset(body.name, body.settings)
+    except OSError:
+        log.exception("조건 저장 실패")
+        return JSONResponse({"problems": ["조건을 저장하지 못했어요."]}, status_code=500)
+    return _presets(runner)
+
+
+@api.delete("/collect/presets/{name}")
+async def delete_preset(request: Request, name: str, runner: RunnerDep):
+    """저장한 조건을 지운다."""
+    if denied := foreign_origin(request):
+        return denied
+    if name not in runner.presets:
+        return JSONResponse({"problems": ["저장한 조건이 없어요."]}, status_code=404)
+    try:
+        runner.delete_preset(name)
+    except OSError:
+        log.exception("조건 삭제 실패")
+        return JSONResponse({"problems": ["조건을 지우지 못했어요."]}, status_code=500)
+    return _presets(runner)
+
+
 def _collect_context(s: State, status: str) -> dict:
     """수집 화면 템플릿 컨텍스트. 필터 값이 잘못되면 전체로 본다."""
     run = s.collect.snapshot()
@@ -98,7 +155,7 @@ def _collect_context(s: State, status: str) -> dict:
 async def collect_page(request: Request, s: StateDep, status: str = "all"):
     """자동 담기 화면 전체."""
     form = {"config": s.collect.config.model_dump(), "defaults": CollectConfig().model_dump(), "problem": s.collect.config_problem,
-            "choices": {**CHOICES, "sites": list(SITE_NAMES.items())}}
+            "presets": _presets(s.collect)["presets"], "choices": {**CHOICES, "sites": list(SITE_NAMES.items())}}
     return templates.TemplateResponse(request, "collect.html", {**_collect_context(s, status), **form})
 
 

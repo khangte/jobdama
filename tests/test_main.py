@@ -651,6 +651,7 @@ EXPECTED_ROUTES = {
     ("POST", "/api/v1/notion/connect", 200), ("POST", "/api/v1/notion/disconnect", 200),
     ("POST", "/api/v1/collect", 202), ("POST", "/api/v1/collect/stop", 202), ("GET", "/api/v1/collect/last", 200),
     ("GET", "/api/v1/collect/settings", 200), ("PUT", "/api/v1/collect/settings", 200),
+    ("GET", "/api/v1/collect/presets", 200), ("PUT", "/api/v1/collect/presets", 200), ("DELETE", "/api/v1/collect/presets/{name}", 200),
 }
 
 
@@ -703,3 +704,39 @@ def test_connect_validates_body_before_origin_check(setup_client):
     res = client.post("/api/v1/notion/connect", headers={"Origin": "https://evil.example.com"},
                       json={"notion_token": "a\nb", "job_db": JOB_ID})
     assert res.status_code == 422 and not created
+
+
+async def test_collect_presets_save_load_delete(collect_client, tmp_path):
+    """조건 저장은 실행 조건을 바꾸지 않고, 파일에 남아 새 실행기에서도 읽히며, 지우면 사라진다."""
+    client, runner, _ = collect_client(sources=())
+    before = runner.config.model_dump()
+    cfg = {**before, "keyword": "django", "region": "busan"}
+    async with client:
+        res = await client.put("/api/v1/collect/presets", json={"name": " 부산 ", "settings": cfg})
+        assert res.status_code == 200 and res.json()["presets"]["부산"]["keyword"] == "django"
+        assert runner.config.model_dump() == before
+        page = await client.get("/collect")
+        assert '<option value="부산">부산</option>' in page.text
+        reloaded, _, _ = make_runner(tmp_path)
+        assert reloaded.presets["부산"].region == "busan"
+        assert (await client.delete("/api/v1/collect/presets/부산")).json() == {"presets": {}}
+        assert (await client.delete("/api/v1/collect/presets/부산")).status_code == 404
+
+
+async def test_collect_presets_reject_bad_input(collect_client, monkeypatch):
+    """이름 길이·조건 검증·개수 한도·다른 사이트 요청을 막는다."""
+    import app.routes.collect as collect_routes
+    client, runner, _ = collect_client(sources=())
+    ok = runner.config.model_dump()
+    async with client:
+        bad_name = await client.put("/api/v1/collect/presets", json={"name": "   ", "settings": ok})
+        assert bad_name.status_code == 422 and bad_name.json()["detail"][0]["type"] == "preset_name"
+        bad_cfg = await client.put("/api/v1/collect/presets", json={"name": "a", "settings": {**ok, "region": "mars"}})
+        assert bad_cfg.status_code == 422
+        foreign = await client.put("/api/v1/collect/presets", json={"name": "a", "settings": ok}, headers={"origin": "https://evil.example"})
+        assert foreign.status_code == 403
+        monkeypatch.setattr(collect_routes, "MAX_PRESETS", 1)
+        assert (await client.put("/api/v1/collect/presets", json={"name": "a", "settings": ok})).status_code == 200
+        assert (await client.put("/api/v1/collect/presets", json={"name": "a", "settings": ok})).status_code == 200  # 덮어쓰기는 한도와 무관
+        assert (await client.put("/api/v1/collect/presets", json={"name": "b", "settings": ok})).status_code == 409
+    assert list(runner.presets) == ["a"]
