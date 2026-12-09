@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections import Counter
 from typing import Literal
 
 from fastapi import APIRouter, Request
@@ -85,9 +86,12 @@ def _collect_context(s: State, status: str) -> dict:
     status = status if status in dict(FILTERS) else "all"
     all_items = run["items"] if run else []
     counts = {key: sum(1 for i in all_items if key == "all" or i["group"] == key) for key, _ in FILTERS}
+    # 제외 사유별 건수. 근무지·고용형태는 값마다 갈라지지 않게 ":" 앞만 세고, 공고명 제외 단어는 단어까지 센다
+    skip_reasons = Counter(m if m.startswith("공고명") else m.split(":")[0]
+                           for i in all_items if i["group"] == "skipped" and (m := i.get("message"))).most_common()
     return {"run": run, "running": s.collect.running, "stopping": s.collect.stopping, "notion_ready": s.service.notion_ready, "status": status,
             "items": [i for i in all_items if status == "all" or i["group"] == status],
-            "counts": counts, "filters": FILTERS, "site_names": {x["key"]: x["name"] for x in run["sites"]} if run else {}}
+            "counts": counts, "skip_reasons": skip_reasons, "filters": FILTERS, "site_names": {x["key"]: x["name"] for x in run["sites"]} if run else {}}
 
 
 @pages.get("/collect", response_class=HTMLResponse)

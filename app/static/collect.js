@@ -162,6 +162,27 @@
       error.hidden = false;
     }
   });
+  // 제외·실패한 공고를 선별 없이 공고 담기 경로로 다시 보낸다
+  document.addEventListener("click", async (e) => {
+    const button = e.target.closest("[data-retry-url]");
+    if (!button || button.disabled) return;
+    button.disabled = true;
+    try {
+      const res = await fetch("/api/v1/jobs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: button.dataset.retryUrl }),
+      });
+      if (res.ok) {
+        button.textContent = "공고 담기에 접수했어요";
+        return;
+      }
+      button.textContent = "다시 시도 (서버 응답 " + res.status + ")";
+    } catch {
+      button.textContent = "다시 시도 (서버 연결 실패)";
+    }
+    button.disabled = false;
+  });
   const settingsForm = document.getElementById("settings-form");
   if (settingsForm) {
     const settingsPanel = document.getElementById("collect-settings");

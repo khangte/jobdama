@@ -43,6 +43,7 @@
         <dl class="sieve-legend">{% for key, label in sieve_keys %}<div class="{{ key }}"><dt>{{ '통과' if key == 'saved' and run.dry_run else label }}</dt><dd>{{ counts[key] }}</dd></div>{% endfor %}</dl>
         <ul class="sieve-sites">{% for site in run.sites %}<li>{{ site.name }} 후보 {{ site.candidates }}건, {{ '통과' if run.dry_run else '저장' }} {{ site.saved }}건{% if site.error %}<span class="site-error">{{ site.name }}: {{ site.error }}</span>{% endif %}</li>{% endfor %}</ul>
       </div>
+      {% if skip_reasons %}<ul class="skip-reasons" aria-label="제외 사유">{% for reason, n in skip_reasons %}<li>{{ reason }} <strong>{{ n }}</strong></li>{% endfor %}</ul>{% endif %}
     </div>
     <table class="summary-table"><thead><tr><th>사이트</th><th>후보</th><th>저장</th><th>이미 있음</th><th>제외</th><th>실패</th></tr></thead><tbody>
       {% for site in run.sites %}
@@ -75,6 +76,7 @@
           <p class="job-message">{% if item.message %}{{ item.message }}{% elif item.css == 'preview' %}미리보기에서 선별 조건을 통과했어요. Notion에는 저장하지 않았어요.{% endif %}</p>
           <div class="job-meta"><span class="site-label">{{ site_names.get(item.site, item.site) }}</span>
             <div class="job-links">
+              {% if item.group in ('skipped', 'failed') and item.url %}<button type="button" class="retry-link" data-retry-url="{{ item.url }}">그래도 담기</button>{% endif %}
               {% if item.notion_url %}<a class="notion-link" href="{{ item.notion_url }}" target="_blank" rel="noopener noreferrer" aria-label="{{ item.title }} Notion 열기 (새 창)">Notion 열기 <span aria-hidden="true">↗</span></a>{% endif %}
               <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer" aria-label="{{ item.title }} 원문 (새 창)">원문 <span aria-hidden="true">↗</span></a>
             </div>

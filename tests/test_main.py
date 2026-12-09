@@ -402,6 +402,58 @@ async def test_collect_page_shows_reason_and_site_error(collect_client):
     assert "근무지 제외: 부산" in res.text and "HTTP 403" in res.text and "미리보기" in res.text
 
 
+@pytest.mark.parametrize("path", ["/collect", "/collect/results?status=failed"])
+async def test_collect_renders_skip_reason_counts(collect_client, path):
+    """제외 사유는 필터와 무관하게 집계하며 공고명 제외 단어는 구분한다."""
+    client, runner, _ = collect_client(sources=())
+    site = {"key": "saramin", "name": "사람인", "candidates": 8, "saved": 0,
+            "exists": 0, "skipped": 7, "failed": 1}
+    runner._last = _run([
+        _item("skipped", "공고 A", "근무지 제외: 부산"),
+        _item("skipped", "공고 B", "근무지 제외: 서울"),
+        _item("skipped", "공고 C", "공고명 제외 단어: 인턴"),
+        _item("skipped", "공고 D", "공고명 제외 단어: 인턴"),
+        _item("skipped", "공고 E", "공고명 제외 단어: 계약직"),
+        _item("skipped", "공고 F", "경력 제외"),
+        _item("skipped", "공고 G"),
+        _item("failed", "공고 H", "근무지 제외: 제주"),
+    ], [site])
+    async with client:
+        res = await client.get(path)
+
+    assert res.status_code == 200
+    assert 'class="sieve"' in res.text
+    sieve = res.text.split('class="sieve"', 1)[1].split('<table', 1)[0]
+    assert 'class="skip-reasons"' in sieve
+    reasons = sieve.split('class="skip-reasons"', 1)[1].split('</ul>', 1)[0]
+    assert re.findall(r"<li>(.*?) <strong>(\d+)</strong></li>", reasons) == [
+        ("근무지 제외", "2"),
+        ("공고명 제외 단어: 인턴", "2"),
+        ("공고명 제외 단어: 계약직", "1"),
+        ("경력 제외", "1"),
+    ]
+
+
+@pytest.mark.parametrize("path", ["/collect", "/collect/results"])
+async def test_collect_retry_button_only_on_skipped_and_failed_items(collect_client, path):
+    """공고 URL이 있는 제외·실패 항목에만 다시 담기 버튼이 표시된다."""
+    client, runner, _ = collect_client(sources=())
+    groups = ("saved", "exists", "skipped", "failed")
+    runner._last = _run([
+        *(_item(group, group) for group in groups),
+        _item("saved", "preview", status="preview", css="preview"),
+        {**_item("failed", "missing-url"), "url": ""},
+    ])
+    async with client:
+        res = await client.get(path)
+
+    assert res.status_code == 200
+    assert re.findall(r'<button[^>]* class="retry-link" data-retry-url="([^"]*)"', res.text) == [
+        "https://example.com/skipped",
+        "https://example.com/failed",
+    ]
+
+
 async def test_collect_page_shows_incruit_auth_error(collect_client):
     client, runner, _ = collect_client(sources=())
     site = {"key": "incruit", "name": "인크루트", "candidates": 3, "saved": 0, "exists": 0, "skipped": 0, "failed": 1,
