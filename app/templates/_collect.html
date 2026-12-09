@@ -1,4 +1,4 @@
-<div id="collect" class="run-stack" data-collect-status="{{ status }}" data-collect-run="{{ run.started_at if run else '' }}" hx-get="/collect/results?status={{ status }}" hx-trigger="{% if running %}every 2s, {% endif %}collect-started from:body" hx-swap="outerHTML">
+<div id="collect" class="run-stack" data-collect-status="{{ status }}{{ ':' ~ reason if reason }}" data-collect-run="{{ run.started_at if run else '' }}" hx-get="/collect/results?status={{ status }}{% if reason %}&amp;reason={{ reason|urlencode }}{% endif %}" hx-trigger="{% if running %}every 2s, {% endif %}collect-started from:body" hx-swap="outerHTML">
   <section class="panel run-status-narrow" aria-label="담기 상태">
     <div>
       {% if running %}<strong>담는 중이에요</strong><p>사이트를 하나씩 확인하고 있어요. 지금까지 {{ counts.all }}건을 처리했어요.</p>
@@ -43,7 +43,8 @@
         <dl class="sieve-legend">{% for key, label in sieve_keys %}<div class="{{ key }}"><dt>{{ '통과' if key == 'saved' and run.dry_run else label }}</dt><dd>{{ counts[key] }}</dd></div>{% endfor %}</dl>
         <ul class="sieve-sites">{% for site in run.sites %}<li>{{ site.name }} 후보 {{ site.candidates }}건, {{ '통과' if run.dry_run else '저장' }} {{ site.saved }}건{% if site.error %}<span class="site-error">{{ site.error }}</span>{% endif %}</li>{% endfor %}</ul>
       </div>
-      {% if skip_reasons %}<ul class="skip-reasons" aria-label="제외 사유">{% for reason, n in skip_reasons %}<li>{{ reason }} <strong>{{ n }}</strong></li>{% endfor %}</ul>{% endif %}
+      {# 사유를 누르면 그 사유로 빠진 공고만 보고, 고른 사유를 다시 누르면 제외 전체로 돌아간다 #}
+      {% if skip_reasons %}<ul class="skip-reasons" aria-label="제외 사유">{% for name, n in skip_reasons %}{% set q = 'status=skipped' ~ ('' if name == reason else '&reason=' ~ name|urlencode) %}<li><a href="/collect?{{ q }}" hx-get="/collect/results?{{ q }}" hx-target="#collect" hx-swap="outerHTML" hx-push-url="/collect?{{ q }}"{% if name == reason %} aria-current="true"{% endif %}>{{ name }} <strong>{{ n }}</strong></a></li>{% endfor %}</ul>{% endif %}
     </div>
     <table class="summary-table"><thead><tr><th>사이트</th><th>후보</th><th>저장</th><th>이미 있음</th><th>제외</th><th>실패</th></tr></thead><tbody>
       {% for site in run.sites %}
@@ -59,6 +60,19 @@
     </div>
   </section>
   {% endif %}
+  {# 최근 실행 기록(태블릿·데스크톱 전용, 모바일은 collect.css에서 숨김). 예약 실행이 제대로 돌았는지와 자주 막히는 사이트를 본다 #}
+  {% if history %}
+  <details class="panel run-history">
+    <summary><h2 class="section-title">최근 실행</h2><span class="history-count">{{ history|length }}회</span></summary>
+    <table class="history-table"><thead><tr><th scope="col">실행 시각</th><th scope="col">방식</th><th scope="col">후보</th><th scope="col">저장</th><th scope="col">문제</th></tr></thead><tbody>
+      {% for h in history %}{% set failed_sites = h.sites|selectattr('error')|map(attribute='name')|list %}
+      <tr><td>{{ h.when }}</td><td>{{ '화면' if h.trigger == 'screen' else '스케줄' }}{% if h.dry_run %} 미리보기{% endif %}</td>
+        <td>{{ h.sites|sum(attribute='candidates') }}</td><td>{% if h.dry_run %}통과 {% endif %}{{ h.sites|sum(attribute='saved') }}</td>
+        <td>{% if h.error %}<span class="history-bad">실행 오류: {{ h.error }}</span>{% elif failed_sites %}<span class="history-bad">{{ failed_sites|join(', ') }} 중단</span>{% elif h.stopped %}중지함{% else %}<span class="history-ok">없음</span>{% endif %}</td></tr>
+      {% endfor %}
+    </tbody></table>
+  </details>
+  {% endif %}
   <section class="run-results" aria-label="공고별 결과">
     <div class="results-heading"><h2>공고별 결과 {% if run %}<span class="count">{{ counts.all }}</span>{% endif %}</h2></div>
     {% if not run and not running %}
@@ -67,6 +81,7 @@
     <nav class="filter-list" aria-label="결과 필터">
       {% for key, label in filters %}<a href="/collect?status={{ key }}" hx-get="/collect/results?status={{ key }}" hx-target="#collect" hx-swap="outerHTML" hx-push-url="/collect?status={{ key }}"{% if key == status %} class="selected" aria-current="page"{% endif %}>{{ label }} {{ counts[key] }}</a>{% endfor %}
     </nav>
+    {% if reason %}<p class="reason-note" tabindex="-1">'{{ reason }}' 사유로 제외된 공고 {{ items|length }}건만 보고 있어요.<a href="/collect?status=skipped" hx-get="/collect/results?status=skipped" hx-target="#collect" hx-swap="outerHTML" hx-push-url="/collect?status=skipped">사유 해제</a></p>{% endif %}
     <ol class="jobs">
       {% for item in items %}
       <li class="card job {{ item.css }}" data-collect-item>

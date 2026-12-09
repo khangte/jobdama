@@ -83,14 +83,29 @@
     collectPage = next;
     renderCollectPagination();
   });
+  let historyOpen = false;
+  // 사유를 고르거나 풀면 바뀐 목록이 화면 밖에 있으므로, 교체 뒤 목록 쪽으로 옮기고 포커스도 그리로 보낸다
+  let reasonJump = false;
+  document.addEventListener("click", (event) => {
+    if (event.target.closest?.(".skip-reasons a, .reason-note a")) reasonJump = true;
+  });
   document.addEventListener("htmx:beforeSwap", (event) => {
     if (event.detail.target?.id !== "collect") return;
     collectPageFocus = document.activeElement.closest?.(".collect-pagination")
       ? document.activeElement.dataset.collectFocus : null;
+    historyOpen = Boolean(document.querySelector(".run-history")?.open);  // 2초 폴링 교체에도 펼친 기록을 유지
   });
   document.addEventListener("htmx:afterSwap", (event) => {
     if (event.target.id !== "collect" && event.detail.target?.id !== "collect") return;
     renderCollectPagination();
+    const history = document.querySelector(".run-history");
+    if (history) history.open = historyOpen;
+    if (reasonJump) {
+      reasonJump = false;
+      const spot = document.querySelector(".reason-note") || document.querySelector('.filter-list [aria-current="page"]');
+      spot?.focus({ preventScroll: true });
+      spot?.closest(".run-results")?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    }
     if (collectPageFocus && document.activeElement === document.body) {
       const host = document.querySelector("[data-collect-pagination]");
       if (host && !host.hidden) focusCollectPage(host, collectPageFocus);

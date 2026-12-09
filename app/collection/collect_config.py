@@ -215,7 +215,7 @@ def load_config(path: Path) -> tuple[CollectConfig, str | None]:
         return CollectConfig(), CONFIG_PROBLEM
 
 
-def _write_json(path: Path, data: object) -> None:
+def write_json(path: Path, data: object) -> None:
     """같은 폴더의 임시 파일에 쓴 뒤 교체해, 쓰다 끊겨도 이전 파일이 깨지지 않게 한다. OSError는 그대로 올린다."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
@@ -225,7 +225,7 @@ def _write_json(path: Path, data: object) -> None:
 
 def save_config(path: Path, cfg: CollectConfig) -> None:
     """설정을 파일에 저장한다. OSError는 그대로 올린다."""
-    _write_json(path, cfg.model_dump())
+    write_json(path, cfg.model_dump())
 
 
 def load_presets(path: Path) -> dict[str, CollectConfig]:
@@ -248,4 +248,4 @@ def load_presets(path: Path) -> dict[str, CollectConfig]:
 
 def save_presets(path: Path, presets: dict[str, CollectConfig]) -> None:
     """저장한 조건 목록을 파일에 저장한다. OSError는 그대로 올린다."""
-    _write_json(path, {name: cfg.model_dump() for name, cfg in presets.items()})
+    write_json(path, {name: cfg.model_dump() for name, cfg in presets.items()})

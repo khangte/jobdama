@@ -15,7 +15,7 @@ from datetime import datetime
 from pathlib import Path
 
 from app.collection import filters
-from app.collection.collect_config import CAREER_YEARS, CollectConfig, load_config, load_presets, save_config, save_presets
+from app.collection.collect_config import CAREER_YEARS, CollectConfig, load_config, load_presets, save_config, save_presets, write_json
 from app.collection.collector import Collector, Fetcher
 from app.collection.fetcher import FetchError
 from app.collection.listing import ListingSource, build_sources, extract_links
@@ -28,6 +28,7 @@ log = logging.getLogger(__name__)
 
 BLOCK_MARKERS = ("봇 확인", "HTTP 403", "HTTP 429")  # 상세 실패 메시지에 있으면 그 사이트를 바로 중단
 MAX_CONSECUTIVE_FETCH_FAILURES = 3
+HISTORY_KEPT = 30  # 실행 기록에 남길 최근 실행 수
 # 인크루트는 요청이 몰리면 IP를 막고 HTTP 520을 준다. 브라우저 휴대폰 인증 전까지 계속 막히므로 첫 520에서 멈춘다(재시도 금지).
 INCRUIT_AUTH_ERROR = "인크루트 접속 인증 필요: 브라우저로 인크루트 공고를 열어 휴대폰 인증을 한 뒤 다시 담기를 실행하세요."
 
@@ -56,6 +57,25 @@ def load_last(path: Path) -> dict | None:
     return data
 
 
+def load_history(path: Path) -> list[dict]:
+    """실행 기록 파일(최근 실행 요약 목록, 최신 먼저)을 읽는다. 없거나 깨졌으면 빈 목록, 형식이 틀린 항목은 버린다."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return []
+    except (OSError, ValueError) as e:
+        log.warning("실행 기록 파일을 읽지 못함 %s: %s", path, e)
+        return []
+    return [r for r in data if isinstance(r, dict) and r.get("started_at") and isinstance(r.get("sites"), list)] if isinstance(data, list) else []
+
+
+def run_summary(run: dict) -> dict:
+    """실행 결과에서 공고 목록을 뺀 요약. 실행 기록에 남긴다."""
+    keep = ("name", "candidates", "saved", "exists", "skipped", "failed", "error")
+    return {**{k: run.get(k) for k in ("started_at", "finished_at", "trigger", "dry_run", "error", "stopped")},
+            "sites": [{k: site.get(k) for k in keep} for site in run["sites"]]}
+
+
 def _now() -> str:
     """KST 현재 시각 ISO 문자열."""
     return datetime.now(KST).isoformat(timespec="seconds")
@@ -78,6 +98,9 @@ class CollectRunner:
         self.presets = load_presets(self._presets_path)  # 이름 → 저장한 조건. 불러오기만 하고 실행 조건은 바꾸지 않는다
         self._collector = Collector(fetcher, None, skip_body_sites=("catch",))  # 브라우저 재시도 없음: 봇 확인 화면을 우회하지 않는다
         self._last = load_last(result_path)
+        self._history_path = result_path.with_name("collect_history.json")
+        # 기록 파일이 생기기 전의 마지막 결과도 첫 기록으로 보여 준다
+        self.history = load_history(self._history_path) or ([run_summary(self._last)] if self._last else [])
         self._current: dict | None = None
         self._task: asyncio.Task | None = None
         self._stop = False
@@ -171,6 +194,11 @@ class CollectRunner:
             self._write(run)
         except OSError:
             log.exception("수집 결과 파일 쓰기 실패")
+        self.history = [run_summary(run), *self.history][:HISTORY_KEPT]
+        try:
+            write_json(self._history_path, self.history)
+        except OSError:
+            log.exception("실행 기록 파일 쓰기 실패")
 
     async def _candidates(self, source: ListingSource, site: dict, seen: set[str], cfg: CollectConfig) -> list[str]:
         """목록 페이지를 받아 아직 안 본 후보 URL을 앞에서 상한까지 돌려준다. 실패하면 site['error']를 채우고, 일부 페이지만 실패했으면 받은 링크는 유지한다."""

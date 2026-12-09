@@ -426,7 +426,7 @@ async def test_collect_renders_skip_reason_counts(collect_client, path):
     sieve = res.text.split('class="sieve"', 1)[1].split('<table', 1)[0]
     assert 'class="skip-reasons"' in sieve
     reasons = sieve.split('class="skip-reasons"', 1)[1].split('</ul>', 1)[0]
-    assert re.findall(r"<li>(.*?) <strong>(\d+)</strong></li>", reasons) == [
+    assert re.findall(r"<li><a [^>]*>(.*?) <strong>(\d+)</strong></a></li>", reasons) == [
         ("근무지 제외", "2"),
         ("공고명 제외 단어: 인턴", "2"),
         ("공고명 제외 단어: 계약직", "1"),
@@ -740,3 +740,40 @@ async def test_collect_presets_reject_bad_input(collect_client, monkeypatch):
         assert (await client.put("/api/v1/collect/presets", json={"name": "a", "settings": ok})).status_code == 200  # 덮어쓰기는 한도와 무관
         assert (await client.put("/api/v1/collect/presets", json={"name": "b", "settings": ok})).status_code == 409
     assert list(runner.presets) == ["a"]
+
+
+async def test_collect_filters_by_skip_reason(collect_client):
+    """사유를 고르면 그 사유로 빠진 공고만 보이고, 고른 사유 링크는 제외 전체로 돌아가며, 없는 사유는 무시한다."""
+    client, runner, _ = collect_client(sources=())
+    site = {"key": "saramin", "name": "사람인", "candidates": 4, "saved": 1, "exists": 0, "skipped": 3, "failed": 0}
+    runner._last = _run([
+        _item("skipped", "공고 A", "근무지 제외: 부산"),
+        _item("skipped", "공고 B", "근무지 제외: 서울"),
+        _item("skipped", "공고 C", "경력 제외"),
+        _item("saved", "공고 D"),
+    ], [site])
+    async with client:
+        picked = await client.get("/collect/results", params={"status": "all", "reason": "근무지 제외"})
+        unknown = await client.get("/collect/results", params={"reason": "없는 사유"})
+    titles = re.findall(r'<h3 class="job-title">(.*?)</h3>', picked.text)
+    assert titles == ["공고 A", "공고 B"]
+    assert 'data-collect-status="skipped:근무지 제외"' in picked.text
+    assert 'href="/collect?status=skipped" hx-get' in picked.text and 'aria-current="true">근무지 제외' in picked.text
+    assert "'근무지 제외' 사유로 제외된 공고 2건만 보고 있어요." in picked.text and 'class="reason-note"' not in unknown.text
+    assert re.findall(r'<h3 class="job-title">(.*?)</h3>', unknown.text) == ["공고 A", "공고 B", "공고 C", "공고 D"]
+
+
+async def test_collect_renders_run_history(collect_client):
+    """최근 실행 기록을 실행마다 한 줄로, 멈춘 사이트와 미리보기 통과 건수를 함께 보여 준다."""
+    client, runner, _ = collect_client(sources=())
+    site = {"name": "인크루트", "candidates": 5, "saved": 2, "exists": 0, "skipped": 3, "failed": 0, "error": "응답 시간 초과"}
+    runner.history = [
+        {"started_at": "2026-12-09T09:30:00+09:00", "trigger": "schedule", "dry_run": False, "error": None, "stopped": False, "sites": [site]},
+        {"started_at": "2026-12-08T21:00:00+09:00", "trigger": "screen", "dry_run": True, "error": None, "stopped": False, "sites": [{**site, "error": None}]},
+    ]
+    async with client:
+        res = await client.get("/collect/results")
+    table = res.text.split('class="history-table"', 1)[1].split("</table>", 1)[0]
+    rows = [re.sub(r"<[^>]+>", " ", r).split() for r in re.findall(r"<tr>(.*?)</tr>", table, re.S)[1:]]
+    assert rows == [["12월", "9일", "(수)", "09:30", "스케줄", "5", "2", "인크루트", "중단"],
+                    ["12월", "8일", "(화)", "21:00", "화면", "미리보기", "5", "통과", "2", "없음"]]

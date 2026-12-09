@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections import Counter
+from datetime import datetime
 from typing import Literal
 
 from fastapi import APIRouter, Request
@@ -58,6 +59,7 @@ async def last_collect(runner: RunnerDep):
     return {"running": runner.running, "run": runner.snapshot()}
 
 
+HISTORY_SHOWN = 10  # 화면에 보여 줄 최근 실행 수
 FILTERS = (("all", "전체"), ("saved", "저장"), ("exists", "이미 있음"), ("skipped", "제외"), ("failed", "실패"))
 
 
@@ -137,26 +139,45 @@ async def delete_preset(request: Request, name: str, runner: RunnerDep):
     return _presets(runner)
 
 
-def _collect_context(s: State, status: str) -> dict:
-    """수집 화면 템플릿 컨텍스트. 필터 값이 잘못되면 전체로 본다."""
+def _when(iso: str) -> str:
+    """실행 기록의 시각 표시: "12월 9일 (수) 21:09". 읽지 못하면 원문 그대로."""
+    try:
+        d = datetime.fromisoformat(iso)
+    except (TypeError, ValueError):
+        return str(iso)
+    return f"{d.month}월 {d.day}일 ({'월화수목금토일'[d.weekday()]}) {d:%H:%M}"
+
+
+def _skip_reason(item: dict) -> str | None:
+    """제외 공고의 사유 묶음 이름. 근무지·고용형태는 값마다 갈라지지 않게 ":" 앞만, 공고명 제외 단어는 단어까지 쓴다."""
+    m = item.get("message")
+    if item["group"] != "skipped" or not m:
+        return None
+    return m if m.startswith("공고명") else m.split(":")[0]
+
+
+def _collect_context(s: State, status: str, reason: str = "") -> dict:
+    """수집 화면 템플릿 컨텍스트. 필터 값이 잘못되면 전체로, 없는 제외 사유는 무시한다."""
     run = s.collect.snapshot()
     status = status if status in dict(FILTERS) else "all"
     all_items = run["items"] if run else []
     counts = {key: sum(1 for i in all_items if key == "all" or i["group"] == key) for key, _ in FILTERS}
-    # 제외 사유별 건수. 근무지·고용형태는 값마다 갈라지지 않게 ":" 앞만 세고, 공고명 제외 단어는 단어까지 센다
-    skip_reasons = Counter(m if m.startswith("공고명") else m.split(":")[0]
-                           for i in all_items if i["group"] == "skipped" and (m := i.get("message"))).most_common()
+    skip_reasons = Counter(r for i in all_items if (r := _skip_reason(i))).most_common()
+    reason = reason if reason in dict(skip_reasons) else ""
+    if reason:
+        status = "skipped"  # 사유는 제외 공고 안에서만 고른다
+    items = [i for i in all_items if (status == "all" or i["group"] == status) and (not reason or _skip_reason(i) == reason)]
     return {"run": run, "running": s.collect.running, "stopping": s.collect.stopping, "notion_ready": s.service.notion_ready, "status": status,
-            "items": [i for i in all_items if status == "all" or i["group"] == status],
+            "reason": reason, "items": items, "history": [{**h, "when": _when(h["started_at"])} for h in s.collect.history[:HISTORY_SHOWN]],
             "counts": counts, "skip_reasons": skip_reasons, "filters": FILTERS, "site_names": {x["key"]: x["name"] for x in run["sites"]} if run else {}}
 
 
 @pages.get("/collect", response_class=HTMLResponse)
-async def collect_page(request: Request, s: StateDep, status: str = "all"):
+async def collect_page(request: Request, s: StateDep, status: str = "all", reason: str = ""):
     """자동 담기 화면 전체."""
     form = {"config": s.collect.config.model_dump(), "defaults": CollectConfig().model_dump(), "problem": s.collect.config_problem,
             "presets": _presets(s.collect)["presets"], "choices": {**CHOICES, "sites": list(SITE_NAMES.items())}}
-    return templates.TemplateResponse(request, "collect.html", {**_collect_context(s, status), **form})
+    return templates.TemplateResponse(request, "collect.html", {**_collect_context(s, status, reason), **form})
 
 
 @pages.get("/collect/settings", include_in_schema=False)
@@ -166,6 +187,6 @@ async def collect_settings_page():
 
 
 @pages.get("/collect/results", response_class=HTMLResponse)
-async def collect_partial(request: Request, s: StateDep, status: str = "all"):
+async def collect_partial(request: Request, s: StateDep, status: str = "all", reason: str = ""):
     """자동 담기 화면의 갱신 조각(실행 중 폴링·필터 전환용)."""
-    return templates.TemplateResponse(request, "_collect.html", _collect_context(s, status))
+    return templates.TemplateResponse(request, "_collect.html", _collect_context(s, status, reason))

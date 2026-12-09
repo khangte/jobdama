@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from app.collect_runner import INCRUIT_AUTH_ERROR, AlreadyRunning, CollectRunner, NotionNotReady, load_last
+from app.collect_runner import INCRUIT_AUTH_ERROR, AlreadyRunning, CollectRunner, NotionNotReady, load_history, load_last
 from app.collection.collect_config import CONFIG_PROBLEM, CollectConfig, save_config
 from app.collection.fetcher import FetchError
 from app.collection.listing import ListingSource
@@ -279,3 +279,34 @@ async def test_items_carry_company(tmp_path):
     runner, _, _service = make(tmp_path)
     run = await run_all(runner)
     assert all("company" in i for i in run["items"]) and any(i["company"] for i in run["items"])
+
+
+async def test_run_history_keeps_recent_summaries(tmp_path):
+    """실행마다 공고 목록 없는 요약을 최신 먼저 남기고, 새 실행기도 파일에서 읽으며, 최대 개수를 넘으면 오래된 것부터 버린다."""
+    import app.collect_runner as runner_mod
+    runner, _, _ = make(tmp_path, sources=())
+    assert runner.history == []
+    await run_all(runner, dry_run=True)
+    await run_all(runner)
+    assert [h["dry_run"] for h in runner.history] == [False, True]
+    assert "items" not in runner.history[0] and runner.history[0]["finished_at"]
+    again, _, _ = make(tmp_path, sources=())
+    assert again.history == runner.history
+    runner_mod.HISTORY_KEPT, kept = 2, runner_mod.HISTORY_KEPT
+    try:
+        await run_all(again)
+    finally:
+        runner_mod.HISTORY_KEPT = kept
+    assert len(again.history) == 2 and again.history[1] == runner.history[0]
+
+
+def test_run_history_seeds_from_last_result(tmp_path):
+    """기록 파일이 없으면 마지막 결과를 첫 기록으로 쓰고, 깨진 기록 파일은 빈 목록으로 본다."""
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "last.json").write_text(json.dumps({"started_at": "2026-12-09T09:30:00+09:00", "finished_at": None, "trigger": "schedule",
+                                                "dry_run": False, "error": None, "stopped": False, "sites": [], "items": [{"x": 1}]}), encoding="utf-8")
+    runner, _, _ = make(tmp_path, sources=())
+    assert [h["started_at"] for h in runner.history] == ["2026-12-09T09:30:00+09:00"] and "items" not in runner.history[0]
+    (data / "collect_history.json").write_text("{깨짐", encoding="utf-8")
+    assert load_history(data / "collect_history.json") == []
