@@ -227,6 +227,9 @@ dialog::backdrop{background:rgba(18,26,51,.36);backdrop-filter:none}
   .collect-layout .settings-actions{padding-top:20px;border-top:1px solid var(--rule-soft)}
   /* 좁은 두 칸에서 길게 꺾이던 설명은 그 칸을 쓸 때만 보인다. 화면 밖으로만 옮겨 화면 낭독기는 계속 읽는다 */
   .collect-layout .search-grid .field:not(:focus-within) .field-hint{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  /* 보일 때도 칸 아래에 겹쳐 띄워, 포커스가 빠질 때 아래 버튼이 밀려 올라가 클릭이 빗나가지 않게 한다 */
+  .collect-layout .search-grid .field{position:relative}
+  .collect-layout .search-grid .field:focus-within .field-hint{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:2;padding:8px 10px;background:var(--sheet);border:1px solid var(--rule);border-radius:8px;box-shadow:0 4px 12px rgba(18,26,51,.08);pointer-events:none}
   /* 왼쪽 패널의 담기 순서와 같은 내용이라 뺀다 */
   .empty .flow{display:none}
 }
