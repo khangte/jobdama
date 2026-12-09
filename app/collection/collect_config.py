@@ -60,6 +60,7 @@ DEFAULT_TITLE_EXCLUDE_WORDS = (
     "법무",
     "CS, 고객센터",
     "사무",
+    "산업기능요원, 산업기능, 병역특례, 병특",
 )
 # 본문에 하나도 없으면 공고에서 뺄 신호 단어 기본값
 DEFAULT_BODY_SIGNAL_WORDS = (

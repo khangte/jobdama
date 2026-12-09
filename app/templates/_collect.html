@@ -41,7 +41,7 @@
       </div>
       <div class="sieve-foot">
         <dl class="sieve-legend">{% for key, label in sieve_keys %}<div class="{{ key }}"><dt>{{ '통과' if key == 'saved' and run.dry_run else label }}</dt><dd>{{ counts[key] }}</dd></div>{% endfor %}</dl>
-        <ul class="sieve-sites">{% for site in run.sites %}<li>{{ site.name }} 후보 {{ site.candidates }}건, {{ '통과' if run.dry_run else '저장' }} {{ site.saved }}건{% if site.error %}<span class="site-error">{{ site.name }}: {{ site.error }}</span>{% endif %}</li>{% endfor %}</ul>
+        <ul class="sieve-sites">{% for site in run.sites %}<li>{{ site.name }} 후보 {{ site.candidates }}건, {{ '통과' if run.dry_run else '저장' }} {{ site.saved }}건{% if site.error %}<span class="site-error">{{ site.error }}</span>{% endif %}</li>{% endfor %}</ul>
       </div>
       {% if skip_reasons %}<ul class="skip-reasons" aria-label="제외 사유">{% for reason, n in skip_reasons %}<li>{{ reason }} <strong>{{ n }}</strong></li>{% endfor %}</ul>{% endif %}
     </div>

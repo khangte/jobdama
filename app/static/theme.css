@@ -175,7 +175,7 @@ dialog::backdrop{background:rgba(18,26,51,.36);backdrop-filter:none}
 .sieve-legend dd{margin:0 0 0 18px;font-family:var(--display);font-size:26px;font-weight:800;line-height:1.25;color:var(--st)}
 .sieve-legend .skipped dd{color:var(--pencil)}
 .sieve-sites{list-style:none;margin:0;padding:0;text-align:right;font-size:13px;line-height:1.7}
-.sieve-sites .site-error{display:block;color:var(--st-failed)}
+.sieve-sites .site-error{margin-left:8px;color:var(--st-failed)}
 .skip-reasons{display:flex;flex-wrap:wrap;gap:6px 20px;list-style:none;margin:0;padding:14px 0 0;border-top:1px solid var(--rule);font-size:13px;color:var(--pencil)}
 .skip-reasons strong{color:var(--ink);font-weight:700}
 .retry-link{display:inline;padding:0;border:0;background:none;font:inherit;font-weight:600;color:var(--brand);cursor:pointer}
