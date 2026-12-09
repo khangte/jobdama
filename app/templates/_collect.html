@@ -66,7 +66,7 @@
     <summary><h2 class="section-title">최근 실행</h2><span class="history-count">{{ history|length }}회</span></summary>
     <table class="history-table"><thead><tr><th scope="col">실행 시각</th><th scope="col">방식</th><th scope="col">후보</th><th scope="col">저장</th><th scope="col">문제</th></tr></thead><tbody>
       {% for h in history %}{% set failed_sites = h.sites|selectattr('error')|map(attribute='name')|list %}
-      <tr><td>{{ h.when }}</td><td>{{ '화면' if h.trigger == 'screen' else '스케줄' }}{% if h.dry_run %} 미리보기{% endif %}</td>
+      <tr><td>{{ h.when }}</td><td>{{ '화면' if h.trigger == 'screen' else '스케줄' }}{% if h.preset %} · {{ h.preset }}{% endif %}{% if h.dry_run %} 미리보기{% endif %}</td>
         <td>{{ h.sites|sum(attribute='candidates') }}</td><td>{% if h.dry_run %}통과 {% endif %}{{ h.sites|sum(attribute='saved') }}</td>
         <td>{% if h.error %}<span class="history-bad">실행 오류: {{ h.error }}</span>{% elif failed_sites %}<span class="history-bad">{{ failed_sites|join(', ') }} 중단</span>{% elif h.stopped %}중지함{% else %}<span class="history-ok">없음</span>{% endif %}</td></tr>
       {% endfor %}

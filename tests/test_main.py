@@ -317,7 +317,8 @@ async def test_collect_without_body_accepted(collect_client):
     async with client:
         res = await client.post("/api/v1/collect")
         await runner.wait()
-    assert res.status_code == 202 and res.json() == {"started": True, "dry_run": False, "trigger": "schedule"}
+    assert res.status_code == 202 and res.json() == {"started": True, "dry_run": False, "trigger": "schedule", "preset": None}
+    assert runner.snapshot()["preset"] is None and runner.history[0]["preset"] is None
 
 
 async def test_collect_dry_run(collect_client):
@@ -723,6 +724,31 @@ async def test_collect_presets_save_load_delete(collect_client, tmp_path):
         assert (await client.delete("/api/v1/collect/presets/부산")).status_code == 404
 
 
+async def test_collect_runs_selected_preset(collect_client):
+    """preset을 주면 그 조건으로 돌고 현재 설정은 그대로이며, 기록에 이름이 남는다."""
+    client, runner, _ = collect_client(sources=None)
+    before = runner.config.model_dump()
+    async with client:
+        await client.put("/api/v1/collect/presets", json={"name": "점핏만", "settings": {**before, "sites": ["jumpit"]}})
+        res = await client.post("/api/v1/collect", json={"preset": "점핏만", "dry_run": True})
+        await runner.wait()
+        page = await client.get("/collect")
+    assert res.status_code == 202 and res.json()["preset"] == "점핏만"
+    assert runner._fetcher.urls and all(u.startswith("https://jumpit-api.saramin.co.kr/") for u in runner._fetcher.urls)
+    assert runner.config.model_dump() == before
+    assert runner.snapshot()["preset"] == "점핏만" and runner.history[0]["preset"] == "점핏만"
+    assert "스케줄 · 점핏만 미리보기" in page.text
+
+
+async def test_collect_unknown_preset_rejected(collect_client):
+    """없는 조건 이름은 실행하지 않고 404."""
+    client, runner, _ = collect_client(sources=())
+    async with client:
+        res = await client.post("/api/v1/collect", json={"preset": "없는 조건"})
+    assert res.status_code == 404 and "없는 조건" in res.json()["problems"][0]
+    assert not runner.running and runner.snapshot() is None
+
+
 async def test_collect_presets_reject_bad_input(collect_client, monkeypatch):
     """이름 길이·조건 검증·개수 한도·다른 사이트 요청을 막는다."""
     import app.routes.collect as collect_routes
@@ -777,3 +803,4 @@ async def test_collect_renders_run_history(collect_client):
     rows = [re.sub(r"<[^>]+>", " ", r).split() for r in re.findall(r"<tr>(.*?)</tr>", table, re.S)[1:]]
     assert rows == [["12월", "9일", "(수)", "09:30", "스케줄", "5", "2", "인크루트", "중단"],
                     ["12월", "8일", "(화)", "21:00", "화면", "미리보기", "5", "통과", "2", "없음"]]
+

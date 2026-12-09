@@ -98,6 +98,8 @@ uv run uvicorn app.main:app --host 127.0.0.1 --port 8765
 # WSL cron (crontab -e)
 CRON_TZ=Asia/Seoul
 30 9 * * * curl -fsS -X POST http://localhost:8765/api/v1/collect
+# 보관한 조건으로 실행: 현재 설정은 그대로 두고 이번 실행만 그 조건을 쓴다
+0 18 * * 1-5 curl -fsS -X POST http://localhost:8765/api/v1/collect -H 'Content-Type: application/json' -d '{"preset":"백엔드 신입"}'
 ```
 
 ## 한계

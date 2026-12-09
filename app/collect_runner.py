@@ -72,7 +72,7 @@ def load_history(path: Path) -> list[dict]:
 def run_summary(run: dict) -> dict:
     """실행 결과에서 공고 목록을 뺀 요약. 실행 기록에 남긴다."""
     keep = ("name", "candidates", "saved", "exists", "skipped", "failed", "error")
-    return {**{k: run.get(k) for k in ("started_at", "finished_at", "trigger", "dry_run", "error", "stopped")},
+    return {**{k: run.get(k) for k in ("started_at", "finished_at", "trigger", "preset", "dry_run", "error", "stopped")},
             "sites": [{k: site.get(k) for k in keep} for site in run["sites"]]}
 
 
@@ -142,17 +142,21 @@ class CollectRunner:
         self._stop = True
         return True
 
-    def start(self, trigger: str, dry_run: bool) -> None:
-        """백그라운드 실행을 시작한다. 실행 중이면 AlreadyRunning, 노션 미연결이면 NotionNotReady."""
+    def start(self, trigger: str, dry_run: bool, preset: str | None = None) -> None:
+        """백그라운드 실행을 시작한다. 실행 중이면 AlreadyRunning, 노션 미연결이면 NotionNotReady.
+
+        preset을 주면 그 보관한 조건으로 돌고 self.config는 바꾸지 않는다. 없는 이름이면 KeyError.
+        """
+        cfg = self.config if preset is None else self.presets[preset]
         if self.running:
             raise AlreadyRunning
         if not self._service.notion_ready:
             raise NotionNotReady
-        self._current = {"started_at": _now(), "finished_at": None, "trigger": trigger, "dry_run": dry_run,
-                         "error": None, "stopped": False, "sites": [], "items": []}
+        self._current = {"started_at": _now(), "finished_at": None, "trigger": trigger, "preset": preset,
+                         "dry_run": dry_run, "error": None, "stopped": False, "sites": [], "items": []}
         self._stop = False
         # 지금의 설정을 실행에 고정한다: 실행 중 update_config는 다음 실행부터 적용된다
-        self._task = asyncio.create_task(self._run(self._current, self.config))
+        self._task = asyncio.create_task(self._run(self._current, cfg))
 
     async def wait(self) -> None:
         """현재 실행이 끝날 때까지 기다린다."""
