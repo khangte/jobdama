@@ -65,6 +65,44 @@
     else lastJobsHTML = html;
   });
 
+  // 저장한 공고의 마감 확인과 Notion 마감일 고치기. 결과는 서버가 카드에 그리므로 목록을 다시 받는다
+  let deadlineFocus = null;
+  document.addEventListener("click", async (e) => {
+    const button = e.target.closest(".deadline-check, .deadline-update");
+    if (!button || button.disabled) return;
+    const card = button.closest("[data-job-id]");
+    const update = button.classList.contains("deadline-update");
+    const label = button.textContent;
+    const error = card.querySelector(".deadline-error");
+    button.disabled = true;
+    button.textContent = update ? "고치는 중" : "확인 중";
+    error.hidden = true;
+    try {
+      const res = await fetch(`/api/v1/jobs/${card.dataset.jobId}/${update ? "deadline" : "deadline-check"}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: update ? JSON.stringify({ deadline: button.dataset.deadline }) : undefined,
+      });
+      if (res.ok) {
+        deadlineFocus = card.dataset.jobId;
+        lastJobsHTML = null;  // 같은 HTML이어도 다시 그려 버튼 상태를 되돌린다
+        return refresh();
+      }
+      const data = await res.json().catch(() => null);
+      error.textContent = data?.problems?.[0] || "요청 실패: 서버 응답 " + res.status;
+    } catch {
+      error.textContent = "서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.";
+    }
+    error.hidden = false;
+    button.disabled = false;
+    button.textContent = label;
+  });
+  document.addEventListener("htmx:afterSwap", (e) => {
+    if (e.detail.target.id !== "jobs" || !deadlineFocus) return;
+    document.querySelector(`[data-job-id="${deadlineFocus}"] .deadline-result`)?.focus();
+    deadlineFocus = null;
+  });
+
   // 다른 창에서 돌아오면 바로 붙여넣을 수 있도록 포커스 복귀
   window.addEventListener("focus", () => {
     if (!input.disabled && document.activeElement === document.body) input.focus();

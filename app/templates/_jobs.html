@@ -26,6 +26,21 @@
           {% if job.normalized_url %}<a href="{{ job.normalized_url }}" target="_blank" rel="noopener noreferrer" aria-label="{{ job.title or '공고' }} 원문 (새 창)">원문 <span aria-hidden="true">↗</span></a>{% endif %}
         </div>
       </div>
+      {% if job.page_id and job.normalized_url %}{% set c = job.deadline_check %}
+      {# 마감 확인(모바일 home.css, 태블릿·데스크톱 theme.css). 확인은 읽기만 하고, 마감일 고치기는 버튼으로만 쓴다 #}
+      <div class="deadline">
+        {% if c %}
+        <p class="deadline-result {{ c.state }}" tabindex="-1"><strong>{{ {'open': '모집 중', 'closed': '마감됨', 'unknown': '모집 여부 확인 불가'}[c.state] }}</strong>{% if c.deadline %} 마감 {{ c.deadline }}{% elif c.deadline_raw %} {{ c.deadline_raw }}{% endif %} <time class="deadline-time" datetime="{{ c.checked_at }}">{{ c.checked_at[5:16].replace('T', ' ') }} 확인</time></p>
+        {% if c.note %}<p class="deadline-note">{{ c.note }}</p>{% endif %}
+        {% if c.changed %}<p class="deadline-change">Notion '{{ c.prop }}' {{ c.notion_deadline or '비어 있음' }}, 원문 {{ c.deadline }}</p>{% endif %}
+        {% endif %}
+        <div class="deadline-actions">
+          <button class="deadline-check" type="button">{{ '다시 확인' if c else '마감 확인' }}</button>
+          {% if c and c.changed %}<button class="deadline-update" type="button" data-deadline="{{ c.deadline }}">Notion 마감일만 {{ c.deadline }}로 고치기</button>{% endif %}
+        </div>
+        <p class="deadline-error" role="alert" hidden></p>
+      </div>
+      {% endif %}
     </div>
   </li>
   {% endfor %}

@@ -109,6 +109,9 @@ class Job:
     title: str | None = None
     company: str | None = None  # 수집기가 확정한 회사명
     notion_url: str | None = None
+    page_id: str | None = None  # URL이 같은 것으로 확인된 노션 페이지(새로 만들었거나 URL로 찾음). 마감 확인·고치기 대상
+    deadline_check: dict | None = None  # 마지막 마감 확인 결과(JobService.check_deadline)
+    deadline_store: object = field(default=None, repr=False, compare=False)  # 확인에 쓴 노션 연결. 바뀌면 고치기를 막는다
     created_at: datetime = field(default_factory=lambda: datetime.now(KST))
 
     def to_dict(self) -> dict:
@@ -122,6 +125,7 @@ class Job:
             "title": self.title,
             "company": self.company,
             "notion_url": self.notion_url,
+            "deadline_check": self.deadline_check,
             "created_at": self.created_at.isoformat(),
         }
 

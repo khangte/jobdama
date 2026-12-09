@@ -60,6 +60,27 @@ def company_page(pid: str, title: str) -> dict:
             "properties": {"기업명": {"type": "title", "title": [{"plain_text": title}]}}}
 
 
+async def test_deadline_read_and_update_touch_only_deadline():
+    calls = []
+
+    def handler(req: httpx.Request):
+        calls.append((req.method, req.url.path, json.loads(req.content) if req.content else None))
+        return httpx.Response(200, json={"object": "page", "id": "p1", "properties": {
+            "마감일": {"type": "date", "date": {"start": "2026-12-20T00:00:00.000+09:00"}},
+            "지원 단계": {"type": "status", "status": {"name": "✅ 지원 완료"}}}})
+
+    store = make_store(handler)
+    assert await store.read_deadline("p1") == ("마감일", "2026-12-20")
+    await store.update_deadline("p1", "2026-12-31")
+    assert calls[0][:2] == ("GET", "/v1/pages/p1")
+    assert calls[1] == ("PATCH", "/v1/pages/p1", {"properties": {"마감일": {"date": {"start": "2026-12-31"}}}})  # 지원 단계는 보내지 않는다
+    store.job_props.pop("deadline")
+    assert await store.read_deadline("p1") is None
+    with pytest.raises(NotionError):
+        await store.update_deadline("p1", "2026-12-31")
+    assert len(calls) == 2
+
+
 async def test_find_by_url_filter():
     seen = {}
 

@@ -96,6 +96,7 @@ async def test_saved():
     assert store.pages[0]["company"] == "company-1"
     assert job.notion_url == "https://notion.so/p1"
     assert job.company and job.to_dict()["company"] == job.company
+    assert job.page_id == "page-1"
 
 
 async def test_same_url_pasted_three_times_creates_one():
@@ -386,6 +387,7 @@ async def test_run_one_title_duplicate_is_exists():
     assert first.status is JobStatus.SAVED
     assert job.status is JobStatus.EXISTS and job.message == "같은 기업·공고명 항목이 이미 있음"
     assert store.create_calls == 1 and job.notion_url == "https://notion.so/p1"
+    assert first.page_id == "page-1" and job.page_id is None  # 공고명만 맞은 페이지는 마감 고치기 대상이 아니다
 
 
 async def test_run_one_dry_run_writes_nothing():
@@ -450,3 +452,119 @@ async def test_collector_skips_catch_body_only_when_configured():
     await Collector(manual, None).collect(target)
     assert auto.urls == [target.url]
     assert manual.urls == [target.url, "https://www.catch.co.kr/controls/recruitDetail/578555"]
+
+
+# ------------------------------------------------------------ 마감 확인
+from datetime import date, timedelta
+
+import pytest
+
+from app.models import Job, Posting
+from app.parsers.common import today_kst
+from app.service import DeadlineMismatch, deadline_state
+
+
+def _posting(deadline=None, expired=False, raw=None):
+    return Posting(source="saramin", url=CANON, title="[회사] 백엔드", raw_title="백엔드", company="회사",
+                   deadline=deadline, deadline_raw=raw, expired=expired)
+
+
+class PostingCollector:
+    """정해 둔 Posting을 돌려주거나 FetchError를 낸다."""
+
+    def __init__(self, posting=None, error=None):
+        self.posting, self.error, self.calls = posting, error, 0
+
+    async def collect(self, target):
+        self.calls += 1
+        if self.error:
+            raise FetchError(self.error)
+        return self.posting
+
+
+class DeadlineStore(FakeStore):
+    """마감일 열 하나만 가진 가짜 노션. mapped=False면 마감일 열을 정하지 못한 상태."""
+
+    def __init__(self, current=None, mapped=True):
+        super().__init__()
+        self.current, self.mapped, self.reads, self.writes = current, mapped, 0, []
+
+    async def read_deadline(self, page_id):
+        self.reads += 1
+        return ("마감일", self.current) if self.mapped else None
+
+    async def update_deadline(self, page_id, deadline):
+        await asyncio.sleep(0.01)
+        self.writes.append((page_id, deadline))
+        self.current = deadline
+
+
+def saved_job():
+    job = Job(input_url=CANON, normalized_url=CANON, status=JobStatus.SAVED, page_id="page-1")
+    return job
+
+
+def test_deadline_state_needs_concrete_signal():
+    today = date(2026, 12, 10)
+    assert deadline_state(_posting(expired=True), today) == "closed"
+    assert deadline_state(_posting(date(2026, 12, 9)), today) == "closed"
+    assert deadline_state(_posting(date(2026, 12, 10)), today) == "open"
+    assert deadline_state(_posting(raw="상시채용"), today) == "unknown"  # 마감 신호가 없으면 모집 중으로 보지 않는다
+    assert deadline_state(_posting(), today) == "unknown"
+
+
+async def test_check_deadline_reports_change_without_writing():
+    later = (today_kst() + timedelta(days=30)).isoformat()
+    store = DeadlineStore(current="2026-12-01")
+    svc = JobService(PostingCollector(_posting(date.fromisoformat(later))), store)
+    job = saved_job()
+    check = await svc.check_deadline(job)
+    assert check["state"] == "open" and check["deadline"] == later and check["checked_at"]
+    assert check["changed"] and check["prop"] == "마감일" and check["notion_deadline"] == "2026-12-01"
+    assert store.writes == [] and job.to_dict()["deadline_check"] == check
+
+
+async def test_check_deadline_fetch_failure_and_missing_mapping():
+    store = DeadlineStore(current="2026-12-01")
+    svc = JobService(PostingCollector(error="HTTP 503"), store)
+    failed = await svc.check_deadline(saved_job())
+    assert failed["state"] == "unknown" and "HTTP 503" in failed["note"] and not failed["changed"] and store.reads == 0
+    unmapped = DeadlineStore(mapped=False)
+    svc = JobService(PostingCollector(_posting(today_kst() + timedelta(days=3))), unmapped)
+    job = saved_job()
+    check = await svc.check_deadline(job)
+    assert check["state"] == "open" and not check["changed"] and "열을 정하지 못해" in check["note"]
+    with pytest.raises(DeadlineMismatch):
+        await svc.update_deadline(job, check["deadline"])
+    assert unmapped.writes == []
+
+
+async def test_update_deadline_writes_only_checked_value():
+    later = (today_kst() + timedelta(days=30)).isoformat()
+    store = DeadlineStore(current="2026-12-01")
+    svc = JobService(PostingCollector(_posting(date.fromisoformat(later))), store)
+    job = saved_job()
+    with pytest.raises(DeadlineMismatch):  # 확인 전에는 쓰지 않는다
+        await svc.update_deadline(job, later)
+    await svc.check_deadline(job)
+    with pytest.raises(DeadlineMismatch):  # 확인한 값과 다른 날짜
+        await svc.update_deadline(job, "2030-01-01")
+    results = await asyncio.gather(svc.update_deadline(job, later), svc.update_deadline(job, later), return_exceptions=True)
+    assert store.writes == [("page-1", later)]  # 동시에 눌러도 한 번만 쓴다
+    assert isinstance(results[1], DeadlineMismatch) and results[0]["notion_deadline"] == later and not results[0]["changed"]
+
+
+async def test_update_deadline_rejects_stale_connection_or_value():
+    later = (today_kst() + timedelta(days=30)).isoformat()
+    store = DeadlineStore(current="2026-12-01")
+    svc = JobService(PostingCollector(_posting(date.fromisoformat(later))), store)
+    job = saved_job()
+    await svc.check_deadline(job)
+    store.current = "2026-12-24"  # 확인 뒤 누군가 Notion에서 고침
+    with pytest.raises(DeadlineMismatch, match="마감일이 바뀜"):
+        await svc.update_deadline(job, later)
+    await svc.check_deadline(job)
+    svc.store = DeadlineStore(current="2026-12-24")  # 확인 뒤 다른 연결로 바꿈
+    with pytest.raises(DeadlineMismatch, match="연결이 바뀜"):
+        await svc.update_deadline(job, later)
+    assert store.writes == [] and svc.store.writes == []

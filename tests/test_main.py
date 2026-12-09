@@ -652,6 +652,7 @@ EXPECTED_ROUTES = {
     ("POST", "/api/v1/notion/connect", 200), ("POST", "/api/v1/notion/disconnect", 200),
     ("POST", "/api/v1/collect", 202), ("POST", "/api/v1/collect/stop", 202), ("GET", "/api/v1/collect/last", 200),
     ("GET", "/api/v1/collect/settings", 200), ("PUT", "/api/v1/collect/settings", 200),
+    ("POST", "/api/v1/jobs/{job_id}/deadline-check", 200), ("POST", "/api/v1/jobs/{job_id}/deadline", 200),
     ("GET", "/api/v1/collect/presets", 200), ("PUT", "/api/v1/collect/presets", 200), ("DELETE", "/api/v1/collect/presets/{name}", 200),
 }
 
@@ -806,3 +807,38 @@ async def test_collect_renders_run_history(collect_client):
     assert rows == [["12월", "9일", "(수)", "09:30", "스케줄", "5", "2", "인크루트", "중단"],
                     ["12월", "8일", "(화)", "21:00", "화면", "미리보기", "5", "통과", "2", "없음"]]
 
+
+async def test_deadline_check_api_and_card(monkeypatch):
+    """저장한 공고만 확인하고, 확인 결과를 카드에 그리며, 확인한 값만 고친다."""
+    from datetime import timedelta
+
+    from app.models import Job, JobStatus
+    from app.parsers.common import today_kst
+    from tests.test_service import CANON, DeadlineStore, PostingCollector, _posting
+
+    later = today_kst() + timedelta(days=30)
+    store = DeadlineStore(current="2026-12-01")
+    service = JobService(PostingCollector(_posting(later)), store, notion_ready=True)
+    saved = Job(input_url=CANON, normalized_url=CANON, status=JobStatus.SAVED, page_id="page-1", notion_url="https://notion.so/p1")
+    unsaved = Job(input_url=CANON, normalized_url=CANON, status=JobStatus.FETCH_FAILED)
+    service.jobs.update({saved.id: saved, unsaved.id: unsaved})
+    st = main_mod.app.state
+    monkeypatch.setattr(st, "service", service, raising=False)
+    monkeypatch.setattr(st, "settings", Settings(_env_file=None), raising=False)
+    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=main_mod.app), base_url="http://localhost")
+    base = "/api/v1/jobs/"
+    async with client:
+        assert (await client.post(base + "nope/deadline-check")).status_code == 404
+        assert (await client.post(base + unsaved.id + "/deadline-check")).status_code == 409
+        assert (await client.post(base + saved.id + "/deadline-check", headers={"origin": "https://evil.example"})).status_code == 403
+        early = await client.post(base + saved.id + "/deadline", json={"deadline": later.isoformat()})
+        assert early.status_code == 409
+        check = (await client.post(base + saved.id + "/deadline-check")).json()
+        assert check["state"] == "open" and check["changed"]
+        page = (await client.get("/jobs")).text
+        assert "모집 중" in page and f"Notion 마감일만 {later.isoformat()}로 고치기" in page and "2026-12-01" in page
+        wrong = await client.post(base + saved.id + "/deadline", json={"deadline": "2030-01-01"})
+        assert wrong.status_code == 409 and store.writes == []
+        done = await client.post(base + saved.id + "/deadline", json={"deadline": later.isoformat()})
+        assert done.status_code == 200 and store.writes == [("page-1", later.isoformat())]
+        assert "고치기" not in (await client.get("/jobs")).text

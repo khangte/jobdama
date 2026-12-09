@@ -200,6 +200,23 @@ class NotionStore:
             children=build_children(p),
         )
 
+    async def read_deadline(self, page_id: str) -> tuple[str, str | None] | None:
+        """저장한 공고 페이지의 (마감일 열 이름, 지금 값). 마감일 열을 정하지 못했으면 None. 쓰지 않는다."""
+        if "deadline" not in self.job_props:
+            return None
+        name, info = self.job_props["deadline"]
+        prop = (await self.client.pages.retrieve(page_id=page_id)).get("properties", {}).get(name) or {}
+        if info["type"] == "date":
+            return name, ((prop.get("date") or {}).get("start") or "")[:10] or None
+        return name, "".join(t.get("plain_text", "") for t in prop.get("rich_text") or []) or None
+
+    async def update_deadline(self, page_id: str, deadline: str) -> None:
+        """마감일 열 하나만 고친다. 지원 단계 등 다른 열은 보내지 않아 그대로 남는다."""
+        if "deadline" not in self.job_props:
+            raise NotionError("마감일 열을 정하지 못함")
+        name, info = self.job_props["deadline"]
+        await self.client.pages.update(page_id=page_id, properties={name: prop_value(info["type"], deadline)})
+
     # ------------------------------------------------------------ 기업
     async def find_or_create_company(self, name: str) -> str | None:
         """관심 기업 리스트 DB의 기업 페이지 ID. 기업 열이 relation이 아니면(기업명을 글자로 넣음) None."""

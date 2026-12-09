@@ -3,3 +3,11 @@
 .composer{margin-bottom:28px}.composer-connect{display:none}#hint[data-error="true"]{color:var(--red)}
 /* 데스크톱: 자동 담기의 담기 조건과 같은 왼쪽 344px·간격 24px. HTML 순서는 그대로라 Tab은 링크 입력이 먼저 */
 @media(min-width:1100px){.home-layout{grid-template-columns:344px minmax(0,1fr);gap:24px;align-items:start}.home-aside{order:-1}}
+/* 저장한 공고 카드의 마감 확인(모바일). 태블릿·데스크톱은 theme.css가 덮는다. 두 버튼은 손가락으로 누르기 쉽게 44px */
+@media(max-width:480px){.deadline{display:grid;gap:6px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.deadline-result strong{margin-right:6px;color:var(--text)}.deadline-result.open strong{color:var(--blue)}.deadline-result.closed strong{color:var(--red)}
+.deadline-time{margin-left:6px}.deadline-change{color:var(--warn);font-weight:600}.deadline-error{color:var(--red)}
+.deadline-actions{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.deadline-check,.deadline-update{width:100%;min-height:44px;border-radius:9px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.deadline-check{border:1px solid var(--border);background:white;color:var(--text)}.deadline-update{border:1px solid var(--warn);background:var(--warn-bg);color:var(--warn)}
+.deadline-check:disabled,.deadline-update:disabled{opacity:.55;cursor:wait}}

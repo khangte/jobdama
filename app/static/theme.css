@@ -266,3 +266,12 @@ dialog::backdrop{background:rgba(18,26,51,.36);backdrop-filter:none}
 /* 사유로 거른 목록 위 안내: 필터 탭의 제외 건수와 목록 건수가 다른 이유를 말하고 해제 링크를 둔다 */
 .reason-note{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:14px 0 12px;font-size:13px;color:var(--pencil)}.reason-note:focus{outline:none}.reason-note:focus-visible{outline:2px solid var(--brand);outline-offset:3px;border-radius:4px}
 .reason-note a{color:var(--brand);font-weight:600}
+/* 저장한 공고 카드의 마감 확인. 결과 글자는 상태 색, 고치기는 쓰기 동작이라 테두리 버튼으로 구분한다 */
+.deadline{display:grid;gap:6px;margin-top:12px;padding-top:12px;border-top:1px solid var(--rule-soft);font-size:12px;color:var(--pencil)}
+.deadline-result strong{margin-right:6px;color:var(--ink)}.deadline-result.open strong{color:var(--st-saved)}.deadline-result.closed strong{color:var(--st-failed)}
+.deadline-result:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:4px}
+.deadline-time{margin-left:6px}.deadline-change{color:var(--st-partial);font-weight:600}
+.deadline-actions{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.deadline-check{padding:0;border:0;background:none;font:inherit;font-size:12px;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.deadline-update{padding:6px 12px;border:1px solid var(--st-partial);border-radius:8px;background:#fff;font:inherit;font-size:12px;font-weight:600;color:var(--st-partial);cursor:pointer}
+.deadline-check:disabled,.deadline-update:disabled{opacity:.55;cursor:wait}.deadline-error{color:var(--st-failed)}

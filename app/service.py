@@ -13,12 +13,13 @@ import weakref
 from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from datetime import date, datetime
 from typing import Protocol
 
 from app.collection.collector import Collector
 from app.collection.fetcher import FetchError
 from app.collection.urls import NormalizedURL, UnsupportedURL, normalize
-from app.models import Job, JobStatus, Posting
+from app.models import KST, Job, JobStatus, Posting
 from app.notion.errors import is_uncertain_write_error
 from app.notion.pages import is_closed, page_title, page_url
 from app.parsers.common import today_kst
@@ -34,6 +35,19 @@ class Store(Protocol):
     async def create_posting(self, p: Posting, company_page_id: str | None) -> dict: ...
     async def find_company(self, name: str) -> str | None: ...
     async def find_by_title(self, p: Posting, company_page_id: str | None) -> dict | None: ...
+    async def read_deadline(self, page_id: str) -> tuple[str, str | None] | None: ...
+    async def update_deadline(self, page_id: str, deadline: str) -> None: ...
+
+
+def deadline_state(p: Posting, today: date) -> str:
+    """원문에서 확인한 신호로만 정한다. 마감 표시·지난 마감일이면 closed, 오늘 이후 마감일이면 open, 신호가 없으면 unknown."""
+    if p.expired or (p.deadline and p.deadline < today):
+        return "closed"
+    return "open" if p.deadline else "unknown"
+
+
+class DeadlineMismatch(Exception):
+    """확인한 뒤 상황이 달라져 마감일을 고치지 않는다(다른 값, 연결 바뀜, 노션 값 바뀜). 메시지가 사유다."""
 
 
 @dataclass(frozen=True)
@@ -53,6 +67,7 @@ class JobService:
         self.jobs: OrderedDict[str, Job] = OrderedDict()
         self._url_locks: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()  # 쓰는 작업이 없으면 저절로 지워진다
         self._tasks: set[asyncio.Task] = set()
+        self._deadline_locks: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()  # 한 공고의 확인·고치기를 하나씩
 
     # ------------------------------------------------------------ 접수
     def submit(self, raw_url: str) -> Job:
@@ -88,6 +103,58 @@ class JobService:
         await task
         return job
 
+    async def check_deadline(self, job: Job) -> dict:
+        """저장한 공고 원문을 다시 받아 마감 상태를 확인하고 노션 마감일과 비교한다. 노션에는 쓰지 않는다."""
+        async with self._deadline_locks.setdefault(job.id, asyncio.Lock()):
+            return await self._check_deadline(job, self.store)
+
+    async def _check_deadline(self, job: Job, store: Store) -> dict:
+        """check_deadline의 본체. 확인에 쓴 연결(store)을 결과와 함께 남긴다."""
+        job.deadline_store = store
+        check = {"state": "unknown", "checked_at": datetime.now(KST).isoformat(timespec="seconds"), "deadline": None,
+                 "deadline_raw": None, "prop": None, "notion_deadline": None, "changed": False, "note": ""}
+        try:
+            posting = await self.collector.collect(normalize(job.normalized_url))
+        except Exception as e:  # 수집 실패는 확인 불가로 남긴다
+            check["note"] = f"원문을 가져오지 못함: {e if isinstance(e, FetchError) else type(e).__name__}"
+            job.deadline_check = check
+            return check
+        check["state"] = deadline_state(posting, today_kst())
+        check["deadline"] = posting.deadline.isoformat() if posting.deadline else None
+        check["deadline_raw"] = posting.deadline_raw
+        notes = ["원문에 마감 표시나 마감일이 없어 모집 여부를 정하지 않음"] if check["state"] == "unknown" else []
+        try:
+            found = await store.read_deadline(job.page_id)
+        except Exception as e:
+            notes.append(f"Notion 마감일을 읽지 못함: {type(e).__name__}")
+        else:
+            if found is None:
+                notes.append("Notion 마감일 열을 정하지 못해 비교·수정 불가")
+            else:
+                check["prop"], check["notion_deadline"] = found
+                check["changed"] = bool(check["deadline"]) and found[1] != check["deadline"]
+        check["note"] = ", ".join(notes)
+        job.deadline_check = check
+        return check
+
+    async def update_deadline(self, job: Job, deadline: str) -> dict:
+        """마지막 확인에서 바뀐 것으로 나온 마감일만 노션 마감일 열에 쓴다.
+
+        확인 뒤 연결이 바뀌었거나 노션의 지금 값·열이 비교할 때와 다르면 쓰지 않고 DeadlineMismatch.
+        """
+        async with self._deadline_locks.setdefault(job.id, asyncio.Lock()):
+            check = job.deadline_check
+            if not check or not check["changed"] or check["deadline"] != deadline:
+                raise DeadlineMismatch("마지막 확인 결과와 다른 마감일: 먼저 다시 확인")
+            store = self.store
+            if store is not job.deadline_store:
+                raise DeadlineMismatch("확인한 뒤 Notion 연결이 바뀜: 다시 확인")
+            if await store.read_deadline(job.page_id) != (check["prop"], check["notion_deadline"]):
+                raise DeadlineMismatch("확인한 뒤 Notion 마감일이 바뀜: 다시 확인")
+            await store.update_deadline(job.page_id, deadline)
+            job.deadline_check = {**check, "notion_deadline": deadline, "changed": False, "note": "Notion 마감일을 고침"}
+        return job.deadline_check
+
     def recent(self, limit: int) -> list[Job]:
         return list(reversed(self.jobs.values()))[:limit]
 
@@ -116,7 +183,7 @@ class JobService:
             self._finish(job, JobStatus.SAVE_FAILED, f"노션 조회 실패: {type(e).__name__}")
             return
         if existing:
-            job.notion_url = page_url(existing)
+            job.notion_url, job.page_id = page_url(existing), existing.get("id")
             job.title = job.title or page_title(existing)  # 공고를 받지 않으므로 노션에 저장된 공고명을 보여 준다
             self._finish(job, JobStatus.EXISTS, "같은 공고 URL의 항목이 이미 있음" + self._closed_note(existing, screening))
             return
@@ -154,7 +221,7 @@ class JobService:
                 self._finish(job, JobStatus.SAVE_FAILED, f"공고명 중복 조회 실패: {type(e).__name__}")
                 return
             if same_title:
-                job.notion_url = page_url(same_title)
+                job.notion_url = page_url(same_title)  # 공고명만 같은 다른·예전 공고일 수 있어 page_id(마감 고치기 대상)는 남기지 않는다
                 self._finish(job, JobStatus.EXISTS, "같은 기업·공고명 항목이 이미 있음" + self._closed_note(same_title, screening))
                 return
             if screening.dry_run:
@@ -167,7 +234,7 @@ class JobService:
             self._finish(job, JobStatus.SAVE_FAILED, f"공고 페이지 생성 실패: {type(e).__name__}")
             return
 
-        job.notion_url = page_url(page)
+        job.notion_url, job.page_id = page_url(page), page.get("id")
         notes = []
         if not posting.company:
             notes.append("기업명 미확인으로 기업 연결 생략")
