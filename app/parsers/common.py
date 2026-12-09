@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-import unicodedata
 from datetime import date, datetime
 
 from app.models import KST
@@ -39,38 +38,6 @@ def normalize_company(name: str | None) -> str:
         return ""
     return _core(_CORP_RE.sub("", name))
 
-
-# 화면 마크용 법인 표기(NFKC·괄호 내부 공백 정리 뒤 기준). 긴 것부터 비교한다
-_MARK_CORP = sorted(
-    ["(주)", "주식회사", "(유)", "유한회사", "유한책임회사", "(사)", "사단법인", "(재)", "재단법인", "(합)", "합자회사", "합명회사"],
-    key=len, reverse=True)
-_PAREN_SP_RE = re.compile(r"\(\s*([주유사재합])\s*\)")
-
-
-def company_mark(company: str | None) -> str:
-    """화면 마크 글자. 양끝 법인 표기를 걷어낸 회사명의 첫 글자(영문 ASCII는 대문자), 없으면 빈 문자열(화면에서 빈 원)."""
-    s = _PAREN_SP_RE.sub(r"(\1)", unicodedata.normalize("NFKC", company or "")).strip()
-    changed = True
-    while changed:
-        changed = False
-        for c in _MARK_CORP:
-            if s.startswith(c):
-                s, changed = s[len(c):].strip(), True
-            elif s.endswith(c):
-                s, changed = s[:-len(c)].strip(), True
-    for i, ch in enumerate(s):
-        if ch.isalnum():
-            j = i + 1
-            # shortcut: 인도계 결합·ZWJ만 처리하는 간이 자소 묶음, 다른 문자 체계 요구가 생기면 regex \X 도입
-            while j < len(s):
-                c, prev = s[j], s[j - 1]
-                after_virama = unicodedata.combining(prev) == 9 or (prev in "\u200c\u200d" and j - 2 >= i and unicodedata.combining(s[j - 2]) == 9)
-                joins = after_virama and unicodedata.category(c)[0] == "L" and not c.isascii()  # 자음 결합만 이어 붙인다
-                if not (joins or unicodedata.category(c)[0] == "M" or c in "\u200c\u200d"):
-                    break
-                j += 1
-            return ch.upper() + s[i + 1:j] if ch.isascii() else s[i:j]  # 대문자는 첫 ASCII 글자만(ß 확장 방지)
-    return ""
 
 
 def format_title(raw_title: str, company: str | None) -> str:

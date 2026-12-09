@@ -70,7 +70,6 @@
     <ol class="jobs">
       {% for item in items %}
       <li class="card job {{ item.css }}" data-collect-item>
-        <span class="company-mark" aria-hidden="true">{{ company_mark(item.company|default(none)) }}</span>
         <div class="job-body">
           <div class="job-heading"><h3 class="job-title">{{ item.title }}</h3><span class="badge {{ item.css }}">{{ item.status }}</span></div>
           <p class="job-message">{% if item.message %}{{ item.message }}{% elif item.css == 'preview' %}미리보기에서 선별 조건을 통과했어요. Notion에는 저장하지 않았어요.{% endif %}</p>

@@ -52,16 +52,14 @@ h1{font-family:var(--display);font-size:36px;font-weight:800;line-height:1.35;le
 
 /* 공고 목록: 한 장의 패널에 줄로 나눈 행. 왼쪽 띠와 오른쪽 점이 상태 색 */
 .jobs{list-style:none;margin:0;padding:0;gap:0;background:var(--sheet);border:1px solid var(--rule);border-radius:16px;overflow:hidden}
-.jobs>.card.job{position:relative;border:0;border-radius:0;background:none;padding:18px 24px 18px 26px;gap:18px;align-items:center}
+.jobs>.card.job{position:relative;border:0;border-radius:0;background:none;padding:18px 24px 18px 40px;gap:18px;align-items:center}
 .jobs>.card.job+.card.job::after{content:"";position:absolute;top:0;left:24px;right:24px;border-top:1px solid var(--rule-soft)}
 .jobs>.card.job::before{content:"";position:absolute;left:10px;top:22px;bottom:22px;width:4px;border-radius:2px;background:var(--st,var(--rule))}
 .job.saved{--st:var(--st-saved)}.job.partial{--st:var(--st-partial)}.job.exists{--st:var(--st-exists)}.job.skipped{--st:var(--st-skipped)}
 .job.failed{--st:var(--st-failed)}.job.processing{--st:var(--st-processing)}.job.preview{--st:var(--st-preview)}
-.company-mark{width:40px;height:40px;border-radius:20px;background:var(--desk);color:var(--ink);font-size:14px;font-weight:700}
 .job-heading{align-items:center;gap:24px;margin-bottom:2px}
 .job-title{font-size:15px;font-weight:700;letter-spacing:-.2px;line-height:1.5}
 .job.processing .job-title{color:var(--pencil)}
-.company-mark:empty{background:none;box-shadow:inset 0 0 0 1px var(--rule)}
 .job-message{color:var(--pencil);font-size:13px;margin-bottom:4px}
 .job-meta{color:var(--pencil);font-size:12px;gap:14px}
 .site-label{font-size:12px;color:var(--pencil);background:none;padding:0}
