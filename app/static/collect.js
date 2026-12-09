@@ -57,7 +57,7 @@
     }
     const info = document.createElement("p");
     info.className = "pagination-info";
-    info.textContent = `${first + 1}–${Math.min(first + 10, items.length)} / 총 ${items.length}개 · 페이지당 10개 · ${collectPage} / ${pages} 페이지`;
+    info.textContent = `${items.length}개 중 ${first + 1}–${Math.min(first + 10, items.length)}번째, ${collectPage} / ${pages} 페이지`;
     const nav = document.createElement("nav");
     nav.className = "pagination-controls";
     nav.setAttribute("aria-label", "공고별 결과 페이지 이동");
@@ -242,6 +242,8 @@
       const body = words(field("body_signal_words").value).length;
       document.getElementById("words-counts").textContent =
         `공고명 제외 ${title}개 · ${body ? `본문 신호 ${body}개` : "본문 신호 검사 안 함"}`;
+      document.getElementById("words-counts-wide").textContent =
+        `공고명 제외 단어 ${title}개, ${body ? `본문 필수 신호 ${body}개` : "본문 신호는 검사하지 않아요"}`;
     }
 
     let saving = null;

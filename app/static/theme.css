@@ -1,0 +1,229 @@
+/* 태블릿·데스크톱(481px 이상) 디자인. base.html에서 media="(min-width:481px)"로 불러와 모바일(480px 이하) 화면은 바뀌지 않는다.
+   두 열 배치는 맨 아래 1100px 이상 블록에만 둔다.
+   콘셉트 "체": 공고를 조건이라는 체로 걸러 담는다. 강조는 자동 담기의 후보 막대 하나. 색은 로고 남색을 유지한다 */
+:root{
+  --desk:#eef1f6;--sheet:#ffffff;--ink:#121a33;--pencil:#56607a;--rule:#d5dbe7;--rule-soft:#e7ebf2;
+  --brand:#00349c;--brand-hover:#00297a;--brand-wash:#e6ecfa;
+  --bg:var(--desk);--panel:var(--sheet);--text:var(--ink);--muted:var(--pencil);--border:var(--rule);
+  --blue:var(--brand);--accent:var(--brand);--run-bg:var(--brand-wash);
+  --ok:#17724a;--ok-bg:#e3f2ea;--warn:#8a5a00;--warn-bg:#fbf0d9;--bad:#b42d25;--bad-bg:#fbe6e3;--info:#4a5670;--info-bg:#eceff5;
+  --green:var(--ok);--red:var(--bad);
+  /* 공고 상태 색: 목록 왼쪽 띠·상태 점·후보 막대가 같은 색을 쓴다 */
+  --st-saved:#2f6fed;--st-partial:#9a6100;--st-exists:#5b6576;--st-skipped:#b8bec8;--st-failed:#c0392b;--st-processing:#8a93a3;--st-preview:var(--brand);
+  --display:"Nanum Myeongjo",serif
+}
+/* 스크롤바가 있는 긴 화면(자동 담기)과 없는 짧은 화면(공고 담기)의 본문 폭이 달라지지 않게 자리를 늘 비워 둔다 */
+html{scrollbar-gutter:stable}
+body{background:var(--desk);font-family:"Gothic A1","Noto Sans KR","Noto Sans CJK KR",system-ui,sans-serif;font-size:14px;line-height:1.6;font-variant-numeric:tabular-nums}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+
+/* 상단: 흰 띠, 가운데 두 칸 토글 메뉴 */
+.topbar{background:#fff;border-bottom:1px solid var(--rule)}
+.nav a{font-weight:500;color:var(--pencil)}
+.nav a:hover{color:var(--ink);text-decoration:none}
+.nav a[aria-current],.nav a[aria-current]:hover{color:var(--ink);font-weight:700}
+/* 600px 이하는 메뉴가 아래 줄로 내려가는 배치라 토글 모양은 601px부터 */
+@media(min-width:601px){
+  .topbar{height:64px}
+  .brand-logo{width:40px;height:40px}
+  .nav{gap:0;padding:4px;background:var(--desk);border-radius:20px}
+  .nav a{min-width:112px;padding:5px 16px;font-size:13px;text-align:center;border:1px solid transparent;border-radius:16px}
+  .nav a[aria-current]{background:var(--sheet);border-color:var(--rule)}
+}
+.status-button{min-height:32px;padding:6px 14px;background:var(--desk);color:var(--pencil);border:0;border-radius:16px;font-size:12px;font-weight:600}
+.status-button:not(.connected){color:var(--warn);background:var(--warn-bg)}
+.status-button.connected{color:var(--ok);background:var(--ok-bg)}
+
+/* 페이지 머리: 제목은 명조로 */
+h1{font-family:var(--display);font-size:36px;font-weight:800;line-height:1.35;letter-spacing:-1px;color:var(--ink)}
+.subtitle{font-size:15px;color:var(--pencil);margin-top:8px}
+
+/* 패널과 버튼 */
+.panel,.card{background:var(--sheet);border:1px solid var(--rule);border-radius:16px}
+.primary,.secondary,.danger{border-radius:22px;font-size:14px;font-weight:700;padding:10px 22px}
+.primary{background:var(--brand)}
+.primary:hover{background:var(--brand-hover)}
+.secondary{background:var(--sheet);color:var(--ink);border:1px solid var(--rule);font-weight:600}
+.secondary:hover{background:var(--desk)}
+.results-heading{margin:32px 0 12px}
+.results-heading h2,.section-title{font-size:17px;font-weight:700}
+.results-heading>span{font-size:12px}
+.count{font-family:var(--display);background:none;color:var(--pencil);font-size:17px;font-weight:800;padding:0}
+
+/* 공고 목록: 한 장의 패널에 줄로 나눈 행. 왼쪽 띠와 오른쪽 점이 상태 색 */
+.jobs{list-style:none;margin:0;padding:0;gap:0;background:var(--sheet);border:1px solid var(--rule);border-radius:16px;overflow:hidden}
+.jobs>.card.job{position:relative;border:0;border-radius:0;background:none;padding:18px 24px 18px 26px;gap:18px;align-items:center}
+.jobs>.card.job+.card.job::after{content:"";position:absolute;top:0;left:24px;right:24px;border-top:1px solid var(--rule-soft)}
+.jobs>.card.job::before{content:"";position:absolute;left:10px;top:22px;bottom:22px;width:4px;border-radius:2px;background:var(--st,var(--rule))}
+.job.saved{--st:var(--st-saved)}.job.partial{--st:var(--st-partial)}.job.exists{--st:var(--st-exists)}.job.skipped{--st:var(--st-skipped)}
+.job.failed{--st:var(--st-failed)}.job.processing{--st:var(--st-processing)}.job.preview{--st:var(--st-preview)}
+.company-mark{width:40px;height:40px;border-radius:20px;background:var(--desk);color:var(--ink);font-size:14px;font-weight:700}
+.job-heading{align-items:center;gap:24px;margin-bottom:2px}
+.job-title{font-size:15px;font-weight:700;letter-spacing:-.2px;line-height:1.5}
+.job.processing .job-title{color:var(--pencil)}
+.company-mark:empty{background:none;box-shadow:inset 0 0 0 1px var(--rule)}
+.job-message{color:var(--pencil);font-size:13px;margin-bottom:4px}
+.job-meta{color:var(--pencil);font-size:12px;gap:14px}
+.site-label{font-size:12px;color:var(--pencil);background:none;padding:0}
+.job-links{gap:16px}
+.job-links a{color:var(--ink);font-weight:600}
+.notion-link{color:var(--brand)}
+/* 상태: 색 점 + 같은 색 글자. 처리 중은 속이 빈 점 */
+.badge,.badge.saved,.badge.partial,.badge.exists,.badge.skipped,.badge.failed,.badge.preview,.badge.processing{background:none;padding:0;gap:8px;font-size:13px;font-weight:700;color:var(--st-text,var(--st,var(--pencil)))}
+.badge::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--st,currentColor)}
+.badge.processing{font-weight:500}
+.badge.processing::before{background:none;box-shadow:inset 0 0 0 2px var(--st)}
+/* 연한 상태색은 글자 대비가 모자라 글자만 진하게 */
+.job.skipped,.job.processing{--st-text:#5d6573}
+
+/* 연결 popover·dialog·toast */
+.popover{background:var(--sheet);border:1px solid var(--rule);border-radius:16px;box-shadow:0 16px 40px rgba(18,26,51,.12)}
+.db-row{border-top-color:var(--rule-soft)}
+dialog{background:var(--sheet);border-radius:20px;box-shadow:0 24px 80px rgba(18,26,51,.22)}
+dialog::backdrop{background:rgba(18,26,51,.36);backdrop-filter:none}
+.dialog-header h2,.confirm-dialog h2{font-family:var(--display);font-size:24px;font-weight:800;letter-spacing:-.6px}
+.dialog-footer{background:var(--desk);border-top-color:var(--rule);border-radius:0 0 20px 20px}
+.close-button,.token-toggle{background:var(--desk);color:var(--pencil);border-radius:16px}
+.field input{border-color:var(--rule);border-radius:10px;background:#fff}
+.retention-note{background:var(--desk);color:var(--ink);border-radius:10px}
+.toast{background:var(--ink);border-radius:22px}
+.footer{border-top-color:var(--rule);font-size:12px}
+
+/* ── 공고 담기 ─────────────────────────────── */
+/* 미연결: 따로 뜨던 연결 배너 대신 링크 칸 안에 연결 버튼 */
+.connection-banner{display:none}
+.composer-connect{display:inline-flex;margin-left:12px;min-height:34px;padding:6px 16px;font-size:13px}
+.composer:has(.composer-connect) .key{display:none}
+/* 링크 넣는 칸이 이 화면의 주인공: 굵은 테두리 안에 큰 글자 */
+.composer{padding:22px 28px 26px;margin-bottom:0;border:2px solid var(--brand);border-radius:20px}
+.composer:has(.url-input:disabled){border-color:var(--rule)}
+.composer-heading{font-size:13px;font-weight:700;color:var(--brand);margin-bottom:4px}
+.key{font-size:12px;font-weight:600;color:var(--pencil);background:var(--desk);border:1px solid var(--rule);border-radius:6px;padding:3px 9px}
+.url-input,.url-input:disabled{height:52px;padding:8px 0;font-size:22px;background:none;border:0;border-radius:0;box-shadow:none}
+.url-input:focus-visible{outline:0}
+.composer:has(.url-input:focus-visible){box-shadow:0 0 0 4px var(--brand-wash)}
+.url-input::placeholder{color:#9aa1ad}
+.composer{margin-bottom:28px}
+.hint{font-size:13px;margin-top:10px}
+.empty{padding:56px 32px;border-style:dashed;background:none}
+.empty h3{font-size:18px;font-weight:700}
+.empty p{font-size:14px}
+.flow{background:var(--sheet);color:var(--pencil);font-size:12px;border-radius:14px;border:1px solid var(--rule)}
+.destination-panel{padding:24px}
+.destination-panel h2{font-size:15px;font-weight:700;margin-bottom:16px}
+.destination{padding:14px;background:var(--desk);border:0;border-radius:10px}
+.notion-logo{border-color:var(--ink);color:var(--ink);background:#fff;font-family:var(--display);font-weight:800}
+.destination strong{font-size:14px}
+.destination p{font-size:12px}
+/* 담기 순서: 세로 선으로 이은 점 */
+.steps{list-style:none;margin:22px 0 0;padding:0;font-size:14px;line-height:1.5;color:var(--pencil);display:grid;gap:26px}
+.steps li{position:relative;padding-left:28px}
+.steps li::before{content:"";position:absolute;left:4px;top:5px;width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--brand);background:var(--sheet)}
+.steps li+li::after{content:"";position:absolute;left:9px;top:-22px;height:22px;width:2px;background:var(--rule)}
+.steps li:first-child{color:var(--ink);font-weight:700}
+.steps li:first-child::before{background:var(--brand)}
+.aside-note{font-size:13px;padding:18px 4px}
+
+/* ── 자동 담기 ─────────────────────────────── */
+.collect-layout .settings-intro h2{font-size:18px;font-weight:700;padding-right:0}
+.settings-lead{font-size:13px;line-height:1.6}
+.settings-group h3,.words-details summary{font-size:15px;font-weight:700}
+.settings-group .field label,.settings-group .field legend{font-size:13px;font-weight:700;margin-bottom:6px}
+.settings-group .field input,.settings-group .field select,.settings-group .field textarea{border-color:var(--rule);border-radius:10px;background-color:#fff;font-size:14px}
+.settings-group .field textarea{font-size:13px}
+.settings-group .field-hint{font-size:12px;color:var(--pencil)}
+.settings-banner{border-radius:10px}
+/* 조건 저장 성공은 로고 남색 계열 */
+.settings-banner.success{background:var(--brand-wash);color:var(--brand)}
+.site-chip{border:1px solid var(--brand);background:var(--brand-wash);color:var(--brand);border-radius:18px;font-size:13px;font-weight:700;padding:6px 11px}
+.site-chip:has(input:not(:checked)){background:#fff;border-color:var(--rule);color:var(--pencil);font-weight:500}
+.site-chip:has(input:focus-visible){outline:2px solid var(--brand);outline-offset:2px}
+.words-counts{font-size:12px}
+#words-counts{display:none}
+.words-counts-wide{display:inline-block}
+.settings-actions button{padding-left:12px;padding-right:12px;white-space:nowrap}
+.words-details summary:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+
+.run-stack{gap:20px}
+.run-panel{padding:20px 28px}
+.run-panel h2{font-size:18px;font-weight:700}
+.run-panel p{font-size:13px}
+.run-panel .run-status .run-title{font-size:13px}
+.run-panel .run-info.is-running .run-title{font-size:18px}
+/* 실행 중 비활성 버튼: 흐린 파랑·빨강 대신 회색으로 눌리지 않는 상태를 보인다 */
+.run-panel button:disabled,.run-panel .danger:disabled{opacity:1;background:var(--rule-soft);color:var(--pencil)}
+.notice{background:var(--warn-bg);color:var(--warn);border-radius:16px;font-size:14px}
+.state-chip{background:var(--brand-wash);color:var(--brand);border-radius:12px}
+
+/* 후보 막대: 확인한 공고 하나가 한 칸, 결과별 색으로 칠한다. 사이트별 표 대신 보인다 */
+.run-summary{padding:26px 28px 24px}
+.run-summary .section-title,.summary-table{display:none}
+.sieve{display:grid;gap:22px}
+.sieve-head{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.sieve-total{display:grid;color:var(--pencil);font-size:13px;font-weight:700;line-height:1.2}
+.sieve-total strong{font-family:var(--display);font-size:64px;font-weight:800;line-height:1.05;color:var(--ink);letter-spacing:-2px}
+.sieve-head p{font-size:15px;padding-bottom:10px}
+.sieve-bar{display:flex;gap:4px;height:28px}
+.sieve-bar span{flex:1 1 0;min-width:0;border-radius:4px;background:var(--st)}
+.sieve-bar.is-wide{gap:3px}
+.sieve-bar.is-wide span{flex-basis:auto}
+.sieve-bar .saved,.sieve-legend .saved{--st:var(--st-saved)}.sieve-bar .exists,.sieve-legend .exists{--st:var(--st-exists)}
+.sieve-bar .skipped,.sieve-legend .skipped{--st:#d5d9e0}.sieve-bar .failed,.sieve-legend .failed{--st:var(--st-failed)}
+.sieve-foot{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
+.sieve-legend{display:flex;gap:44px;margin:0}
+.sieve-legend div{display:grid}
+.sieve-legend dt{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--pencil)}
+.sieve-legend dt::before{content:"";width:10px;height:10px;border-radius:2px;background:var(--st)}
+.sieve-legend dd{margin:0 0 0 18px;font-family:var(--display);font-size:26px;font-weight:800;line-height:1.25;color:var(--st)}
+.sieve-legend .skipped dd{color:var(--pencil)}
+.sieve-sites{list-style:none;margin:0;padding:0;text-align:right;font-size:13px;line-height:1.7}
+.sieve-sites .site-error{display:block;color:var(--st-failed)}
+
+/* 결과 필터: 회색 바탕 위 알약 토글, 결과별 색 점 */
+.run-results .results-heading{margin:8px 0 12px}
+.filter-list{display:inline-flex;gap:2px;margin-bottom:16px;padding:4px;background:#e4e8ef;border-radius:20px}
+.filter-list a{display:inline-flex;align-items:center;gap:7px;background:none;border:1px solid transparent;border-radius:16px;font-size:13px;padding:4px 14px;color:var(--pencil)}
+.filter-list a:hover{color:var(--ink);text-decoration:none}
+.filter-list a.selected{background:var(--sheet);border-color:var(--rule);color:var(--ink);font-weight:700}
+.filter-list a:not(:first-child)::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--st)}
+.filter-list a[href$="=saved"]{--st:var(--st-saved)}.filter-list a[href$="=exists"]{--st:var(--st-exists)}
+.filter-list a[href$="=skipped"]{--st:var(--st-skipped)}.filter-list a[href$="=failed"]{--st:var(--st-failed)}
+.empty-collect{border-style:dashed;background:none}
+.page-button{border-color:var(--rule);border-radius:20px;background:var(--sheet);font-size:13px}
+.page-button:hover:not(:disabled){background:var(--desk)}
+.page-button[aria-current="page"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+
+/* 태블릿: 상태 패널을 따로 두지 않고 데스크톱처럼 담기 실행 패널 안에 상태를 쓴다 */
+@media(max-width:1099.98px){
+  .run-status-narrow,.run-status .preview{display:none}
+  .run-info{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;align-items:baseline}
+  .run-heading,.run-status{display:contents}
+  .run-heading p{display:none}
+  .run-status p{grid-column:1/-1}
+  .run-panel .run-status .run-title{margin:0;grid-column:2}
+  .run-info.is-running .run-heading h2{display:none}
+  .run-panel .run-info.is-running .run-title{grid-column:1/-1;color:var(--ink);font-size:18px;font-weight:700}
+}
+
+/* 1100px 미만은 자동 담기처럼 공고 담기도 한 열. 안내 패널은 800px 이하와 같이 숨긴다 */
+@media(max-width:1099.98px){
+  .home-layout{grid-template-columns:minmax(0,1fr)}
+  .home-aside{display:none}
+}
+
+/* 데스크톱 두 열: 공고 담기와 자동 담기의 열 폭·간격을 같게 둔다 */
+@media(min-width:1100px){
+  .workspace,.collect-workspace{max-width:1340px;padding:44px 0 96px;margin:0 auto;width:calc(100% - 64px)}
+  .home-layout{grid-template-columns:320px minmax(0,1fr);gap:32px;margin-top:36px}
+  .collect-layout{grid-template-columns:320px minmax(0,1fr);gap:32px;margin-top:36px}
+  .settings-aside{background:var(--sheet);border:1px solid var(--rule);border-radius:16px;padding:24px}
+  .settings-form{gap:0}
+  /* 조건 묶음은 패널 안 선으로 나눈다 */
+  .collect-layout .settings-group{padding:20px 0;border-top:1px solid var(--rule-soft);gap:14px}
+  .collect-layout .settings-intro{padding-bottom:20px}
+  .collect-layout .settings-actions{padding-top:20px;border-top:1px solid var(--rule-soft)}
+  /* 좁은 두 칸에서 길게 꺾이던 설명은 그 칸을 쓸 때만 보인다. 화면 밖으로만 옮겨 화면 낭독기는 계속 읽는다 */
+  .collect-layout .search-grid .field:not(:focus-within) .field-hint{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  /* 왼쪽 패널의 담기 순서와 같은 내용이라 뺀다 */
+  .empty .flow{display:none}
+}

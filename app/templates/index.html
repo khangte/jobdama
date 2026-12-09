@@ -19,11 +19,11 @@
   <p class="subtitle">채용공고 링크만 붙여넣으세요. 공고 정보는 Notion에 차곡차곡 정리해 드릴게요.</p>
   <div class="home-layout"><div>
     {% if problems %}<section class="connection-banner" id="connection-banner"><div><h2>저장할 Notion을 연결해 주세요</h2><p>한 번 연결하면 공고 링크만 붙여넣으면 돼요.</p></div><button class="primary" id="connect-open">Notion 연결하기</button></section>{% endif %}
-    <section class="panel composer"><div class="composer-heading"><label for="url">채용공고 링크</label><span class="key">Ctrl + V</span></div>
+    <section class="panel composer"><div class="composer-heading"><label for="url">채용공고 링크</label><span class="key">Ctrl + V</span>{% if problems %}<button class="primary composer-connect" type="button">Notion 연결하기</button>{% endif %}</div>
       <form id="job-form"><input id="url" name="url" class="url-input" type="text" inputmode="url" autocomplete="off" spellcheck="false" aria-describedby="hint" placeholder="관심 있는 채용공고 링크를 붙여넣으세요" {% if problems %}disabled{% else %}autofocus{% endif %}><button class="sr-only" type="submit"{% if problems %} disabled{% endif %}>공고 담기</button></form>
       <p class="hint" id="hint" role="status">{% if problems %}Notion을 연결한 뒤 공고를 담을 수 있어요.{% else %}붙여넣으면 바로 접수돼요. 직접 입력했다면 Enter.{% endif %}</p>
     </section>
-    <section aria-label="접수한 공고"><div id="jobs" hx-get="/jobs" hx-trigger="every 1s, job-submitted from:body" hx-swap="innerHTML">{% include "_jobs.html" %}</div></section>
+    <section aria-label="접수한 공고"><div id="jobs" hx-get="/jobs" hx-trigger="every 1s [document.querySelector('#jobs .job.processing')], job-submitted from:body" hx-swap="innerHTML">{% include "_jobs.html" %}</div></section>
   </div><aside class="home-aside"><section class="panel destination-panel"><h2>공고는 이곳에 담겨요</h2><div class="destination"><span class="notion-logo">N</span><div><strong>채용 지원 관리</strong><p>Notion 데이터베이스</p></div></div><ol class="steps"><li>공고 링크 붙여넣기</li><li>공고 내용 가져오기</li><li>Notion에서 이어서 관리</li></ol></section><p class="aside-note">이미 저장한 공고는 다시 만들지 않고<br>기존 Notion 페이지를 연결해 드려요.</p></aside></div>
   <footer class="footer">처리 목록은 서버 재시작 시 초기화돼요. Notion에 저장한 공고는 유지돼요.</footer>
 </main>

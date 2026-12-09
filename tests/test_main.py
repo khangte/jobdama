@@ -434,7 +434,7 @@ async def test_collect_stop(collect_client):
         stopping = (await client.get("/collect/results")).text
         await runner.wait()
         done = (await client.get("/collect/results")).text
-    assert "중지하는 중" in stopping and "중지됨" in done
+    assert "중지하는 중" in stopping and "중지했어요" in done
 
 
 async def test_collect_button_disabled_when_notion_missing(collect_client):

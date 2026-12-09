@@ -14,7 +14,7 @@
     connectDialog.showModal();
     document.getElementById("token").focus();
   }
-  document.getElementById("connect-open")?.addEventListener("click", openConnect);
+  document.querySelectorAll("#connect-open, .composer-connect").forEach((button) => button.addEventListener("click", openConnect));
   status.addEventListener("click", () => {
     if (connectDialog) return openConnect();
     if (!popover) { location.href = "/"; return; }  // 수집 화면에서 미연결이면 메인에서 연결

@@ -48,7 +48,7 @@ _PAREN_SP_RE = re.compile(r"\(\s*([주유사재합])\s*\)")
 
 
 def company_mark(company: str | None) -> str:
-    """화면 마크 글자. 양끝 법인 표기를 걷어낸 회사명의 첫 글자(영문 ASCII는 대문자), 없으면 ↗."""
+    """화면 마크 글자. 양끝 법인 표기를 걷어낸 회사명의 첫 글자(영문 ASCII는 대문자), 없으면 빈 문자열(화면에서 빈 원)."""
     s = _PAREN_SP_RE.sub(r"(\1)", unicodedata.normalize("NFKC", company or "")).strip()
     changed = True
     while changed:
@@ -70,7 +70,7 @@ def company_mark(company: str | None) -> str:
                     break
                 j += 1
             return ch.upper() + s[i + 1:j] if ch.isascii() else s[i:j]  # 대문자는 첫 ASCII 글자만(ß 확장 방지)
-    return "↗"
+    return ""
 
 
 def format_title(raw_title: str, company: str | None) -> str:

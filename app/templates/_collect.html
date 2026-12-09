@@ -15,7 +15,7 @@
         {# 점 span은 hx-preserve로 2초 폴링 교체에도 살아남아 애니메이션이 끊기지 않는다 #}
         {# 데스크톱 전용: run-title은 '담기 실행' 오른쪽 회색 글자, 실행 중에는 '담기 실행' 대신 제목 자리에 온다. 다음 p는 아래 줄. 건수는 아래 결과 필터에 있어 넣지 않는다 #}
         {% if running %}<p class="run-title">{{ '중지하는 중이에요' if stopping else '공고 정보를 가져오고 있어요' }}<span id="collect-dots" class="loading-dots" hx-preserve aria-hidden="true"></span></p><p>{{ '지금 확인 중인 공고까지만 처리하고 멈춰요.' if stopping else '잠시만 기다려 주세요.' }} 지금까지 {{ counts.all }}건을 처리했어요.</p>
-        {% elif run %}<p class="run-title">마지막 실행 {{ run.started_at[:16].replace('T', ' ') }}</p><p>{{ '화면' if run.trigger == 'screen' else '스케줄' }}에서 실행{% if run.stopped %} · 중지됨{% endif %}{% if run.error %} · 실행 오류: {{ run.error }}{% endif %}</p>
+        {% elif run %}<p class="run-title">마지막 실행 {{ run.started_at[:16].replace('T', ' ') }}</p><p>{{ '화면' if run.trigger == 'screen' else '스케줄' }}에서 {{ '실행했다가 중지했어요.' if run.stopped else '실행했어요.' }}{% if run.error %} 실행 오류: {{ run.error }}{% endif %}</p>
         {% else %}<p class="run-title">아직 실행 기록이 없어요</p><p>설정한 조건으로 지금 공고를 확인해요.</p>{% endif %}
         {% if run and run.dry_run %}<span class="state-chip preview">미리보기</span>{% endif %}
       </div>
@@ -30,6 +30,20 @@
   {% if run and run.sites %}
   <section class="panel run-summary" aria-label="사이트별 집계">
     <h2 class="section-title">사이트별 집계</h2>
+    {# 태블릿·데스크톱 전용 후보 막대(theme.css). 모바일은 아래 표·카드를 그대로 쓴다 #}
+    {% set sieve_keys = (('saved', '저장'), ('exists', '이미 있음'), ('skipped', '제외'), ('failed', '실패')) %}
+    <div class="sieve">
+      <div class="sieve-head"><p class="sieve-total">확인한 공고<strong>{{ counts.all }}</strong></p>
+        <p>{% if running %}지금까지 {{ counts.all }}건을 확인했어요.{% elif run.dry_run %}{{ counts.all }}건 중 {{ counts.saved }}건이 조건을 통과했어요. Notion에는 저장하지 않았어요.{% elif counts.saved %}{{ counts.all }}건을 걸러서 {{ counts.saved }}건을 담았어요.{% else %}{{ counts.all }}건을 확인했지만 새로 담을 공고는 없었어요.{% endif %}</p></div>
+      {# 칸이 너무 가늘어지지 않게 60건이 넘으면 결과별 길이 막대로 그린다 #}
+      <div class="sieve-bar{% if counts.all > 60 %} is-wide{% endif %}" aria-hidden="true">
+        {% for key, _ in sieve_keys %}{% if counts.all > 60 %}{% if counts[key] %}<span class="{{ key }}" style="flex-grow:{{ counts[key] }}"></span>{% endif %}{% else %}{% for _ in range(counts[key]) %}<span class="{{ key }}"></span>{% endfor %}{% endif %}{% endfor %}
+      </div>
+      <div class="sieve-foot">
+        <dl class="sieve-legend">{% for key, label in sieve_keys %}<div class="{{ key }}"><dt>{{ '통과' if key == 'saved' and run.dry_run else label }}</dt><dd>{{ counts[key] }}</dd></div>{% endfor %}</dl>
+        <ul class="sieve-sites">{% for site in run.sites %}<li>{{ site.name }} 후보 {{ site.candidates }}건, {{ '통과' if run.dry_run else '저장' }} {{ site.saved }}건{% if site.error %}<span class="site-error">{{ site.name }}: {{ site.error }}</span>{% endif %}</li>{% endfor %}</ul>
+      </div>
+    </div>
     <table class="summary-table"><thead><tr><th>사이트</th><th>후보</th><th>저장</th><th>이미 있음</th><th>제외</th><th>실패</th></tr></thead><tbody>
       {% for site in run.sites %}
       <tr><td>{{ site.name }}</td><td>{{ site.candidates }}</td><td>{{ site.saved }}</td><td>{{ site.exists }}</td><td>{{ site.skipped }}</td><td>{{ site.failed }}</td></tr>
