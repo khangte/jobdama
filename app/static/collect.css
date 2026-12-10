@@ -35,7 +35,7 @@
 .search-grid,.words-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:23px 24px}.search-grid{grid-auto-rows:minmax(124px,auto)}
 .words-details{display:block}.words-details summary{cursor:pointer;font-size:18px;line-height:1.5;font-weight:700;list-style-position:outside}.words-counts{display:inline-block;color:var(--muted);font-size:12px;font-weight:400;margin-left:12px}.words-details summary:focus-visible{outline:3px solid #95b6fa;outline-offset:3px}.words-details[open] summary{margin-bottom:23px}
 .settings-actions{display:flex;align-items:center;gap:10px;justify-content:flex-end;flex-wrap:wrap}.settings-actions button{min-width:146px}.settings-actions .primary{min-width:170px}
-.settings-actions .secondary{order:1}.settings-actions .primary{order:2}.settings-status{order:0;flex:1;font-size:12px;color:var(--ok)}
+.settings-actions .secondary{order:1}.settings-actions .primary{order:2}.settings-status{order:0;flex:1;min-height:18px;font-size:12px;line-height:18px;color:var(--ok)}
 @media(max-width:600px){.settings-form{margin-top:24px;gap:18px}.settings-intro h2{font-size:20px}.settings-lead{font-size:12px}.settings-group{padding:23px 19px;gap:20px}.settings-group h3,.words-details summary{font-size:16px}.sites-panel{gap:16px}.site-row{gap:18px}.settings-group .site-field legend{margin-bottom:8px}.search-panel{padding-bottom:36px}.search-grid,.words-grid{grid-template-columns:1fr;gap:23px}.search-grid{grid-auto-rows:minmax(133px,auto)}.words-details[open] summary{margin-bottom:20px}.words-counts{display:block;margin:6px 0 0}.settings-group .field textarea{height:94px;min-height:94px;font-size:11px}.words-grid .field-hint{font-size:10px}.words-grid{gap:18px}.settings-actions{display:grid;grid-template-columns:minmax(0,1fr)}.settings-actions button{width:100%;order:initial!important}.settings-status{order:initial!important}}
 @media(max-width:340px){.site-chip{padding:8px 10px}}
 .copy-desktop,.collect-pagination,.settings-toggle,.run-status,.sieve,.words-counts-wide,.retry-link,.preset-row,.preset-save,.run-history,.run-cron{display:none}
@@ -98,3 +98,4 @@
 .loading-dots{display:inline-block;width:1.2em}.loading-dots::after{content:"";animation:loading-dots 2s steps(1) infinite}@keyframes loading-dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}@media(prefers-reduced-motion:reduce){.loading-dots::after{animation:none;content:"..."}}
 /* 다른 라벨(data-alt)을 높이 0·안 보이게 깔아 버튼 폭을 긴 라벨에 맞춘다. 글자로는 지금 라벨만 들어간다 */
 .button-label{display:inline-grid;justify-items:center}.button-label::after{content:attr(data-alt);height:0;overflow:hidden;visibility:hidden}
+.run-results .job-message{min-height:1lh}

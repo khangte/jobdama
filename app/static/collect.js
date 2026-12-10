@@ -255,7 +255,6 @@
     const SELECTS = ["job", "region", "career", "education", "employment", "salary", "sort"];
     const WORDS = ["title_exclude_words", "body_signal_words"];
     const summary = document.getElementById("settings-error");
-    const success = document.getElementById("settings-success");
     const note = document.getElementById("settings-status");
     const field = (name) => settingsForm.elements[name];
     const lines = (text) => text.split("\n").map((w) => w.trim()).filter(Boolean);  // 한 줄 = 한 항목, 쉼표 묶음은 서버가 나눈다
@@ -263,7 +262,7 @@
 
     function clearErrors() {
       // 이전 저장의 필드 오류와 결과 안내를 비운다.
-      summary.hidden = success.hidden = true;
+      summary.hidden = true;
       note.textContent = "";
       settingsForm.querySelectorAll(".field-error").forEach((el) => { el.hidden = true; el.textContent = ""; });
       settingsForm.querySelectorAll("[aria-invalid]").forEach((el) => { el.removeAttribute("aria-invalid"); el.removeAttribute("aria-describedby"); });
@@ -331,7 +330,7 @@
       document.getElementById("words-counts").textContent =
         `공고명 제외 ${title}개 · ${body ? `본문 신호 ${body}개` : "본문 신호 검사 안 함"}`;
       document.getElementById("words-counts-wide").textContent =
-        `공고명 제외 단어 ${title}개, ${body ? `본문 필수 신호 ${body}개` : "본문 신호는 검사하지 않아요"}`;
+        `공고명 제외 ${title}개 · ${body ? `본문 신호 ${body}개` : "본문 신호 검사 안 함"}`;
     }
 
     let saving = null;
@@ -355,7 +354,6 @@
           baseline = loaded = JSON.stringify(payload());
           refreshWords();
           document.getElementById("settings-problem")?.remove();
-          success.hidden = false;
           note.textContent = "저장했어요. 다음 담기부터 적용돼요.";
           return true;
         }
@@ -385,7 +383,6 @@
     });
     const onEdit = () => {
       refreshWords();
-      success.hidden = true;
       note.textContent = settingsDirty() ? "저장하지 않은 변경이 있어요. 담기 실행 시 함께 저장돼요." : "";
     };
     settingsForm.addEventListener("input", onEdit);

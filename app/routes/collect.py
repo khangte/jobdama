@@ -63,7 +63,8 @@ async def last_collect(runner: RunnerDep):
 
 
 HISTORY_SHOWN = 10  # 화면에 보여 줄 최근 실행 수
-FILTERS = (("all", "전체"), ("saved", "저장"), ("exists", "이미 있음"), ("skipped", "제외"), ("failed", "실패"))
+FILTERS = (("all", "전체"), ("saved", "저장"), ("partial", "부분 저장"),
+           ("exists", "이미 있음"), ("skipped", "제외"), ("failed", "실패"))
 
 
 @api.get("/collect/settings")
@@ -164,12 +165,17 @@ def _collect_context(s: State, status: str, reason: str = "") -> dict:
     run = s.collect.snapshot()
     status = status if status in dict(FILTERS) else "all"
     all_items = run["items"] if run else []
-    counts = {key: sum(1 for i in all_items if key == "all" or i["group"] == key) for key, _ in FILTERS}
+    # 부분 저장은 기존 기록에서도 집계상 saved이고 표시 상태는 partial이다.
+    result_groups = ["partial" if i.get("css") == "partial" else i["group"] for i in all_items]
+    counts = dict.fromkeys(dict(FILTERS), 0)
+    counts.update(Counter(result_groups))
+    counts["all"] = len(all_items)
     skip_reasons = Counter(r for i in all_items if (r := _skip_reason(i))).most_common()
     reason = reason if reason in dict(skip_reasons) else ""
     if reason:
         status = "skipped"  # 사유는 제외 공고 안에서만 고른다
-    items = [i for i in all_items if (status == "all" or i["group"] == status) and (not reason or _skip_reason(i) == reason)]
+    items = [i for i, group in zip(all_items, result_groups)
+             if (status == "all" or group == status) and (not reason or _skip_reason(i) == reason)]
     return {"run": run, "running": s.collect.running, "stopping": s.collect.stopping, "notion_ready": s.service.notion_ready, "status": status,
             "reason": reason, "items": items, "presets": list(s.collect.presets), "history": [{**h, "when": _when(h["started_at"])} for h in s.collect.history[:HISTORY_SHOWN]],
             "counts": counts, "skip_reasons": skip_reasons, "filters": FILTERS, "site_names": {x["key"]: x["name"] for x in run["sites"]} if run else {}}

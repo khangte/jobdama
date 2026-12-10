@@ -508,6 +508,20 @@ async def test_collect_filter(collect_client):
     assert "제외공고" in bogus and "저장공고" in bogus
 
 
+async def test_collect_partial_save_filter_reads_previous_runs(collect_client):
+    """기존 기록의 부분 저장을 전체와 부분 저장에서만 표시한다."""
+    client, runner, _ = collect_client(sources=())
+    runner._last = _run([_item("saved", "완료공고"), _item("saved", "부분공고", status="부분 저장", css="partial")])
+    async with client:
+        all_results = (await client.get("/collect")).text
+        saved = (await client.get("/collect/results?status=saved")).text
+        partial = (await client.get("/collect/results?status=partial")).text
+    assert "완료공고" in all_results and "부분공고" in all_results
+    assert "완료공고" in saved and "부분공고" not in saved
+    assert "부분공고" in partial and "완료공고" not in partial
+    assert "저장 1</a>" in all_results and "부분 저장 1</a>" in all_results
+
+
 async def test_main_nav_has_collect_link(setup_client):
     client, *_ = setup_client
     assert 'href="/collect"' in client.get("/").text

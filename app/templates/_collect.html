@@ -34,10 +34,11 @@
   <section class="panel run-summary" aria-label="사이트별 집계">
     <h2 class="section-title">사이트별 집계</h2>
     {# 태블릿·데스크톱 전용 후보 막대(theme.css). 모바일은 아래 표·카드를 그대로 쓴다 #}
-    {% set sieve_keys = (('saved', '저장'), ('exists', '이미 있음'), ('skipped', '제외'), ('failed', '실패')) %}
+    {% set sieve_keys = filters[1:] %}
     <div class="sieve">
+      {% set saved_total = counts.saved + counts.partial %}
       <div class="sieve-head"><p class="sieve-total">확인한 공고<strong>{{ counts.all }}</strong></p>
-        <p>{% if running %}지금까지 {{ counts.all }}건을 확인했어요.{% elif run.dry_run %}{{ counts.all }}건 중 {{ counts.saved }}건이 조건을 통과했어요. Notion에는 저장하지 않았어요.{% elif counts.saved %}{{ counts.all }}건을 걸러서 {{ counts.saved }}건을 담았어요.{% else %}{{ counts.all }}건을 확인했지만 새로 담을 공고는 없었어요.{% endif %}</p></div>
+        <p>{% if running %}지금까지 {{ counts.all }}건을 확인했어요.{% elif run.dry_run %}{{ counts.all }}건 중 {{ counts.saved }}건이 조건을 통과했어요. Notion에는 저장하지 않았어요.{% elif saved_total %}{{ counts.all }}건을 걸러서 {{ saved_total }}건을 담았어요.{% else %}{{ counts.all }}건을 확인했지만 새로 담을 공고는 없었어요.{% endif %}</p></div>
       {# 칸이 너무 가늘어지지 않게 60건이 넘으면 결과별 길이 막대로 그린다 #}
       <div class="sieve-bar{% if counts.all > 60 %} is-wide{% endif %}" aria-hidden="true">
         {% for key, _ in sieve_keys %}{% if counts.all > 60 %}{% if counts[key] %}<span class="{{ key }}" style="flex-grow:{{ counts[key] }}"></span>{% endif %}{% else %}{% for _ in range(counts[key]) %}<span class="{{ key }}"></span>{% endfor %}{% endif %}{% endfor %}

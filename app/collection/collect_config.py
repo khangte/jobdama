@@ -45,32 +45,29 @@ MAX_WORD_LEN, MAX_WORDS, MAX_KEYWORD_LEN = 30, 100, 30
 
 # 제목에 있으면 공고에서 뺄 단어 기본값(시니어·프론트엔드·비개발 직군 등). 한 항목이 한 줄, 비슷한 단어는 쉼표로 묶는다
 DEFAULT_TITLE_EXCLUDE_WORDS = (
-    "시니어, senior",
-    "팀장, 팀리드, 테크리드, lead, leader, head, principal",
-    "프론트엔드, frontend, front-end, 웹퍼블리셔, 퍼블리셔",
-    "디자이너, UI, UX",
-    "ios, android, 안드로이드",
-    "로봇, robot",
-    "QA, 검증, 검수, 품질, 품질보증",
-    "강사",
-    "영업, 세일즈, sales",
-    "기획",
-    "마케팅",
-    "인사담당, 인사팀",
-    "재무, 회계",
-    "총무",
-    "법무",
-    "CS, 고객센터",
-    "사무",
-    "산업기능요원, 산업기능, 병역특례, 병특",
+    "시니어, senior, 석사, 박사, ",
+    "팀장, 팀리드, 테크리드, lead, leader, head, principal, ",
+    "프론트엔드, frontend, front-end, 웹퍼블리셔, 퍼블리셔, 풀스택, ",
+    "디자이너, UI, UX, ",
+    "ios, android, 안드로이드, ",
+    "로봇, robot, 재품 개발, 반도체, CAE, ",
+    "QA, 검증, 검수, 품질, 품질보증, 공정, ",
+    "강사, 강의, ",
+    "영업, 세일즈, sales, 기획, ",
+    "인사담당, 인사팀, 총무, 법무, 사무, ",
+    "재무, 회계, 펀드, ",
+    "CS, 고객센터, ",
+    "의학, ",
+    "산업기능요원, 산업기능, 병역특례, 병특, ",
 )
 # 본문에 하나도 없으면 공고에서 뺄 신호 단어 기본값
 DEFAULT_BODY_SIGNAL_WORDS = (
-    "python, 파이썬",
-    "django, fastapi, flask",
-    "데이터 엔지니어, data engineer, 데이터 엔지니어링, data engineering",
-    "etl, elt",
-    "데이터 파이프라인, data pipeline",
+    "python, 파이썬, ",
+    "django, fastapi, flask, ",
+    "데이터 엔지니어, data engineer, ",
+    "데이터 엔지니어링, data engineering, ",
+    "etl, elt, ",
+    "데이터 파이프라인, data pipeline, ",
 )
 
 

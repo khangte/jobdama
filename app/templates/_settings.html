@@ -11,7 +11,6 @@
     </div>
     {% if problem %}<p class="settings-banner warn" id="settings-problem" role="status">{{ problem }}</p>{% endif %}
     <p class="settings-banner error-summary" id="settings-error" role="alert" hidden></p>
-    <p class="settings-banner success" id="settings-success" hidden>저장했어요. 다음 담기부터 적용돼요.</p>
     {# 불러올 조건: 기본값과 보관한 조건을 한곳에서 고른다. 고르면 폼만 바뀌고 저장해야 실행 조건이 된다. 모바일은 collect.css에서 숨기고 기본값 버튼을 쓴다 #}
     {# 기본값 option의 value는 앞에 공백이 있어, 앞뒤 공백을 지우는 보관 이름과 겹치지 않는다 #}
     <div class="preset-row"><label for="preset-select">불러올 조건</label><div class="preset-pick"><select id="preset-select"><option value="">고르세요</option><option value=" default">기본값</option>{% if presets %}<hr><optgroup label="보관한 조건">{% for name in presets %}<option value="{{ name }}">{{ name }}</option>{% endfor %}</optgroup>{% endif %}</select><button class="preset-delete" type="button" id="preset-delete" hidden>삭제</button></div></div>
@@ -39,7 +38,7 @@
       </div>
     </section>
       <details class="settings-group words-details" id="words-details">
-        <summary id="words-summary"><span class="words-title"><span class="copy-narrow">거르는 단어</span><span class="copy-desktop">단어 필터</span></span><span class="words-counts" id="words-counts">공고명 제외 {{ config.title_words|length }}개 · {% if config.body_words %}본문 신호 {{ config.body_words|length }}개{% else %}본문 신호 검사 안 함{% endif %}</span><span class="words-counts words-counts-wide" id="words-counts-wide">공고명 제외 단어 {{ config.title_words|length }}개, {% if config.body_words %}본문 필수 신호 {{ config.body_words|length }}개{% else %}본문 신호는 검사하지 않아요{% endif %}</span></summary>
+        <summary id="words-summary"><span class="words-title"><span class="copy-narrow">거르는 단어</span><span class="copy-desktop">단어 필터</span></span><span class="words-counts" id="words-counts">공고명 제외 {{ config.title_words|length }}개 · {% if config.body_words %}본문 신호 {{ config.body_words|length }}개{% else %}본문 신호 검사 안 함{% endif %}</span><span class="words-counts words-counts-wide" id="words-counts-wide">공고명 제외 {{ config.title_words|length }}개 · {% if config.body_words %}본문 신호 {{ config.body_words|length }}개{% else %}본문 신호 검사 안 함{% endif %}</span></summary>
         <div class="words-grid">
           <div class="field"><label for="title_exclude_words">공고명 제외 단어</label><textarea id="title_exclude_words" name="title_exclude_words">{{ config.title_exclude_words|join("\n") }}</textarea><small class="field-hint">줄바꿈이나 쉼표(,)로 구분해요. 공고명에 들어 있으면 제외해요. 대소문자는 가리지 않아요.</small><p class="field-error" id="err-title_exclude_words" hidden></p></div>
           <div class="field"><label for="body_signal_words">본문 필수 신호</label><textarea id="body_signal_words" name="body_signal_words">{{ config.body_signal_words|join("\n") }}</textarea><small class="field-hint">줄바꿈이나 쉼표(,)로 구분해요. 본문에 하나도 없으면 제외해요. 비워 두면 검사하지 않아요.</small><p class="field-error" id="err-body_signal_words" hidden></p></div>

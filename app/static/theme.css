@@ -141,7 +141,7 @@ dialog::backdrop{background:rgba(18,26,51,.36);backdrop-filter:none}
 .site-chip:has(input:focus-visible){outline:2px solid var(--brand);outline-offset:2px}
 .words-counts{font-size:12px}
 #words-counts{display:none}
-.words-counts-wide{display:inline-block}
+.words-counts-wide{display:inline-block;min-height:1.5lh}
 .settings-actions button{padding-left:12px;padding-right:12px;white-space:nowrap}
 /* 불러올 조건: 이름표 줄 오른쪽에 삭제, 아래 줄은 선택 상자가 다 쓴다. 기본값도 여기서 고르므로 기본값 버튼은 모바일에만 남긴다 */
 .preset-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px 12px;font-size:13px}.preset-pick{display:contents}
@@ -180,6 +180,7 @@ dialog::backdrop{background:rgba(18,26,51,.36);backdrop-filter:none}
 .sieve-bar.is-wide{gap:3px}
 .sieve-bar.is-wide span{flex-basis:auto}
 .sieve-bar .saved,.sieve-legend .saved{--st:var(--st-saved)}.sieve-bar .exists,.sieve-legend .exists{--st:var(--st-exists)}
+.sieve-bar .partial,.sieve-legend .partial{--st:var(--st-partial)}
 .sieve-bar .skipped,.sieve-legend .skipped{--st:#d5d9e0}.sieve-bar .failed,.sieve-legend .failed{--st:var(--st-failed)}
 .sieve-foot{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
 .sieve-legend{display:flex;gap:44px;margin:0}
@@ -204,6 +205,7 @@ dialog::backdrop{background:rgba(18,26,51,.36);backdrop-filter:none}
 .filter-list a.selected{background:var(--sheet);border-color:var(--rule);color:var(--ink);font-weight:700}
 .filter-list a:not(:first-child)::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--st)}
 .filter-list a[href$="=saved"]{--st:var(--st-saved)}.filter-list a[href$="=exists"]{--st:var(--st-exists)}
+.filter-list a[href$="=partial"]{--st:var(--st-partial)}
 .filter-list a[href$="=skipped"]{--st:var(--st-skipped)}.filter-list a[href$="=failed"]{--st:var(--st-failed)}
 .empty-collect{border-style:dashed;background:none}
 .page-button{border-color:var(--rule);border-radius:20px;background:var(--sheet);font-size:13px}

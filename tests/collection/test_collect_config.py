@@ -25,7 +25,8 @@ def test_defaults():
     assert c.education == c.employment == c.salary == "any" and c.sort == "latest"
     for words in (c.title_exclude_words, c.body_signal_words):
         assert words and all(w == w.lower() for w in words)
-    assert {"ui", "qa"} <= set(c.title_words) and "시니어, senior" in c.title_exclude_words
+    assert {"ui", "qa", "펀드", "산업기능요원"} <= set(c.title_words)
+    assert "시니어, senior, 석사, 박사" in c.title_exclude_words
 
 
 def test_choices_start_with_any():
