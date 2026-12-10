@@ -817,7 +817,7 @@ async def test_collect_renders_run_history(collect_client):
     async with client:
         res = await client.get("/collect/results")
     table = res.text.split('class="history-table"', 1)[1].split("</table>", 1)[0]
-    rows = [re.sub(r"<[^>]+>", " ", r).split() for r in re.findall(r"<tr>(.*?)</tr>", table, re.S)[1:]]
+    rows = [re.sub(r"<[^>]+>", " ", r).split() for r in re.findall(r"<tr>(.*?)</tr>", table, re.DOTALL)[1:]]
     assert rows == [["12월", "9일", "(수)", "09:30", "스케줄", "5", "2", "인크루트", "중단"],
                     ["12월", "8일", "(화)", "21:00", "화면", "미리보기", "5", "통과", "2", "없음"]]
 
