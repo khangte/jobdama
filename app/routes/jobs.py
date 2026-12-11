@@ -8,12 +8,35 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel
 
+from app.collection.collect_config import SITE_NAMES
 from app.notion.errors import describe_error
 from app.routes.deps import ServiceDep, StateDep, foreign_origin, templates
 from app.service import DeadlineMismatch
 
 pages = APIRouter()  # 화면(/, /jobs)과 /health. API 접두사는 main에서 붙인다
 api = APIRouter()
+
+CAREER_SITE_URLS = {
+    "saramin": "https://www.saramin.co.kr/",
+    "jobkorea": "https://www.jobkorea.co.kr/",
+    "wanted": "https://www.wanted.co.kr/",
+    "incruit": "https://job.incruit.com/",
+    "jumpit": "https://jumpit.saramin.co.kr/",
+    "catch": "https://www.catch.co.kr/",
+}
+CAREER_SITE_ICON_TYPES = {"saramin": "ico", "jumpit": "ico"}
+
+
+@pages.get("/sites", response_class=HTMLResponse)
+async def career_sites(request: Request, service: ServiceDep):
+    """채용 사이트 바로가기 화면을 표시한다."""
+    sites = [
+        (name, CAREER_SITE_URLS[key], f"{key}.{CAREER_SITE_ICON_TYPES.get(key, 'png')}")
+        for key, name in SITE_NAMES.items()
+    ]
+    sites.append(("자소설닷컴", "https://jasoseol.com/", "jasoseol.jpg"))
+    sites.append(("LinkedIn", "https://www.linkedin.com/jobs/", "linkedin.ico"))
+    return templates.TemplateResponse(request, "sites.html", {"sites": sites, "notion_ready": service.notion_ready})
 
 
 class SubmitIn(BaseModel):

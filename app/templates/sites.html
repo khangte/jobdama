@@ -1,0 +1,33 @@
+{% set page = "sites" %}
+{% extends "base.html" %}
+{% block title %}잡담아 · 채용 사이트{% endblock %}
+{% block page_script %}{% endblock %}
+{% block status %}{% include "_notion_status.html" %}{% endblock %}
+{% block main %}
+<main class="workspace sites-workspace">
+  <h1>관심 있는 채용 사이트, <br>바로 열어보세요.</h1>
+  <p class="subtitle">사이트를 선택하면 새 탭에서 열려요.</p>
+  <div class="sites-layout">
+    <aside class="panel sites-guide" aria-labelledby="sites-guide-title">
+      <h2 class="section-title" id="sites-guide-title">찾은 공고 담기</h2>
+      <p>마음에 드는 공고를 찾으면 상세 페이지 링크를 복사해 공고 담기에 붙여넣으세요.</p>
+      <a class="secondary" href="/">공고 담기로 이동</a>
+    </aside>
+    <ul class="career-sites">
+    {% for name, url, logo in sites %}
+    <li>
+      <a class="card" href="{{ url }}" target="_blank" rel="noopener noreferrer">
+        {% if logo %}
+        <img class="career-site-logo" src="/static/site-logos/{{ logo }}" width="32" height="32" alt="" loading="lazy">
+        {% else %}
+        <span class="career-site-logo career-site-initial" aria-hidden="true">{{ name[0] }}</span>
+        {% endif %}
+        <span class="career-site-name"><strong>{{ name }}</strong><small>{{ url.split('/')[2] }}</small></span>
+        <span aria-hidden="true">↗</span>
+      </a>
+    </li>
+    {% endfor %}
+    </ul>
+  </div>
+</main>
+{% endblock %}
