@@ -90,13 +90,12 @@
       {% for item in items %}
       <li class="card job {{ item.css }}" data-collect-item>
         <div class="job-body">
-          <div class="job-heading"><h3 class="job-title">{{ item.title }}</h3><span class="badge {{ item.css }}">{{ item.status }}</span></div>
+          <div class="job-heading"><h3 class="job-title">{% if item.url %}<a href="{{ item.url }}" target="_blank" rel="noopener noreferrer" aria-label="{{ item.title }} 원문 (새 창)">{{ item.title }}</a>{% else %}{{ item.title }}{% endif %}</h3><span class="badge {{ item.css }}">{{ item.status }}</span></div>
           <p class="job-message">{% if item.message %}{{ item.message }}{% elif item.css == 'preview' %}미리보기에서 선별 조건을 통과했어요. Notion에는 저장하지 않았어요.{% endif %}</p>
           <div class="job-meta"><span class="site-label">{{ site_names.get(item.site, item.site) }}</span>
             <div class="job-links">
-              {% if item.group in ('skipped', 'failed') and item.url %}<button type="button" class="retry-link" data-retry-url="{{ item.url }}">그래도 담기</button>{% endif %}
+              {% if item.group in ('skipped', 'failed') and item.url %}<button type="button" class="retry-link" data-retry-url="{{ item.url }}"><span aria-hidden="true">🛒</span> <span data-retry-label>그래도 담기</span></button>{% endif %}
               {% if item.notion_url %}<a class="notion-link" href="{{ item.notion_url }}" target="_blank" rel="noopener noreferrer" aria-label="{{ item.title }} Notion 열기 (새 창)">Notion 열기 <span aria-hidden="true">↗</span></a>{% endif %}
-              <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer" aria-label="{{ item.title }} 원문 (새 창)">원문 <span aria-hidden="true">↗</span></a>
             </div>
           </div>
         </div>

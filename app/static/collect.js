@@ -220,6 +220,7 @@
   document.addEventListener("click", async (e) => {
     const button = e.target.closest("[data-retry-url]");
     if (!button || button.disabled) return;
+    const label = button.querySelector("[data-retry-label]") || button;
     button.disabled = true;
     try {
       const res = await fetch("/api/v1/jobs", {
@@ -228,12 +229,12 @@
         body: JSON.stringify({ url: button.dataset.retryUrl }),
       });
       if (res.ok) {
-        button.textContent = "공고 담기에 접수했어요";
+        label.textContent = "공고 담기에 접수했어요";
         return;
       }
-      button.textContent = "다시 시도 (서버 응답 " + res.status + ")";
+      label.textContent = "다시 시도 (서버 응답 " + res.status + ")";
     } catch {
-      button.textContent = "다시 시도 (서버 연결 실패)";
+      label.textContent = "다시 시도 (서버 연결 실패)";
     }
     button.disabled = false;
   });

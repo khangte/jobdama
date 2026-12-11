@@ -176,6 +176,8 @@ def _collect_context(s: State, status: str, reason: str = "") -> dict:
         status = "skipped"  # 사유는 제외 공고 안에서만 고른다
     items = [i for i, group in zip(all_items, result_groups)
              if (status == "all" or group == status) and (not reason or _skip_reason(i) == reason)]
+    # 새 결과는 실행 기록 끝에 추가되므로 화면에는 최근 결과부터 표시한다.
+    items.reverse()
     return {"run": run, "running": s.collect.running, "stopping": s.collect.stopping, "notion_ready": s.service.notion_ready, "status": status,
             "reason": reason, "items": items, "presets": list(s.collect.presets), "history": [{**h, "when": _when(h["started_at"])} for h in s.collect.history[:HISTORY_SHOWN]],
             "counts": counts, "skip_reasons": skip_reasons, "filters": FILTERS, "site_names": {x["key"]: x["name"] for x in run["sites"]} if run else {}}

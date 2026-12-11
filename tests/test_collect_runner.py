@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from app.collect_runner import INCRUIT_AUTH_ERROR, AlreadyRunning, CollectRunner, NotionNotReady, load_history, load_last
+from app.collect_runner import INCRUIT_HTTP_520_ERROR, AlreadyRunning, CollectRunner, NotionNotReady, load_history, load_last
 from app.collection.collect_config import CONFIG_PROBLEM, CollectConfig, save_config
 from app.collection.fetcher import FetchError
 from app.collection.listing import ListingSource
@@ -137,7 +137,7 @@ async def test_incruit_520_stops_site_at_first(tmp_path):
     runner, _, _ = make(tmp_path, mapping, sources=(ListingSource(INCRUIT, (in_list,)),))
     run = await run_all(runner)
     assert len(run["items"]) == 1 and run["sites"][0]["candidates"] == 3
-    assert run["sites"][0]["error"] == INCRUIT_AUTH_ERROR
+    assert run["sites"][0]["error"] == INCRUIT_HTTP_520_ERROR
 
 
 async def test_other_site_520_keeps_consecutive_rule(tmp_path):

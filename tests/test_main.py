@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app.main as main_mod
-from app.collect_runner import INCRUIT_AUTH_ERROR
+from app.collect_runner import INCRUIT_HTTP_520_ERROR
 import app.routes.notion as notion_routes
 from app.config import Settings, get_settings
 from app.main import app
@@ -451,19 +451,22 @@ async def test_collect_retry_button_only_on_skipped_and_failed_items(collect_cli
 
     assert res.status_code == 200
     assert re.findall(r'<button[^>]* class="retry-link" data-retry-url="([^"]*)"', res.text) == [
-        "https://example.com/skipped",
         "https://example.com/failed",
+        "https://example.com/skipped",
     ]
+    assert '<h3 class="job-title"><a href="https://example.com/failed"' in res.text
+    assert '<h3 class="job-title">missing-url</h3>' in res.text
+    assert '>원문 <span' not in res.text
 
 
-async def test_collect_page_shows_incruit_auth_error(collect_client):
+async def test_collect_page_shows_incruit_http_520_error(collect_client):
     client, runner, _ = collect_client(sources=())
     site = {"key": "incruit", "name": "인크루트", "candidates": 3, "saved": 0, "exists": 0, "skipped": 0, "failed": 1,
-            "error": INCRUIT_AUTH_ERROR}
+            "error": INCRUIT_HTTP_520_ERROR}
     runner._last = _run([], [site])
     async with client:
         res = await client.get("/collect")
-    assert INCRUIT_AUTH_ERROR in res.text
+    assert INCRUIT_HTTP_520_ERROR in res.text
 
 
 async def test_collect_button_disabled_while_running(collect_client):
@@ -799,12 +802,12 @@ async def test_collect_filters_by_skip_reason(collect_client):
     async with client:
         picked = await client.get("/collect/results", params={"status": "all", "reason": "근무지 제외"})
         unknown = await client.get("/collect/results", params={"reason": "없는 사유"})
-    titles = re.findall(r'<h3 class="job-title">(.*?)</h3>', picked.text)
-    assert titles == ["공고 A", "공고 B"]
+    title_pattern = r'<h3 class="job-title"><a [^>]+>(.*?)</a></h3>'
+    assert re.findall(title_pattern, picked.text) == ["공고 B", "공고 A"]
     assert 'data-collect-status="skipped:근무지 제외"' in picked.text
     assert 'href="/collect?status=skipped" hx-get' in picked.text and 'aria-current="true">근무지 제외' in picked.text
     assert "'근무지 제외' 사유로 제외된 공고 2건만 보고 있어요." in picked.text and 'class="reason-note"' not in unknown.text
-    assert re.findall(r'<h3 class="job-title">(.*?)</h3>', unknown.text) == ["공고 A", "공고 B", "공고 C", "공고 D"]
+    assert re.findall(title_pattern, unknown.text) == ["공고 D", "공고 C", "공고 B", "공고 A"]
 
 
 async def test_collect_renders_run_history(collect_client):

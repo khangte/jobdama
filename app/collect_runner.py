@@ -29,8 +29,8 @@ log = logging.getLogger(__name__)
 BLOCK_MARKERS = ("봇 확인", "HTTP 403", "HTTP 429")  # 상세 실패 메시지에 있으면 그 사이트를 바로 중단
 MAX_CONSECUTIVE_FETCH_FAILURES = 3
 HISTORY_KEPT = 30  # 실행 기록에 남길 최근 실행 수
-# 인크루트는 요청이 몰리면 IP를 막고 HTTP 520을 준다. 브라우저 휴대폰 인증 전까지 계속 막히므로 첫 520에서 멈춘다(재시도 금지).
-INCRUIT_AUTH_ERROR = "인크루트 접속 인증 필요: 브라우저로 인크루트 공고를 열어 휴대폰 인증을 한 뒤 다시 담기를 실행하세요."
+INCRUIT_HTTP_520_ERROR = "인크루트 공고를 가져오지 못해 이 사이트의 수집을 중단했어요 (HTTP 520)."
+_LEGACY_INCRUIT_ERROR = "인크루트 접속 인증 필요: 브라우저로 인크루트 공고를 열어 휴대폰 인증을 한 뒤 다시 담기를 실행하세요."
 
 
 class AlreadyRunning(Exception):
@@ -39,6 +39,13 @@ class AlreadyRunning(Exception):
 
 class NotionNotReady(Exception):
     """노션이 연결되지 않아 수집할 수 없음."""
+
+
+def _update_site_errors(run: dict) -> None:
+    """이전 실행 기록의 인크루트 오류를 확인된 응답 코드로 표시한다."""
+    for site in run["sites"]:
+        if isinstance(site, dict) and site.get("error") == _LEGACY_INCRUIT_ERROR:
+            site["error"] = INCRUIT_HTTP_520_ERROR
 
 
 def load_last(path: Path) -> dict | None:
@@ -54,6 +61,7 @@ def load_last(path: Path) -> dict | None:
             and data.get("started_at")):
         log.warning("수집 결과 파일 형식이 맞지 않음 %s", path)
         return None
+    _update_site_errors(data)
     return data
 
 
@@ -66,7 +74,10 @@ def load_history(path: Path) -> list[dict]:
     except (OSError, ValueError) as e:
         log.warning("실행 기록 파일을 읽지 못함 %s: %s", path, e)
         return []
-    return [r for r in data if isinstance(r, dict) and r.get("started_at") and isinstance(r.get("sites"), list)] if isinstance(data, list) else []
+    history = [r for r in data if isinstance(r, dict) and r.get("started_at") and isinstance(r.get("sites"), list)] if isinstance(data, list) else []
+    for run in history:
+        _update_site_errors(run)
+    return history
 
 
 def run_summary(run: dict) -> dict:
@@ -250,7 +261,7 @@ class CollectRunner:
                 "notion_url": job.notion_url, "url": job.normalized_url or job.input_url})
             failures = failures + 1 if job.status is JobStatus.FETCH_FAILED else 0
             if job.status is JobStatus.FETCH_FAILED and key == "incruit" and "HTTP 520" in job.message:
-                site["error"] = INCRUIT_AUTH_ERROR
+                site["error"] = INCRUIT_HTTP_520_ERROR
                 return
             if job.status is JobStatus.FETCH_FAILED and (
                     any(m in job.message for m in BLOCK_MARKERS) or failures >= MAX_CONSECUTIVE_FETCH_FAILURES):
