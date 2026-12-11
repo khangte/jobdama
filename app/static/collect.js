@@ -256,6 +256,7 @@
     const WORDS = ["title_exclude_words", "body_signal_words"];
     const summary = document.getElementById("settings-error");
     const note = document.getElementById("settings-status");
+    const presetNote = document.getElementById("preset-status");
     const field = (name) => settingsForm.elements[name];
     const lines = (text) => text.split("\n").map((w) => w.trim()).filter(Boolean);  // 한 줄 = 한 항목, 쉼표 묶음은 서버가 나눈다
     const words = (text) => text.split(/[\n,]/).map((w) => w.trim()).filter(Boolean);
@@ -361,6 +362,7 @@
           note.textContent = picked in presets
             ? `현재 조건과 '${picked}' 조건을 저장했어요. 다음 담기부터 적용돼요.`
             : "저장했어요. 다음 담기부터 적용돼요.";
+          presetNote.textContent = "";
           return true;
         }
         if (res.status === 422) {
@@ -390,6 +392,7 @@
     const onEdit = () => {
       refreshWords();
       note.textContent = settingsDirty() ? "저장하지 않은 변경이 있어요. 담기 실행 시 함께 저장돼요." : "";
+      presetNote.textContent = "";
     };
     settingsForm.addEventListener("input", onEdit);
     settingsForm.addEventListener("change", onEdit);
@@ -472,7 +475,7 @@
     presetSelect.addEventListener("change", async (e) => {
       e.stopPropagation();  // 폼의 onEdit가 안내 문구를 덮지 않게 한다
       const name = presetSelect.value;
-      if (!name) { pick(""); return; }
+      if (!name) { pick(""); presetNote.textContent = ""; return; }
       if (JSON.stringify(payload()) !== loaded && !(await ask({
         title: "고친 내용을 덮을까요?", copy: "폼에서 고친 내용은 사라져요.", ok: "불러오기" }))) { pick(picked); return; }
       clearErrors();
@@ -480,7 +483,7 @@
       refreshWords();
       loaded = JSON.stringify(payload());
       pick(name);
-      note.textContent = `${name === DEFAULT ? "기본값" : `'${name}' 조건`}을 불러왔어요. 저장해야 다음 담기에 적용돼요.`;
+      presetNote.textContent = `${name === DEFAULT ? "기본값" : `'${name}' 조건`}을 불러왔어요. 저장해야 다음 담기에 적용돼요.`;
     });
     document.getElementById("preset-save").addEventListener("click", async () => {
       const name = await ask({ title: "조건 보관", copy: "보관만 하고, 실행 조건은 바뀌지 않아요.",
@@ -491,6 +494,7 @@
         loaded = JSON.stringify(payload());
         renderPresets(name);
         note.textContent = `'${name}' 이름으로 보관했어요. 다음 담기에 쓰려면 저장하세요.`;
+        presetNote.textContent = "";
       }
     });
     presetDelete.addEventListener("click", async () => {
@@ -498,7 +502,7 @@
       if (!(await ask({ title: "보관한 조건을 지울까요?", copy: `'${name}' 조건을 목록에서만 지워요.`, ok: "지우기", danger: true }))) return;
       if (await presetRequest("DELETE", "/" + encodeURIComponent(name))) {
         renderPresets("");
-        note.textContent = `'${name}' 조건을 지웠어요.`;
+        presetNote.textContent = `'${name}' 조건을 지웠어요.`;
         presetSelect.focus();
       }
     });

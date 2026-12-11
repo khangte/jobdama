@@ -13,7 +13,7 @@
     <p class="settings-banner error-summary" id="settings-error" role="alert" hidden></p>
     {# 불러올 조건: 기본값과 보관한 조건을 한곳에서 고른다. 고르면 폼만 바뀌고 저장해야 실행 조건이 된다. 모바일은 collect.css에서 숨기고 기본값 버튼을 쓴다 #}
     {# 기본값 option의 value는 앞에 공백이 있어, 앞뒤 공백을 지우는 보관 이름과 겹치지 않는다 #}
-    <div class="preset-row"><label for="preset-select">불러올 조건</label><div class="preset-pick"><select id="preset-select"><option value="">고르세요</option><option value=" default">기본값</option>{% if presets %}<hr><optgroup label="보관한 조건">{% for name in presets %}<option value="{{ name }}">{{ name }}</option>{% endfor %}</optgroup>{% endif %}</select><button class="preset-delete" type="button" id="preset-delete" hidden>삭제</button></div></div>
+    <div class="preset-row"><label for="preset-select">불러올 조건</label><div class="preset-pick"><select id="preset-select" aria-describedby="preset-status"><option value="">고르세요</option><option value=" default">기본값</option>{% if presets %}<hr><optgroup label="보관한 조건">{% for name in presets %}<option value="{{ name }}">{{ name }}</option>{% endfor %}</optgroup>{% endif %}</select><button class="preset-delete" type="button" id="preset-delete" hidden>삭제</button></div><p class="preset-status" id="preset-status" role="status"></p></div>
     <section class="settings-group sites-panel" aria-labelledby="sites-heading">
       <h3 id="sites-heading"><span class="copy-narrow">찾을 곳</span><span class="copy-desktop">담기 범위</span></h3>
       <div class="site-row">
