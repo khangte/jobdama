@@ -26,7 +26,7 @@ STAGE = {"type": "status", "status": {
     "options": [{"id": "s1", "name": "📌 시작 전"}, {"id": "s2", "name": "✅ 지원 완료"}],
     "groups": [{"name": "To-do", "option_ids": ["s1"]}, {"name": "Complete", "option_ids": ["s2"]}]}}
 JOB_SCHEMA = {"공고명": {"type": "title"}, "기업명": RELATION, "마감일": {"type": "date"},
-              "경력": {"type": "select"}, "URL": {"type": "url"}, "지원 단계": STAGE}
+              "경력": {"type": "select"}, "근무지역": {"type": "select"}, "URL": {"type": "url"}, "지원 단계": STAGE}
 COMPANY_SCHEMA = {"기업명": {"type": "title"}, "상태": {"type": "select", "select": {
     "options": [{"id": "c0", "name": "⭐ 관심"}, {"id": "c1", "name": "⚪️ 리서치 중"}]}}}
 
@@ -169,6 +169,7 @@ async def test_create_posting_payload():
     assert props["기업명"] == {"relation": [{"id": "c-1"}]}
     assert props["마감일"] == {"date": {"start": "2026-12-01"}}
     assert props["경력"] == {"select": {"name": "신입/경력"}}
+    assert props["근무지역"] == {"select": {"name": "서울 성동구  강남구  송파구"}}
     assert props["URL"] == {"url": "https://www.saramin.co.kr/zf_user/jobs/view?rec_idx=55434315"}
     assert props["지원 단계"] == {"status": {"name": "📌 시작 전"}}
     assert "직무" not in props
@@ -221,10 +222,11 @@ def test_resolve_renamed_columns_by_type_and_keyword():
     found, problems, warnings = resolve_props({
         "제목": {"type": "title"}, "회사": RELATION, "지원일": {"type": "date"}, "지원 마감": {"type": "date"},
         "연차": {"type": "multi_select"}, "직무": {"type": "select"}, "공고 주소": {"type": "url"},
-        "진행": {"type": "status"}, "메모": {"type": "rich_text"},
+        "진행": {"type": "status"}, "근무지": {"type": "rich_text"}, "메모": {"type": "rich_text"},
     }, JOB_ROLES)
     assert {k: v[0] for k, v in found.items()} == {
-        "title": "제목", "company": "회사", "url": "공고 주소", "deadline": "지원 마감", "career": "연차", "stage": "진행"}
+        "title": "제목", "company": "회사", "url": "공고 주소", "deadline": "지원 마감",
+        "career": "연차", "location": "근무지", "stage": "진행"}
     assert problems == warnings == []
 
 
@@ -236,7 +238,8 @@ def test_resolve_needs_keyword_for_date_and_select():
     }, JOB_ROLES)
     assert set(found) == {"title", "company", "url"} and problems == []
     assert [w.split(":")[0] for w in warnings] == [
-        "마감일 열을 정하지 못해 비워 둠", "경력 열을 정하지 못해 비워 둠", "지원 단계 열을 정하지 못해 비워 둠"]
+        "마감일 열을 정하지 못해 비워 둠", "경력 열을 정하지 못해 비워 둠",
+        "근무지역 열을 정하지 못해 비워 둠", "지원 단계 열을 정하지 못해 비워 둠"]
 
 
 def test_resolve_ambiguous_and_type_priority():

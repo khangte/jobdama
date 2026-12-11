@@ -63,7 +63,8 @@ COMPANY_DS_ID = "3" * 32
 ORPHAN_JOB_ID = "c" * 32  # 기업명 relation이 공유 안 된 DB를 가리키는 채용 DB
 NO_CAREER_JOB_ID = "d" * 32  # 경력 열이 없는 채용 DB
 JOB_PROPS = {"공고명": {"type": "title"}, "기업명": {"type": "relation", "relation": {"data_source_id": COMPANY_DS_ID}},
-             "마감일": {"type": "date"}, "경력": {"type": "select"}, "URL": {"type": "url"}, "지원 단계": {"type": "status"}}
+             "마감일": {"type": "date"}, "경력": {"type": "select"}, "근무지역": {"type": "select"},
+             "URL": {"type": "url"}, "지원 단계": {"type": "status"}}
 COMPANY_PROPS = {"기업명": {"type": "title"}, "상태": {"type": "select"}}
 
 

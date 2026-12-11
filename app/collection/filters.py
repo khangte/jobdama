@@ -70,7 +70,9 @@ def evaluate(posting: Posting, today: date, cfg: CollectConfig) -> str | None:
     if exclude and (m := exclude.search(posting.raw_title)):
         return f"공고명 제외 단어: {m.group().lower()}"
     pattern = word_re(tuple(cfg.body_words))
-    if pattern and posting.body_found:  # 본문을 못 읽은 공고(이미지 등)는 판단 근거가 없으니 통과시킨다
+    if pattern:
+        if not posting.body_found:
+            return None if pattern.search(posting.raw_title) else "직무 확인 불가: 본문 미확인 및 공고명에 필수 신호 없음"
         text = " ".join([posting.title, *(line for lines in posting.sections.values() for line in lines)])
         if not pattern.search(text):
             return "본문에 필수 신호 단어 없음"

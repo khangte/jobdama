@@ -100,8 +100,22 @@ def test_no_body_signal():
     assert evaluate(make(title="[A] 백엔드", sections={"주요 업무": ["Java Spring"]}), TODAY) == "본문에 필수 신호 단어 없음"
 
 
-def test_no_signal_check_when_body_missing():
-    assert evaluate(make(title="[A] 백엔드 개발자", sections={}), TODAY) is None
+def test_unrelated_titles_excluded_when_body_missing():
+    """본문이 없는 야스 공고 두 건은 직무를 확인할 수 없어 제외한다."""
+    for team in (1, 2):
+        raw_title = f"증착개발{team}팀 신입사원 채용"
+        posting = make(title=f"[(주)야스] {raw_title}", raw_title=raw_title, sections={})
+        assert evaluate(posting, TODAY) == "직무 확인 불가: 본문 미확인 및 공고명에 필수 신호 없음"
+
+
+def test_title_signal_passes_when_body_missing():
+    """본문이 없어도 공고명에 설정된 신호가 있으면 통과한다."""
+    assert evaluate(make(raw_title="데이터 엔지니어 신입 채용", sections={}), TODAY) is None
+
+
+def test_no_title_signal_required_when_body_signal_filter_disabled():
+    """필수 신호를 비운 설정은 본문이 없어도 신호 검사를 건너뛴다."""
+    assert evaluate(make(raw_title="백엔드 개발자", sections={}), TODAY, cfg(body_signal_words=[])) is None
 
 
 def test_pipeline_signal():
