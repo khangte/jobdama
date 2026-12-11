@@ -8,7 +8,7 @@ from notion_client import AsyncClient
 from notion_client.errors import HTTPResponseError
 
 from app.config import Settings
-from app.notion.blocks import build_children
+from app.notion.blocks import build_children, location_regions
 from app.notion.errors import NotionError
 from app.notion.pages import is_closed, normalize_title
 from app.notion.schema import COMPANY_ROLES, JOB_ROLES, pick_option, resolve_props
@@ -21,6 +21,14 @@ from tests.helpers import load, parse_saramin
 JOB_DS = "1" * 32  # check_schema가 링크처럼 ID를 해석하므로 실제 형식
 JOB_DB = "2" * 32
 COMPANY_DS = "company-ds"
+
+
+def test_location_regions():
+    """주소에서 행정구역만 추출하고 중복을 제거한다."""
+    assert location_regions("서울특별시 금천구 가산디지털1로 100") == ["서울", "금천구"]
+    assert location_regions("경기 성남") == ["경기", "성남"]
+    assert location_regions("경기도 성남시 분당구 판교역로") == ["경기", "성남시", "분당구"]
+    assert location_regions("서울 강남구, 서울 송파구") == ["서울", "강남구", "송파구"]
 RELATION = {"type": "relation", "relation": {"data_source_id": COMPANY_DS, "type": "dual_property"}}
 STAGE = {"type": "status", "status": {
     "options": [{"id": "s1", "name": "📌 시작 전"}, {"id": "s2", "name": "✅ 지원 완료"}],
@@ -169,11 +177,29 @@ async def test_create_posting_payload():
     assert props["기업명"] == {"relation": [{"id": "c-1"}]}
     assert props["마감일"] == {"date": {"start": "2026-12-01"}}
     assert props["경력"] == {"select": {"name": "신입/경력"}}
-    assert props["근무지역"] == {"select": {"name": "서울 성동구  강남구  송파구"}}
+    assert props["근무지역"] == {"select": {"name": "서울 성동구 강남구 송파구"}}
     assert props["URL"] == {"url": "https://www.saramin.co.kr/zf_user/jobs/view?rec_idx=55434315"}
     assert props["지원 단계"] == {"status": {"name": "📌 시작 전"}}
     assert "직무" not in props
     assert 0 < len(body["children"]) <= 100
+
+
+async def test_create_posting_location_multi_select():
+    """근무지역 다중 선택에는 주소의 각 지역을 별도 옵션으로 저장한다."""
+    body = {}
+
+    def handler(req: httpx.Request):
+        """생성 요청을 기록한다."""
+        body.update(json.loads(req.content))
+        return httpx.Response(200, json={"object": "page", "id": "p-1"})
+
+    schema = {**JOB_SCHEMA, "근무지역": {"type": "multi_select"}}
+    store = make_store(handler, job_schema=schema)
+    posting = parse_saramin("saramin_55434315.html", "55434315")
+    await store.create_posting(posting, "c-1")
+    assert body["properties"]["근무지역"] == {
+        "multi_select": [{"name": "서울"}, {"name": "성동구"}, {"name": "강남구"}, {"name": "송파구"}]
+    }
 
 
 async def test_schema_check_warns_missing_optional_column():

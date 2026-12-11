@@ -3,11 +3,38 @@
 from __future__ import annotations
 
 from datetime import datetime
+import re
 
 from app.models import KST, SECTION_KEYS, Posting
 
 NOT_FOUND_TEXT = "공고에서 확인 불가"
 MAX_TEXT = 1900  # 노션 rich_text 한 덩어리 한도(2000자) 여유
+
+_REGION = re.compile(
+    r"(?<![가-힣])(?:서울(?:특별시)?|부산(?:광역시)?|대구(?:광역시)?|인천(?:광역시)?|"
+    r"광주(?:광역시)?|대전(?:광역시)?|울산(?:광역시)?|세종(?:특별자치시)?|"
+    r"경기(?:도)?|강원(?:특별자치도|도)?|충청북도|충청남도|충북|충남|"
+    r"전북특별자치도|전라북도|전라남도|전북|전남|경상북도|경상남도|경북|경남|"
+    r"제주(?:특별자치도|도)?|[가-힣]{2,}(?:시|군|구))(?=$|[^가-힣])"
+)
+_PROVINCES = {
+    "서울특별시": "서울", "부산광역시": "부산", "대구광역시": "대구", "인천광역시": "인천",
+    "광주광역시": "광주", "대전광역시": "대전", "울산광역시": "울산", "세종특별자치시": "세종",
+    "경기도": "경기", "강원도": "강원", "강원특별자치도": "강원", "충청북도": "충북",
+    "충청남도": "충남", "전라북도": "전북", "전북특별자치도": "전북", "전라남도": "전남",
+    "경상북도": "경북", "경상남도": "경남", "제주도": "제주", "제주특별자치도": "제주",
+}
+
+
+def location_regions(value: str | None) -> list[str]:
+    """주소에서 시·도와 시·군·구만 순서대로 추출한다."""
+    if not value:
+        return []
+    regions = [_PROVINCES.get(match.group(), match.group()) for match in _REGION.finditer(value)]
+    bare_city = re.search(r"(?<![가-힣])경기(?:도)?\s+(성남|수원|용인|고양|부천|안양|안산|화성|평택|의정부|남양주|광명|시흥|파주|김포|하남|군포|오산|이천|양주|구리|포천|의왕|안성|여주|양평|동두천|과천)(?=$|[^가-힣])", value)
+    if bare_city:
+        regions.append(bare_city.group(1))
+    return list(dict.fromkeys(regions))
 
 
 def prop_value(ptype: str, value: str) -> dict:

@@ -18,7 +18,7 @@ from notion_client.helpers import async_iterate_paginated_api
 
 from app.config import Settings
 from app.models import NormalizedURL, Posting
-from app.notion.blocks import build_children, prop_value
+from app.notion.blocks import build_children, location_regions, prop_value
 from app.notion.errors import NotionError, describe_error, is_schema_error
 from app.notion.pages import normalize_title
 from app.notion.schema import COMPANY_ROLES, JOB_ROLES, Found, Role, pick_option, resolve_props
@@ -191,10 +191,16 @@ class NotionStore:
             "url": p.url,
             "deadline": deadline or (p.deadline_raw if types.get("deadline") == "rich_text" else None),
             "career": p.career_select,
-            "location": p.location,
             "stage": pick_option(found["stage"][1], STAGE_DEFAULT) if "stage" in found else None,
         }
         props = {found[role][0]: prop_value(types[role], v) for role, v in values.items() if v and role in found}
+        regions = location_regions(p.location)
+        if regions and "location" in found:
+            name, info = found["location"]
+            if info["type"] == "multi_select":
+                props[name] = {"multi_select": [{"name": region} for region in regions]}
+            else:
+                props[name] = prop_value(info["type"], " ".join(regions))
         return await self.client.pages.create(
             parent={"type": "data_source_id", "data_source_id": self.s.job_data_source_id},
             properties=props,

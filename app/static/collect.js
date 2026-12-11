@@ -274,7 +274,7 @@
       field("keyword").value = cfg.keyword;
       field("max_per_site").value = cfg.max_per_site;
       SELECTS.forEach((name) => { field(name).value = cfg[name]; });
-      WORDS.forEach((name) => { field(name).value = cfg[name].join("\n"); });
+      WORDS.forEach((name) => { field(name).value = words(cfg[name].join("\n")).join("\n"); });
     }
 
     function payload() {

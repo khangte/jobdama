@@ -184,7 +184,9 @@ def _collect_context(s: State, status: str, reason: str = "") -> dict:
 @pages.get("/collect", response_class=HTMLResponse)
 async def collect_page(request: Request, s: StateDep, status: str = "all", reason: str = ""):
     """자동 담기 화면 전체."""
-    form = {"config": s.collect.config.model_dump(), "defaults": CollectConfig().model_dump(), "problem": s.collect.config_problem,
+    config = s.collect.config.model_dump()
+    config.update(title_words=s.collect.config.title_words, body_words=s.collect.config.body_words)
+    form = {"config": config, "defaults": CollectConfig().model_dump(), "problem": s.collect.config_problem,
             "presets": _presets(s.collect)["presets"], "choices": {**CHOICES, "sites": list(SITE_NAMES.items())}}
     return templates.TemplateResponse(request, "collect.html", {**_collect_context(s, status, reason), **form})
 

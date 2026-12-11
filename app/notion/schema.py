@@ -21,7 +21,7 @@ JOB_ROLES = {
     # 날짜·선택 열은 여러 용도로 쓰여(지원일, 직무 등) 하나뿐이어도 이름이 맞아야 쓴다
     "deadline": Role("마감일", ("date", "rich_text"), ("마감", "deadline", "due"), by_type=False),
     "career": Role("경력", ("select", "multi_select", "rich_text"), ("경력", "career", "연차", "experience"), by_type=False),
-    "location": Role("근무지역", ("select", "rich_text"), ("근무지역", "근무지", "location"), by_type=False),
+    "location": Role("근무지역", ("multi_select", "select", "rich_text"), ("근무지역", "근무지", "location"), by_type=False),
     "stage": Role("지원 단계", ("status", "select"), ("단계", "상태", "stage", "status")),
 }
 COMPANY_ROLES = {
