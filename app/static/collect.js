@@ -351,10 +351,16 @@
         controls.forEach((control) => { control.disabled = false; });
         if (res.ok) {
           fill(data.settings);
+          if (picked in presets && !(await presetRequest("PUT", "", { name: picked, settings: data.settings }))) {
+            showSummary("현재 조건은 저장했지만 보관한 조건은 저장하지 못했어요. 다시 저장해 주세요.");
+            return false;
+          }
           baseline = loaded = JSON.stringify(payload());
           refreshWords();
           document.getElementById("settings-problem")?.remove();
-          note.textContent = "저장했어요. 다음 담기부터 적용돼요.";
+          note.textContent = picked in presets
+            ? `현재 조건과 '${picked}' 조건을 저장했어요. 다음 담기부터 적용돼요.`
+            : "저장했어요. 다음 담기부터 적용돼요.";
           return true;
         }
         if (res.status === 422) {
