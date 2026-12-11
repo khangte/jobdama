@@ -5,11 +5,13 @@
   const connectDialog = document.getElementById("connect-dialog");
   const disconnectDialog = document.getElementById("disconnect-dialog");
   const feedback = document.getElementById("notion-feedback");
+  let connectOpener = null;
   function closePopover() {
     if (popover) popover.hidden = true;
     status.setAttribute("aria-expanded", "false");
   }
   function openConnect() {
+    connectOpener = document.activeElement;
     document.getElementById("connect-error").hidden = true;
     connectDialog.showModal();
     document.getElementById("token").focus();
@@ -54,7 +56,8 @@
         toggle.textContent = "표시";
         toggle.setAttribute("aria-pressed", "false");
       }
-      status.focus();
+      if (dialog === connectDialog) connectOpener?.focus({ preventScroll: true });
+      if (dialog === disconnectDialog) status.focus({ preventScroll: true });
     });
   });
   document.getElementById("token-toggle")?.addEventListener("click", (e) => {

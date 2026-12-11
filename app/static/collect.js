@@ -442,7 +442,7 @@
       askDialog.showModal();
       (name !== null ? askName : danger ? document.getElementById("ask-cancel") : okButton).focus();
       return new Promise((resolve) => askDialog.addEventListener("close", () => {
-        opener?.focus();  // common.js가 상태 버튼으로 옮긴 포커스를 연 자리로 되돌린다
+        opener?.focus({ preventScroll: true });  // 창을 연 요소로 포커스를 돌려준다
         resolve(askDialog.returnValue !== "ok" ? null : name === null ? true : askName.value.trim());
       }, { once: true }));
     }
@@ -503,7 +503,7 @@
       if (await presetRequest("DELETE", "/" + encodeURIComponent(name))) {
         renderPresets("");
         presetNote.textContent = `'${name}' 조건을 지웠어요.`;
-        presetSelect.focus();
+        presetSelect.focus({ preventScroll: true });
       }
     });
   }

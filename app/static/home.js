@@ -35,7 +35,7 @@
     if (!trimmed) return;
     const urls = trimmed.match(URL_RE) || [trimmed];
     input.value = "";
-    input.focus();
+    input.focus({ preventScroll: true });
     showHint(urls.length > 1 ? urls.length + "개 링크 접수" : "접수됨");
     urls.forEach(submitOne);
   }
@@ -99,12 +99,12 @@
   });
   document.addEventListener("htmx:afterSwap", (e) => {
     if (e.detail.target.id !== "jobs" || !deadlineFocus) return;
-    document.querySelector(`[data-job-id="${deadlineFocus}"] .deadline-result`)?.focus();
+    document.querySelector(`[data-job-id="${deadlineFocus}"] .deadline-result`)?.focus({ preventScroll: true });
     deadlineFocus = null;
   });
 
   // 다른 창에서 돌아오면 바로 붙여넣을 수 있도록 포커스 복귀
   window.addEventListener("focus", () => {
-    if (!input.disabled && document.activeElement === document.body) input.focus();
+    if (!input.disabled && document.activeElement === document.body) input.focus({ preventScroll: true });
   });
 })();
