@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from app.collection.collect_config import SITE_NAMES
 from app.notion.errors import describe_error
+from app.routes.career_site_directory import RECOMMENDED_SITES
 from app.routes.deps import ServiceDep, StateDep, foreign_origin, templates
 from app.service import DeadlineMismatch
 
@@ -36,6 +37,7 @@ async def career_sites(request: Request, service: ServiceDep):
     ]
     sites.append(("자소설닷컴", "https://jasoseol.com/", "jasoseol.jpg"))
     sites.append(("LinkedIn", "https://www.linkedin.com/jobs/", "linkedin.ico"))
+    sites.extend(RECOMMENDED_SITES)
     return templates.TemplateResponse(request, "sites.html", {"sites": sites, "notion_ready": service.notion_ready})
 
 
