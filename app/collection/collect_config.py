@@ -131,15 +131,7 @@ class CollectConfig(BaseModel):
                 data["career_min"], data["career_max"] = _LEGACY_CAREER[old]
         return data
 
-    @field_validator("sites", "title_exclude_words", "body_signal_words", mode="before")
-    @classmethod
-    def _list_type(cls, v: object, info) -> object:
-        """문자열 목록이 아닌 값은 필드 이름의 오류로 막는다."""
-        if not isinstance(v, list) or not all(isinstance(x, str) for x in v):
-            raise _error(info.field_name, "목록 형식이 올바르지 않아요.")
-        return v
-
-    @field_validator("keywords", "region_words", mode="before")
+    @field_validator("sites", "keywords", "region_words", "title_exclude_words", "body_signal_words", mode="before")
     @classmethod
     def _str_list(cls, v: object, info) -> object:
         """문자열 목록이 아닌 값은 필드 이름의 오류로 막는다. region_words는 쉼표로 받은 문자열도 나눈다."""
