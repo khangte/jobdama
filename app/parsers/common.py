@@ -135,6 +135,17 @@ def parse_deadline(raw: str | None, today: date | None = None) -> date | None:
             guess = date(today.year + 1, mo, d)
         return guess
     y, mo, d = found[-1]  # '2026.10.22 ~ 2026.11.05' 같은 기간이면 끝 날짜
+    # '2026.12.10 ~ 12.24'처럼 끝 날짜에 연도가 없으면 시작 연도로 읽는다(시작보다 이르면 다음 해)
+    tail = s.rsplit("~", 1)[-1]
+    if "~" in s and not _DATE_RE.search(tail):
+        md = _MD_RE.findall(re.sub(r"\d{1,2}:\d{2}", "", tail))
+        if md:
+            try:
+                start = date(int(y), int(mo), int(d))
+                end = date(start.year, int(md[-1][0]), int(md[-1][1]))
+                return end if end >= start else end.replace(year=start.year + 1)
+            except ValueError:
+                pass
     try:
         return date(int(y), int(mo), int(d))
     except ValueError:
