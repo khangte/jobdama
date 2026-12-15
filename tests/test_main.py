@@ -667,7 +667,7 @@ async def test_collect_page_ignores_wrong_shape_result_file(collect_client, tmp_
 
 EXPECTED_ROUTES = {
     ("GET", "/", 200), ("GET", "/jobs", 200), ("GET", "/health", 200),
-    ("GET", "/collect", 200), ("GET", "/collect/results", 200),
+    ("GET", "/collect", 200), ("GET", "/collect/results", 200), ("GET", "/sites", 200),
     ("POST", "/api/v1/jobs", 202), ("GET", "/api/v1/jobs", 200), ("POST", "/api/v1/recheck", 200),
     ("POST", "/api/v1/notion/connect", 200), ("POST", "/api/v1/notion/disconnect", 200),
     ("POST", "/api/v1/collect", 202), ("POST", "/api/v1/collect/stop", 202), ("GET", "/api/v1/collect/last", 200),
