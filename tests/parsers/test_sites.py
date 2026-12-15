@@ -159,3 +159,74 @@ def test_sites_location_with_region():
     assert jss.location == "경기 성남시 분당구 대왕판교로645번길 16"
     catch = parse_pages(normalize("https://www.catch.co.kr/NCS/RecruitInfoDetails/578555"), {"main": rd("catch_578555.html")})
     assert catch.location == "서울 구로구 디지털로26길 72"
+
+
+# ---------------------------------------------------------------- IT 사이트 (2026-12 실제 공고 픽스처)
+
+def test_parse_rallit_fixture():
+    p = parse_pages(normalize("https://www.rallit.com/positions/3022"), {"main": rd("rallit_3022.html")})
+    assert p.title == "[(주)유니드] 프론트엔드/백엔드 개발자(Vue, Python, Java)"
+    assert p.company == "(주)유니드"
+    assert p.body_found is True
+    assert p.career_raw == "미들"
+    assert p.location == "경남 진주시 동부로169번길 12"
+    assert p.deadline is None and p.deadline_raw == "상시채용"  # endedAt 9999-12-31
+
+
+def test_parse_work24_fixture():
+    url = "https://www.work24.go.kr/wk/a/b/1500/empDetailAuthView.do?wantedAuthNo=294072"
+    p = parse_pages(normalize(url), {"main": rd("work24_294072.html")})
+    assert p.title == "[채널코퍼레이션] [채널톡] Applied AI Engineer"
+    assert p.company == "채널코퍼레이션"
+    assert p.body_found is True
+    assert p.career_select == "경력무관" and p.career_raw == "경력 (년수무관)"
+    assert p.location == "지역무관" and p.employment_type == "정규직"
+    assert p.deadline is None and p.deadline_raw == "상시채용"  # 스크립트의 마감일 99991231
+
+
+def test_parse_remember_fixture():
+    p = parse_pages(normalize("https://career.rememberapp.co.kr/job/posting/339144"),
+                    {"main": rd("remember_339144.html")})
+    assert p.title == "[(주)헥토] AI Agent 플랫폼 백엔드 개발자 (Python) (경력)"
+    assert p.company == "(주)헥토"
+    assert p.body_found is True
+    assert p.career_raw == "경력 5년 이상" and p.career_select == "3년 이상"
+    assert p.location == "서울특별시 강남구"
+    assert p.deadline == date(2026, 12, 31)
+
+
+def test_parse_linkedin_fixture():
+    p = parse_pages(normalize("https://www.linkedin.com/jobs/view/4406990239"), {"main": rd("linkedin_4406990239.html")})
+    assert p.title == "[FriendliAI] Software Engineer – Python Developer Tools"
+    assert p.company == "FriendliAI"
+    assert p.body_found is True
+    assert p.career_raw == "경력 3년 이상" and p.location == "서울"
+
+
+def test_parse_peoplenjob_fixture():
+    p = parse_pages(normalize("https://www.peoplenjob.com/jobs/6337208"), {"main": rd("peoplenjob_6337208.html")})
+    assert p.title == "[RecruitFirst Korea] Senior Post-Silicon Validation Engineer"
+    assert p.company == "RecruitFirst Korea"
+    assert p.body_found is True
+    assert p.career_raw == "경력 6년 이상" and p.career_select == "3년 이상"
+    assert p.location == "서울 강남" and p.employment_type == "정규직"
+    assert p.deadline is None  # '채용시' 마감
+
+
+def test_parse_okky_fixture():
+    p = parse_pages(normalize("https://jobs.okky.kr/recruits/1568902"), {"main": rd("okky_1568902_rendered.html")})
+    assert p.title == "[인포비젼] ◆ 농협 금융 시스템 운영"
+    assert p.company == "인포비젼"
+    assert p.body_found is True
+    assert p.career_raw == "경력 5년 이상" and p.career_select == "3년 이상"
+    assert p.location == "경기 의왕시" and p.employment_type == "계약직"
+    assert p.deadline == date(2026, 12, 29)
+
+
+def test_linkedin_structured_top_card():
+    t = normalize("https://www.linkedin.com/jobs/view/4406990239")
+    p = parse_pages(t, {"main": rd("linkedin_4406990239.html")})
+    assert p.raw_title == "Software Engineer – Python Developer Tools"
+    assert p.company == "FriendliAI"
+    assert p.location == "서울"
+    assert p.title == "[FriendliAI] Software Engineer – Python Developer Tools"

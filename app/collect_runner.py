@@ -15,7 +15,7 @@ from datetime import datetime
 from pathlib import Path
 
 from app.collection import filters
-from app.collection.collect_config import CAREER_YEARS, CollectConfig, load_config, load_presets, save_config, save_presets, write_json
+from app.collection.collect_config import CollectConfig, load_config, load_presets, save_config, save_presets, write_json
 from app.collection.collector import Collector, Fetcher
 from app.collection.fetcher import FetchError
 from app.collection.listing import ListingSource, build_sources, extract_links
@@ -220,8 +220,11 @@ class CollectRunner:
         links: list[str] = []
         try:
             for page in source.pages:
-                html, _ = await self._fetcher.fetch(page, source.site)
-                links += extract_links(source.site.key, html, CAREER_YEARS.get(cfg.career))
+                if page.body is None:
+                    html, _ = await self._fetcher.fetch(page.url, source.site)
+                else:
+                    html, _ = await self._fetcher.fetch(page.url, source.site, body=page.body, content_type=page.content_type)
+                links += extract_links(source.site.key, html, (cfg.career_min, cfg.career_max), page.keyword)
         except (FetchError, ValueError) as e:
             site["error"] = str(e)  # 일부 페이지만 실패했으면 받은 링크는 그대로 처리한다
             if not links:

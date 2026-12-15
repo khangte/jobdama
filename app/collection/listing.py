@@ -2,26 +2,40 @@
 
 from __future__ import annotations
 
+import html
 import json
 import re
 from dataclasses import dataclass, replace
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
 
 from app.collection.collect_config import CollectConfig
-from app.collection.urls import CATCH, INCRUIT, JOBKOREA, JUMPIT, SARAMIN, WANTED, Site
+from app.collection.urls import (CATCH, INCRUIT, JASOSEOL, JOBKOREA, JUMPIT, LINKEDIN, OKKY, PEOPLENJOB, RALLIT,
+                                 REMEMBER, SARAMIN, WANTED, WORK24, Site)
 
 # 목록 요청 전용 Site. urls.py의 SITES·normalize는 건드리지 않는다(API 호스트는 상세 링크로 받지 않음)
 JUMPIT_API = replace(JUMPIT, hosts=("jumpit-api.saramin.co.kr",))
+REMEMBER_API = replace(REMEMBER, hosts=("career-api.rememberapp.co.kr",))
 
 Pairs = list[tuple[str, str | None]]
 
 
 @dataclass(frozen=True)
+class ListingRequest:
+    """목록 요청 하나. body가 있으면 POST다. keyword는 이 요청을 만든 검색어(서버가 못 거르는 사이트의 거름용)."""
+
+    url: str
+    body: bytes | None = None
+    content_type: str | None = None
+    keyword: str = ""
+
+
+@dataclass(frozen=True)
 class ListingSource:
-    """자동 담기 대상 사이트와 그 목록 페이지 주소."""
+    """자동 담기 대상 사이트와 그 목록 요청들(검색어 × 페이지)."""
 
     site: Site
-    pages: tuple[str, ...]
+    pages: tuple[ListingRequest, ...]
 
 
 def _one(name: str, values: dict[str, str]) -> dict[str, Pairs]:
@@ -61,8 +75,6 @@ SITE_PARAMS: dict[str, dict[str, dict[str, Pairs]]] = {
                                      "devops": "674"}),
         "region": {"seoul_gyeonggi": [("locations", "seoul.all"), ("locations", "gyeonggi.all")],
                    "seoul": [("locations", "seoul.all")], "gyeonggi": [("locations", "gyeonggi.all")]},
-        "career": {"new": [("years", "0")], "upto1": [("years", "0"), ("years", "1")],
-                   "upto2": [("years", "0"), ("years", "2")]},
         "sort": _one("job_sort", {"latest": "job.latest_order"}),
     },
     "incruit": {
@@ -77,14 +89,15 @@ SITE_PARAMS: dict[str, dict[str, dict[str, Pairs]]] = {
                 "data_engineer": [("jobCategory", "19")], "ml": [("jobCategory", "8")],
                 "devops": [("jobCategory", "9")]},
         "region": _one("locationTag", _SARAMIN_REGION),
-        "career": _one("career", {"new": "0"}),
         "sort": _one("sort", {"latest": "reg_dt", "relevance": "relation"}),
     },
     "catch": {},  # 필터 코드가 검증되지 않아 검색어만 보낸다
 }
 
 _FIELD_ORDER = ("job", "region", "career", "education", "employment", "salary", "sort")
-_SITES = {"saramin": SARAMIN, "jobkorea": JOBKOREA, "wanted": WANTED, "incruit": INCRUIT, "jumpit": JUMPIT_API, "catch": CATCH}
+_SITES = {"saramin": SARAMIN, "jobkorea": JOBKOREA, "wanted": WANTED, "incruit": INCRUIT, "jumpit": JUMPIT_API, "catch": CATCH,
+          "jasoseol": JASOSEOL, "rallit": RALLIT, "work24": WORK24, "remember": REMEMBER_API, "linkedin": LINKEDIN,
+          "peoplenjob": PEOPLENJOB, "okky": OKKY}
 
 
 # 사이트별 기본 쿼리 쌍. 값이 None인 쌍이 검색어 자리다(검색어가 비면 뺀다)
@@ -96,6 +109,12 @@ _BASE: dict[str, Pairs] = {
     "jumpit": [("keyword", None), ("size", "40")],
     # 서버가 curpage·pageSize가 없으면 null을 준다. 키워드 키는 대문자 Keyword
     "catch": [("Keyword", None), ("curpage", "1"), ("pageSize", "40"), ("onRecruitYN", "Y")],
+    # 지역·경력 쿼리는 응답으로 확인하지 못해 보내지 않는다(받은 뒤 filters.py가 거른다)
+    "rallit": [("keyword", None), ("pageNumber", "1"), ("pageSize", "20")],
+    "work24": [("srcKeyword", None), ("pageIndex", "1")],  # keyword= 는 서버가 무시한다
+    "linkedin": [("keywords", None), ("location", "South Korea"), ("start", "0")],
+    "peoplenjob": [("field", "all"), ("q", None)],
+    "okky": [("keyword", None)],  # 정규직 목록 경로는 확인되지 않아 계약직(/contract)만 지원한다
 }
 _JOBKOREA_PAGES = ("1", "2")  # 잡코리아만 목록 2페이지를 받는다
 
@@ -107,21 +126,63 @@ _ENDPOINT = {
     "incruit": "https://job.incruit.com/jobdb_list/searchjob.asp",
     "jumpit": "https://jumpit-api.saramin.co.kr/api/positions",
     "catch": "https://www.catch.co.kr/api/v1.0/recruit/information/getRecruitList",
+    "rallit": "https://www.rallit.com/api/v1/position",
+    "work24": "https://www.work24.go.kr/wk/a/b/1200/retriveDtlEmpSrchList.do",
+    "linkedin": "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search",
+    "peoplenjob": "https://www.peoplenjob.com/jobs",
+    "okky": "https://jobs.okky.kr/contract",
 }
+# POST 목록 사이트(검색어는 body에 넣는다)
+_REMEMBER_URL = "https://career-api.rememberapp.co.kr/job_postings/search"
+_JASOSEOL_URL = "https://jasoseol.com/employment/calendar_list.json"
+_POST_SITES = ("remember", "jasoseol")
+
+
+def _post_request(key: str, kw: str) -> ListingRequest:
+    """POST 목록 요청. 리멤버는 검색어를 body에 넣고, 자소설닷컴은 달력 기간만 보낸다(검색어는 받은 뒤 거른다)."""
+    if key == "remember":
+        body = {"search": {"keywords": [kw] if kw else []}, "page": 1, "per": 30}
+        return ListingRequest(_REMEMBER_URL, json.dumps(body).encode(), "application/json", kw)
+    now = datetime.now(timezone.utc)  # 달력은 기간 안에 시작한 공고를 주므로 한 달 전부터 받는다
+    fmt = "%Y-%m-%dT%H:%M:%S.000Z"
+    body = {"start_time": (now - timedelta(days=30)).strftime(fmt), "end_time": (now + timedelta(days=14)).strftime(fmt)}
+    return ListingRequest(_JASOSEOL_URL, json.dumps(body).encode(), "application/json", kw)
+
+
+def _career_pairs(key: str, cfg: CollectConfig) -> Pairs:
+    """경력 범위 → 쿼리 쌍. 응답으로 확인한 사이트만 보낸다: 원티드 years(최소·최대), 점핏 career(내 연차=최대)."""
+    lo, hi = cfg.career_min, cfg.career_max
+    if key == "wanted" and lo is not None and hi is not None:
+        return [("years", str(n)) for n in dict.fromkeys((lo, hi))]
+    if key == "jumpit" and hi is not None:
+        return [("career", str(hi))]
+    return []
 
 
 def build_sources(cfg: CollectConfig) -> tuple[ListingSource, ...]:
-    """설정으로 사이트별 목록 주소를 만든다. 순서는 cfg.sites. 대응 코드가 없는 선택은 변수를 뺀다."""
+    """설정으로 사이트별 목록 요청을 만든다. 순서는 cfg.sites, 사이트마다 검색어별로 요청한다. 대응 코드가 없는 선택은 변수를 뺀다."""
     sources = []
+    keywords = cfg.keywords or [""]
     for key in cfg.sites:
+        if key not in _SITES:
+            continue
+        if key in _POST_SITES:
+            sources.append(ListingSource(_SITES[key], tuple(_post_request(key, kw) for kw in keywords)))
+            continue
         extra: Pairs = []
         for field in _FIELD_ORDER:
-            extra += SITE_PARAMS[key].get(field, {}).get(getattr(cfg, field), [])
+            if field == "career":  # 사람인·잡코리아·인크루트는 신입 코드만 있어 최대 경력이 0일 때만 보낸다
+                extra += _career_pairs(key, cfg) or SITE_PARAMS.get(key, {}).get(field, {}).get("new" if cfg.career_max == 0 else "", [])
+                continue
+            extra += SITE_PARAMS.get(key, {}).get(field, {}).get(getattr(cfg, field), [])
         enc = "cp949" if key == "incruit" else "utf-8"  # 인크루트는 검색어를 cp949로 받는다
-        base = [(k, cfg.keyword if v is None else v) for k, v in _BASE[key] if v is not None or cfg.keyword]
-        bases = [base + [("Page_No", n)] for n in _JOBKOREA_PAGES] if key == "jobkorea" else [base]
-        pages = tuple(_ENDPOINT[key] + "?" * bool(b + extra) + urlencode(b + extra, safe=",", encoding=enc) for b in bases)
-        sources.append(ListingSource(_SITES[key], pages))
+        pages = []
+        for kw in keywords:
+            base = [(k, kw if v is None else v) for k, v in _BASE[key] if v is not None or kw]
+            bases = [base + [("Page_No", n)] for n in _JOBKOREA_PAGES] if key == "jobkorea" else [base]
+            pages += [ListingRequest(_ENDPOINT[key] + "?" * bool(b + extra) + urlencode(b + extra, safe=",", encoding=enc), keyword=kw)
+                      for b in bases]
+        sources.append(ListingSource(_SITES[key], tuple(pages)))
     return tuple(sources)
 
 
@@ -143,13 +204,26 @@ def _incruit_ids(body: str) -> list[str]:
     return _unique(re.findall(r"\d+", value.group(1))) if value else []
 
 
-def extract_links(site_key: str, body: str, max_years: int | None = None) -> list[str]:
+def _has_words(keyword: str, *texts: str) -> bool:
+    """검색어의 모든 단어가 텍스트에 있는지(대소문자 무시). 검색어가 비면 참."""
+    hay = " ".join(texts).lower()
+    return all(w.lower() in hay for w in keyword.split())
+
+
+def _text(m: re.Match | None) -> str:
+    """정규식 그룹 1의 HTML 조각을 태그·공백을 걷어 낸 글로."""
+    return re.sub(r"<[^>]+>|\s+", " ", html.unescape(m.group(1))) if m else ""
+
+
+def extract_links(site_key: str, body: str, career: tuple[int | None, int | None] = (None, None),
+                  keyword: str = "") -> list[str]:
     """목록 응답에서 공고 상세 URL을 순서 유지·중복 제거해 뽑는다.
 
-    max_years가 있으면 원티드(annual_from)·점핏(minCareer)에서 그 연차를 넘는 항목을 뺀다(값이 없으면 남긴다).
-    원티드·점핏 JSON이 깨졌으면 ValueError.
+    career=(최소, 최대)의 최대가 있으면 원티드(annual_from)·점핏(minCareer)에서 그 연차를 넘는 항목을 뺀다(값이 없으면 남긴다).
+    keyword는 서버가 검색어로 못 거르는 자소설닷컴·링크드인에서 제목·회사에 단어가 모두 있는 항목만 남기는 데 쓴다.
+    JSON이 깨졌으면 ValueError.
     """
-    limit = float("inf") if max_years is None else max_years
+    limit = float("inf") if career[1] is None else career[1]
     if site_key == "saramin":
         return [f"https://www.saramin.co.kr/zf_user/jobs/view?rec_idx={i}" for i in _unique(_SARAMIN_RE.findall(body))]
     if site_key == "jobkorea":
@@ -175,4 +249,50 @@ def extract_links(site_key: str, body: str, max_years: int | None = None) -> lis
             return _unique([f"https://www.catch.co.kr/NCS/RecruitInfoDetails/{int(r['RecruitID'])}" for r in rows])
         except (KeyError, TypeError, ValueError, AttributeError) as e:  # 조건에 맞는 공고가 없거나 파라미터가 틀리면 null이 온다
             raise ValueError(f"캐치 목록 형식 오류: {type(e).__name__}") from e
+    if site_key == "jasoseol":
+        try:
+            rows = json.loads(body)["employment"]
+            return _unique([f"https://jasoseol.com/recruit/{int(r['id'])}" for r in rows
+                            if _has_words(keyword, str(r.get("title") or ""), str(r.get("name") or ""))])
+        except (KeyError, TypeError, ValueError, AttributeError) as e:
+            raise ValueError(f"자소설닷컴 목록 형식 오류: {type(e).__name__}") from e
+    if site_key == "rallit":
+        try:
+            items = json.loads(body)["data"]["items"]
+            return _unique([f"https://www.rallit.com/positions/{int(d['id'])}" for d in items
+                            if (d.get("status") or {}).get("code", "HIRING") == "HIRING"])
+        except (KeyError, TypeError, ValueError, AttributeError) as e:
+            raise ValueError(f"랠릿 목록 형식 오류: {type(e).__name__}") from e
+    if site_key == "remember":
+        try:
+            return _unique([f"https://career.rememberapp.co.kr/job/posting/{int(d['id'])}" for d in json.loads(body)["data"]])
+        except (KeyError, TypeError, ValueError, AttributeError) as e:
+            raise ValueError(f"리멤버 목록 형식 오류: {type(e).__name__}") from e
+    if site_key == "work24":
+        # 목록 행의 href는 &amp;로 이스케이프돼 있다. 정규화가 infoType 쿼리를 유지한다
+        found = [html.unescape(m) for m in re.findall(r'href="(/wk/a/b/1500/empDetailAuthView\.do\?[^"]+)"', body)]
+        return _unique(["https://www.work24.go.kr" + h for h in found])
+    if site_key == "peoplenjob":
+        return [f"https://www.peoplenjob.com/jobs/{i}" for i in _unique(re.findall(r'href="https://www\.peoplenjob\.com/jobs/(\d+)', body))]
+    if site_key == "linkedin":
+        ids = []
+        for card in body.split("<li>")[1:]:
+            a = re.search(r'href="https://[a-z]+\.linkedin\.com/jobs/view/(?:[^"?]*?-)?(\d+)', card)
+            title = re.search(r'base-search-card__title">(.*?)</h3>', card, re.S)
+            comp = re.search(r'base-search-card__subtitle">(.*?)</h4>', card, re.S)
+            # 맞는 공고가 없으면 관계없는 인기 공고를 돌려주므로 제목·회사에 검색어가 있는 것만 남긴다
+            if a and title and _has_words(keyword, _text(title), _text(comp)):
+                ids.append(a.group(1))
+        return [f"https://www.linkedin.com/jobs/view/{i}" for i in _unique(ids)]
+    if site_key == "okky":
+        # __next_f 청크를 이어 붙인 뒤 result.content 배열을 읽는다. 상세는 jobs.okky.kr/recruits/{id}
+        merged = "".join(re.findall(r'self\.__next_f\.push\(\[1,"(.+?)"\]\)', body)).replace('\\"', '"').replace("\\\\", "\\")
+        start = merged.find('"result":{"content":')
+        if start < 0:
+            raise ValueError("OKKY 목록 형식 오류: result 없음")
+        try:  # 배열 끝을 괄호로 세면 문자열 안 대괄호에 속으므로 JSON 디코더가 끝을 찾게 한다
+            items, _ = json.JSONDecoder().raw_decode(merged, start + len('"result":{"content":'))
+            return _unique([f"https://jobs.okky.kr/recruits/{int(d['id'])}" for d in items])
+        except (TypeError, KeyError, ValueError) as e:
+            raise ValueError(f"OKKY 목록 형식 오류: {type(e).__name__}") from e
     raise ValueError(f"목록을 지원하지 않는 사이트: {site_key}")

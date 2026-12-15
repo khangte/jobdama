@@ -196,3 +196,11 @@
     white-space: nowrap;
   }
 }
+
+.region-words .filter-control::after { display: none; }
+.settings-group .field.region-words .filter-control input { flex: 1; min-width: 0; width: 100%; min-height: 0; height: 26px; padding: 0; border: 0; outline: 0; background: transparent; font-size: 13px; }
+.region-words .filter-control:focus-within { outline: 2px solid var(--blue); outline-offset: 2px; }
+.region-words .filter-control:has(input[aria-invalid="true"]) { border-color: var(--bad); }
+
+.search-grid .search-filter .filter-control .region-words-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.region-words input:focus::placeholder { color: transparent; }

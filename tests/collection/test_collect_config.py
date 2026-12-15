@@ -6,7 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.collection.collect_config import (
-    CHOICES, CONFIG_PROBLEM, SITE_KEYS, CollectConfig, load_config, save_config,
+    CHOICES, CONFIG_PROBLEM, SITE_KEYS, CollectConfig, load_config, load_presets, save_config,
 )
 from app.models import REGION_NAMES
 
@@ -20,8 +20,8 @@ def first_error(**kw):
 
 def test_defaults():
     c = CollectConfig()
-    assert c.keyword == "python" and c.sites == list(SITE_KEYS) and c.max_per_site == 20
-    assert c.job == "any" and c.region == "seoul_gyeonggi" and c.career == "upto2"
+    assert c.keywords == ["python"] and c.sites == list(SITE_KEYS[:6]) and c.max_per_site == 20
+    assert c.job == "any" and c.region == "seoul_gyeonggi" and (c.career_min, c.career_max) == (0, 2) and c.region_words == []
     assert c.education == c.employment == c.salary == "any" and c.sort == "latest"
     for words in (c.title_exclude_words, c.body_signal_words):
         assert words and all(w == w.lower() for w in words)
@@ -30,22 +30,22 @@ def test_defaults():
 
 
 def test_choices_start_with_any():
-    assert set(CHOICES) == {"job", "region", "career", "education", "employment", "salary", "sort"}
+    assert set(CHOICES) == {"job", "region", "education", "employment", "salary", "sort"}
     for v in CHOICES.values():
         assert next(iter(v)) == "any" and v["any"] == "무관"
     assert set(CHOICES["region"]) - {"any"} == set(REGION_NAMES)
 
 
 def test_keyword_rules():
-    assert CollectConfig(keyword="  데이터 엔지니어 ").keyword == "데이터 엔지니어"
-    assert CollectConfig(keyword="").keyword == ""
-    e = first_error(keyword="a" * 31)
-    assert e["type"] == "keyword" and e["msg"] == "검색어는 30자 이내로 입력하세요."
-    e = first_error(keyword="😀")
-    assert e["type"] == "keyword" and e["msg"] == "인크루트 검색에 쓸 수 없는 글자가 있어요."
+    assert CollectConfig(keywords=["  데이터 엔지니어 "]).keywords == ["데이터 엔지니어"]
+    assert CollectConfig(keywords=[""]).keywords == []
+    e = first_error(keywords=["a" * 31])
+    assert e["type"] == "keywords" and e["msg"] == "검색어는 30자 이내로 입력하세요."
+    e = first_error(keywords=["😀"])
+    assert e["type"] == "keywords" and e["msg"] == "인크루트 검색에 쓸 수 없는 글자가 있어요."
 
 
-@pytest.mark.parametrize("field, value", [("job", "python"), ("region", "평양"), ("sort", ""), ("career", None)])
+@pytest.mark.parametrize("field, value", [("job", "python"), ("region", "평양"), ("sort", ""), ("education", None)])
 def test_choice_rejects_unknown(field, value):
     e = first_error(**{field: value})
     assert e["type"] == field and e["msg"] == "목록에서 고르세요."
@@ -87,7 +87,7 @@ def test_max_per_site_accepts_bounds():
 
 
 @pytest.mark.parametrize(("field", "value"), [
-    ("keyword", None), ("keyword", 5), ("sites", "saramin"), ("sites", None), ("sites", [1]),
+    ("keywords", None), ("keywords", 5), ("sites", "saramin"), ("sites", None), ("sites", [1]),
     ("title_exclude_words", [1]), ("title_exclude_words", "abc"), ("body_signal_words", None),
 ])
 def test_type_errors_use_field_name(field, value):
@@ -122,3 +122,50 @@ def test_save_then_load_roundtrip(tmp_path):
     save_config(p, cfg)
     assert load_config(p) == (cfg, None)
     assert not p.with_name("x.json.tmp").exists() and "데이터 엔지니어" in p.read_text(encoding="utf-8")
+
+
+def test_legacy_keyword_and_career_migrate():
+    cfg = CollectConfig.model_validate({"keyword": "데이터 엔지니어", "career": "upto1"})
+    assert cfg.keywords == ["데이터 엔지니어"]
+    assert (cfg.career_min, cfg.career_max) == (0, 1)
+
+
+@pytest.mark.parametrize("old,rng", [("any", (None, None)), ("new", (0, 0)), ("upto2", (0, 2))])
+def test_legacy_career_values(old, rng):
+    cfg = CollectConfig.model_validate({"career": old})
+    assert (cfg.career_min, cfg.career_max) == rng
+
+
+def test_legacy_empty_keyword_becomes_empty_list():
+    assert CollectConfig.model_validate({"keyword": ""}).keywords == []
+
+
+def test_career_min_over_max_rejected():
+    e = first_error(career_min=5, career_max=3)
+    assert e["loc"] == ("career_max",) or e["type"] == "career_max"
+    assert e["msg"] == "최소 경력이 최대보다 클 수 없어요."
+
+
+def test_keywords_limit_and_dedupe():
+    assert first_error(keywords=list("abcdef"))["type"] == "keywords"
+    assert CollectConfig(keywords=["a", " a ", ""]).keywords == ["a"]
+
+
+def test_dump_has_no_legacy_keys():
+    d = CollectConfig().model_dump()
+    assert "keyword" not in d and "career" not in d
+
+
+def test_load_presets_legacy_file(tmp_path):
+    path = tmp_path / "p.json"
+    path.write_text(json.dumps({"x": {"keyword": "django", "career": "new"}}), encoding="utf-8")
+    p = load_presets(path)["x"]
+    assert p.keywords == ["django"] and (p.career_min, p.career_max) == (0, 0)
+
+
+def test_new_site_keys_accepted():
+    assert CollectConfig(sites=["okky", "saramin"]).sites == ["saramin", "okky"]
+
+
+def test_region_words_normalized():
+    assert CollectConfig(region_words=[" 광명 ", "", "광명", "안양"]).region_words == ["광명", "안양"]

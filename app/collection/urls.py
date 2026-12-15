@@ -35,9 +35,17 @@ CATCH = Site("catch", "캐치", ("www.catch.co.kr", "catch.co.kr", "m.catch.co.k
 JASOSEOL = Site("jasoseol", "자소설닷컴", ("jasoseol.com", "www.jasoseol.com"))
 JUMPIT = Site("jumpit", "점핏", ("jumpit.saramin.co.kr",))
 GREETING = Site("greeting", "그리팅", ("*.greetinghr.com",))
+RALLIT = Site("rallit", "랠릿", ("www.rallit.com", "rallit.com"))
+WORK24 = Site("work24", "고용24", ("www.work24.go.kr", "work24.go.kr"))
+REMEMBER = Site("remember", "리멤버", ("career.rememberapp.co.kr",))
+LINKEDIN = Site("linkedin", "링크드인", ("www.linkedin.com", "kr.linkedin.com", "linkedin.com"))
+PEOPLENJOB = Site("peoplenjob", "피플앤잡", ("www.peoplenjob.com", "peoplenjob.com"))
+# OKKY 상세는 브라우저로 그려야 본문이 나온다(httpx 응답에는 제목뿐).
+OKKY = Site("okky", "OKKY", ("jobs.okky.kr",), js_rendered=True)
 GENERIC = Site("generic", "기업 채용 사이트", (), js_rendered=True)
 
-SITES: tuple[Site, ...] = (SARAMIN, JUMPIT, JOBKOREA, WANTED, INCRUIT, CATCH, JASOSEOL, GREETING)
+SITES: tuple[Site, ...] = (SARAMIN, JUMPIT, JOBKOREA, WANTED, INCRUIT, CATCH, JASOSEOL, GREETING,
+                       RALLIT, WORK24, REMEMBER, LINKEDIN, PEOPLENJOB, OKKY)
 
 # 지원 대상에서 뺀 사이트. 자체 채용 사이트로 받지 않도록 명시적으로 거절한다.
 EXCLUDED_HOSTS: dict[str, str] = {
@@ -143,6 +151,54 @@ def normalize(raw: str) -> NormalizedURL:
                                  (("ends_with", f"{host}{lang}/o/{n}"), ("ends_with", f"{host}/o/{n}"),
                                   ("contains", f"{host}{lang}/o/{n}?")))
         raise UnsupportedURL("그리팅 공고 상세 링크가 아님")
+
+    if site is RALLIT:
+        n = _num(re.fullmatch(r"/positions/(\d+)(?:/.*)?", path))  # 뒤에 제목 slug가 붙을 수 있다
+        if n:
+            return NormalizedURL(RALLIT, f"https://www.rallit.com/positions/{n}", n,
+                                 (("ends_with", f"rallit.com/positions/{n}"), ("contains", f"rallit.com/positions/{n}?")))
+        raise UnsupportedURL("랠릿 포지션 상세 링크가 아님")
+
+    if site is WORK24:
+        n = query.get("wantedauthno", "")
+        # 목록은 공고 유형마다 infoTypeCd가 다르다(CWT, CSI, 워크넷 연계 VALIDATION). 유형이 틀리면 빈 화면이라 그대로 유지한다.
+        # 워크넷 연계 공고의 번호는 영숫자다(Dd02...)
+        kind, group = query.get("infotypecd", ""), query.get("infotypegroup", "")
+        if not (re.fullmatch(r"[A-Za-z]+", kind) and re.fullmatch(r"[a-z_]+", group)):
+            kind, group = "CWT", "tb_workinfogubun"
+        if path.lower() == "/wk/a/b/1500/empdetailauthview.do" and re.fullmatch(r"[A-Za-z0-9]+", n):
+            url = ("https://www.work24.go.kr/wk/a/b/1500/empDetailAuthView.do"
+                   f"?wantedAuthNo={n}&infoTypeCd={kind}&infoTypeGroup={group}")
+            return NormalizedURL(WORK24, url, n, (("contains", f"wantedAuthNo={n}&"),))
+        raise UnsupportedURL("고용24 채용정보 상세 링크가 아님")
+
+    if site is REMEMBER:
+        n = _num(re.fullmatch(r"/job/posting/(\d+)", path))
+        if n:
+            return NormalizedURL(REMEMBER, f"https://career.rememberapp.co.kr/job/posting/{n}", n,
+                                 (("ends_with", f"job/posting/{n}"), ("contains", f"job/posting/{n}?")))
+        raise UnsupportedURL("리멤버 공고 상세 링크가 아님")
+
+    if site is LINKEDIN:
+        n = _num(re.fullmatch(r"/jobs/view/(?:[^/]*-)?(\d+)", path))  # 제목 slug 뒤 숫자가 공고 번호
+        if n:
+            return NormalizedURL(LINKEDIN, f"https://www.linkedin.com/jobs/view/{n}", n,
+                                 (("ends_with", f"linkedin.com/jobs/view/{n}"), ("contains", f"linkedin.com/jobs/view/{n}?")))
+        raise UnsupportedURL("링크드인 공고 상세 링크가 아님")
+
+    if site is PEOPLENJOB:
+        n = _num(re.fullmatch(r"/jobs/(\d+)", path))
+        if n:
+            return NormalizedURL(PEOPLENJOB, f"https://www.peoplenjob.com/jobs/{n}", n,
+                                 (("ends_with", f"peoplenjob.com/jobs/{n}"), ("contains", f"peoplenjob.com/jobs/{n}?")))
+        raise UnsupportedURL("피플앤잡 공고 상세 링크가 아님")
+
+    if site is OKKY:
+        n = _num(re.fullmatch(r"/recruits/(\d+)", path))
+        if n:
+            return NormalizedURL(OKKY, f"https://jobs.okky.kr/recruits/{n}", n,
+                                 (("ends_with", f"jobs.okky.kr/recruits/{n}"), ("contains", f"jobs.okky.kr/recruits/{n}?")))
+        raise UnsupportedURL("OKKY 공고 상세 링크가 아님")
 
     return _normalize_generic(parts, host)
 

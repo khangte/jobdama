@@ -33,7 +33,7 @@ async def career_sites(request: Request, service: ServiceDep):
     """채용 사이트 바로가기 화면을 표시한다."""
     sites = [
         (name, CAREER_SITE_URLS[key], f"{key}.{CAREER_SITE_ICON_TYPES.get(key, 'png')}")
-        for key, name in SITE_NAMES.items()
+        for key, name in SITE_NAMES.items() if key in CAREER_SITE_URLS  # 새 사이트는 아래 목록에 따로 있다
     ]
     sites.append(("자소설닷컴", "https://jasoseol.com/", "jasoseol.jpg"))
     sites.append(("LinkedIn", "https://www.linkedin.com/jobs/", "linkedin.ico"))

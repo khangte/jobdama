@@ -253,7 +253,7 @@
       settingsToggle.setAttribute("aria-expanded", String(!collapsed));
     });
     document.querySelector('a[href="#settings-form"]').addEventListener("click", openSettingsPanel);
-    const SELECTS = ["job", "region", "career", "education", "employment", "salary", "sort"];
+    const SELECTS = ["job", "region", "career_min", "career_max", "education", "employment", "salary", "sort"];
     const WORDS = ["title_exclude_words", "body_signal_words"];
     const summary = document.getElementById("settings-error");
     const note = document.getElementById("settings-status");
@@ -280,9 +280,10 @@
     function fill(cfg) {
       // 저장된 조건이나 기본값을 입력 요소에 채운다.
       settingsForm.querySelectorAll('input[name="sites"]').forEach((box) => { box.checked = cfg.sites.includes(box.value); });
-      field("keyword").value = cfg.keyword;
+      field("keywords").value = cfg.keywords.join(", ");
+      field("region_words").value = cfg.region_words.join(", ");
       field("max_per_site").value = cfg.max_per_site;
-      SELECTS.forEach((name) => { field(name).value = cfg[name]; });
+      SELECTS.forEach((name) => { field(name).value = cfg[name] ?? ""; });
       refreshFilterValues();
       WORDS.forEach((name) => { field(name).value = words(cfg[name].join("\n")).join("\n"); });
     }
@@ -291,7 +292,8 @@
       // 화면의 입력값을 설정 API 본문으로 만든다.
       const body = {
         sites: [...settingsForm.querySelectorAll('input[name="sites"]:checked')].map((box) => box.value),
-        keyword: field("keyword").value,
+        keywords: words(field("keywords").value),
+        region_words: words(field("region_words").value),
         max_per_site: field("max_per_site").value,  // 문자열 그대로 보내 2.5·2e1도 서버가 거른다
       };
       SELECTS.forEach((name) => { body[name] = field(name).value; });

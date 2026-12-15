@@ -2,8 +2,10 @@
 
 from datetime import date
 
+import pytest
+
 from app.collection.collect_config import CollectConfig
-from app.collection.filters import evaluate as _evaluate
+from app.collection.filters import career_range, evaluate as _evaluate
 from app.collection.filters import screen as _screen
 from app.models import Posting
 
@@ -37,7 +39,7 @@ def test_location_outside(): assert evaluate(make(location="부산 해운대구"
 def test_gyeonggi_passes(): assert evaluate(make(location="경기 성남시 분당구"), TODAY) is None
 def test_location_district_only_passes(): assert evaluate(make(location="서초구 강남대로89길 30"), TODAY) is None
 def test_location_multi_with_seoul_passes(): assert evaluate(make(location="서울 강남구, 부산 해운대구"), TODAY) is None
-def test_three_years_excluded(): assert evaluate(make(career_select="3년 이상"), TODAY) == "경력 3년 이상"
+def test_three_years_excluded(): assert evaluate(make(career_raw="경력 3년 이상"), TODAY) == "경력 범위 밖: 3년 이상"
 
 
 def test_career_only_passes_and_stays_empty():
@@ -52,7 +54,7 @@ def test_body_requirement_stricter():
 
 def test_body_requirement_three_years():
     _, reason = screen(make(sections={"주요 업무": ["Python"], "자격 요건": ["경력 3년 이상"]}), TODAY)
-    assert reason == "경력 3년 이상"
+    assert reason == "경력 범위 밖: 3년 이상"
 
 
 def test_body_requirement_range_and_arrow_forms():
@@ -152,9 +154,9 @@ def test_region_alias():
 
 
 def test_career_reason_uses_setting():
-    assert evaluate(make(career_select="1년 이상"), TODAY, cfg(career="new")) == "경력 1년 이상"
-    assert evaluate(make(career_select="2년 이상"), TODAY, cfg(career="upto1")) == "경력 2년 이상"
-    assert evaluate(make(career_select="3년 이상"), TODAY, cfg(career="upto2")) == "경력 3년 이상"
+    assert evaluate(make(career_raw="1년 이상"), TODAY, cfg(career_min=0, career_max=0)) == "경력 범위 밖: 1년 이상"
+    assert evaluate(make(career_raw="2년 이상"), TODAY, cfg(career_min=0, career_max=1)) == "경력 범위 밖: 2년 이상"
+    assert evaluate(make(career_raw="3년 이상"), TODAY, cfg(career_min=0, career_max=2)) == "경력 범위 밖: 3년 이상"
 
 
 def test_employment_post_filter():
@@ -165,10 +167,10 @@ def test_employment_post_filter():
 
 
 def test_any_skips_post_filters():
-    c = cfg(region="any", career="any", employment="fulltime")
-    p = make(location=None, career_select="3년 이상", employment_type="정규직")
+    c = cfg(region="any", career_min=None, career_max=None, employment="fulltime")
+    p = make(location=None, career_raw="3년 이상", employment_type="정규직")
     assert evaluate(p, TODAY, c) is None
-    assert evaluate(make(location=None, career_select="3년 이상", employment_type="계약직"), TODAY, cfg(region="any", career="any")) is None
+    assert evaluate(make(location=None, career_raw="3년 이상", employment_type="계약직"), TODAY, cfg(region="any", career_min=None, career_max=None)) is None
 
 
 def test_title_words_custom(): assert evaluate(make(raw_title="C++ 개발자"), TODAY, cfg(title_exclude_words=["c++"])) == "공고명 제외 단어: c++"
@@ -193,3 +195,49 @@ def test_body_words_space_flexible():
 
 def test_body_words_empty_skips():
     assert evaluate(make(title="[A] 백엔드", sections={"주요 업무": ["Java"]}), TODAY, cfg(body_signal_words=[])) is None
+
+
+@pytest.mark.parametrize("raw,rng", [("신입", (0, 0)), ("경력무관", (0, None)), (None, (0, None)),
+                                     ("경력 3년 이상", (3, None)), ("3~5년", (3, 5)), ("신입/경력", (0, None))])
+def test_career_range(raw, rng): assert career_range(make(career_raw=raw)) == rng
+
+
+def test_body_years_raise_min():
+    p = make(career_raw="신입/경력", sections={"자격 요건": ["Python 3년 이상 경험"]})
+    assert career_range(p) == (3, None)
+
+
+def test_newcomer_only_excluded_for_experienced():
+    r = evaluate(make(career_raw="신입"), TODAY, cfg(career_min=3, career_max=7))
+    assert r.startswith("경력 범위 밖")
+
+
+def test_senior_excluded_for_newcomer():
+    assert evaluate(make(career_raw="5년 이상"), TODAY, cfg(career_min=0, career_max=0)).startswith("경력 범위 밖")
+
+
+def test_unknown_career_passes(): assert evaluate(make(career_raw=None), TODAY, cfg(career_min=3, career_max=5)) is None
+
+
+def test_region_words_city_match():
+    assert evaluate(make(location="경기 광명시 일직동"), TODAY, cfg(region_words=["서울", "광명"])) is None
+
+
+def test_region_words_province_only():
+    assert evaluate(make(location="경기"), TODAY, cfg(region_words=["광명"])) == "세부 지역 확인 불가"
+
+
+def test_region_words_other_city():
+    assert evaluate(make(location="경기 성남시 분당구"), TODAY, cfg(region_words=["광명"])) == "근무지 제외: 경기 성남시 분당구"
+
+
+def test_region_words_empty_keeps_old_rule(): assert evaluate(make(location="경기"), TODAY, cfg(region_words=[])) is None
+
+
+def test_career_reason_with_max(): assert evaluate(make(career_raw="경력 3~5년"), TODAY, cfg(career_min=0, career_max=2)) == "경력 범위 밖: 3~5년"
+
+
+def test_anywhere_location_passes_region_checks():
+    for loc in ("지역무관", "전국", "재택근무", "원격", "Remote"):
+        assert evaluate(make(location=loc), TODAY, cfg(region_words=["서울"])) is None
+        assert evaluate(make(location=loc), TODAY, cfg(region="seoul")) is None

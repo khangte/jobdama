@@ -13,7 +13,7 @@ from pydantic import BaseModel, field_validator
 from starlette.datastructures import State
 
 from app.collect_runner import AlreadyRunning, NotionNotReady
-from app.collection.collect_config import CHOICES, MAX_PRESET_NAME, MAX_PRESETS, SITE_NAMES, CollectConfig, _error
+from app.collection.collect_config import CAREER_OPTIONS, CHOICES, MAX_PRESET_NAME, MAX_PRESETS, SITE_NAMES, CollectConfig, _error
 from app.routes.deps import RunnerDep, StateDep, foreign_origin, templates
 
 log = logging.getLogger("jobdama")
@@ -189,7 +189,7 @@ async def collect_page(request: Request, s: StateDep, status: str = "all", reaso
     config = s.collect.config.model_dump()
     config.update(title_words=s.collect.config.title_words, body_words=s.collect.config.body_words)
     form = {"config": config, "defaults": CollectConfig().model_dump(), "problem": s.collect.config_problem,
-            "presets": _presets(s.collect)["presets"], "choices": {**CHOICES, "sites": list(SITE_NAMES.items())}}
+            "presets": _presets(s.collect)["presets"], "choices": {**CHOICES, "career_min": CAREER_OPTIONS, "career_max": CAREER_OPTIONS, "sites": list(SITE_NAMES.items())}}
     return templates.TemplateResponse(request, "collect.html", {**_collect_context(s, status, reason), **form})
 
 

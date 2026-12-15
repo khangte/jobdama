@@ -4,7 +4,7 @@ import pytest
 
 from app.collection.urls import (
     CATCH, GENERIC, GREETING, INCRUIT, JASOSEOL, JOBKOREA, JUMPIT, SARAMIN, WANTED, UnsupportedURL, is_allowed_fetch_url,
-    normalize, same_posting,
+    LINKEDIN, OKKY, PEOPLENJOB, RALLIT, REMEMBER, WORK24, normalize, same_posting,
 )
 
 
@@ -95,3 +95,50 @@ def test_same_posting_detects_other_id():
 def test_programmers_excluded(url):
     with pytest.raises(UnsupportedURL, match="프로그래머스"):
         normalize(url)
+
+
+W24 = "https://www.work24.go.kr/wk/a/b/1500/empDetailAuthView.do?wantedAuthNo=294072&infoTypeCd=CWT&infoTypeGroup=tb_workinfogubun"
+
+
+@pytest.mark.parametrize("raw,site,url", [
+    ("https://www.rallit.com/positions/3022/%ED%94%84%EB%A1%A0%ED%8A%B8?utm_source=x", RALLIT,
+     "https://www.rallit.com/positions/3022"),
+    ("https://career.rememberapp.co.kr/job/posting/339144?search=1#top", REMEMBER,
+     "https://career.rememberapp.co.kr/job/posting/339144"),
+    ("https://kr.linkedin.com/jobs/view/software-engineer-%E2%80%93-python-at-friendliai-4406990239?position=1&trk=x",
+     LINKEDIN, "https://www.linkedin.com/jobs/view/4406990239"),
+    ("https://www.linkedin.com/jobs/view/4406990239/?refId=x", LINKEDIN, "https://www.linkedin.com/jobs/view/4406990239"),
+    ("https://www.peoplenjob.com/jobs/6337208?q=python", PEOPLENJOB, "https://www.peoplenjob.com/jobs/6337208"),
+    ("https://www.work24.go.kr/wk/a/b/1500/empDetailAuthView.do?wantedAuthNo=294072&infoTypeCd=CWT&srcKeyword=x",
+     WORK24, W24),
+    ("https://jobs.okky.kr/recruits/1568902?from=list", OKKY, "https://jobs.okky.kr/recruits/1568902"),
+])
+def test_normalize_it_sites(raw, site, url):
+    n = normalize(raw)
+    assert n.site is site and n.url == url
+
+
+def test_normalize_it_sites_ident_and_flags():
+    assert normalize("https://www.rallit.com/positions/3022").ident == "3022"
+    assert normalize(W24).ident == "294072"
+    assert OKKY.js_rendered and not RALLIT.js_rendered
+
+
+@pytest.mark.parametrize("raw", [
+    "https://www.rallit.com/companies/1", "https://career.rememberapp.co.kr/job/search",
+    "https://www.linkedin.com/jobs/search?keywords=x", "https://www.peoplenjob.com/jobs",
+    "https://www.work24.go.kr/wk/a/b/1200/retriveDtlEmpSrchList.do", "https://jobs.okky.kr/contract",
+])
+def test_it_sites_reject_non_detail(raw):
+    with pytest.raises(UnsupportedURL):
+        normalize(raw)
+
+
+@pytest.mark.parametrize("qs", [
+    "wantedAuthNo=55836431&infoTypeCd=CSI&infoTypeGroup=tb_workinfogubun",
+    "wantedAuthNo=Dd02022612150025&infoTypeCd=VALIDATION&infoTypeGroup=tb_workinfoworknet",
+])
+def test_work24_keeps_posting_type(qs):
+    # 목록의 공고 유형(CSI, 워크넷 연계)을 CWT로 바꾸면 빈 화면이 돌아온다
+    raw = "https://www.work24.go.kr/wk/a/b/1500/empDetailAuthView.do?" + qs
+    assert normalize(raw).url == raw

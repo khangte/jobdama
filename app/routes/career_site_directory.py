@@ -42,6 +42,8 @@ RECOMMENDED_SITES = (
     ("외교부 국제기구인사센터", "https://unrecruit.mofa.go.kr/new/", None),
     ("KCOC 회원단체 채용", "https://www.ngokcoc.or.kr/bbs/board.php?bo_table=news07", None),
     ("피플앤잡", "https://www.peoplenjob.com/", None),
+    ("랠릿", "https://www.rallit.com/", None),
+    ("OKKY", "https://okky.kr/jobs", None),
     ("인디드", "https://kr.indeed.com/", "indeed.ico"),
     ("글래스도어", "https://www.glassdoor.com/", None),
     ("Wellfound", "https://wellfound.com/jobs", None),

@@ -1,5 +1,6 @@
 """목록 링크 추출. 실제 사이트 목록 응답(httpx로 받음)과 작은 입력으로 검증한다."""
 
+import json
 from urllib.parse import quote_plus
 
 import pytest
@@ -12,6 +13,10 @@ from tests.helpers import load
 FIXTURES = [("saramin", "listing_saramin.html"), ("jobkorea", "listing_jobkorea.html"),
             ("incruit", "listing_incruit_job.html"), ("wanted", "listing_wanted.json"),
             ("jumpit", "listing_jumpit.json")]
+# 자소설닷컴 픽스처는 합성이다: 실제 응답(calendar_list.json)에서 id·title·name·end_time만 남겨 줄였다
+NEW_FIXTURES = [("jasoseol", "listing_jasoseol.json"), ("rallit", "listing_rallit.json"), ("work24", "listing_work24.html"),
+                ("remember", "listing_remember.json"), ("linkedin", "listing_linkedin.html"),
+                ("peoplenjob", "listing_peoplenjob.html"), ("okky", "listing_okky.html")]
 
 
 @pytest.mark.parametrize("key, name", FIXTURES)
@@ -23,16 +28,26 @@ def test_extract_from_real_fixtures(key, name):
         assert n.url == u and n.site.key == key
 
 
+@pytest.mark.parametrize("key, name", NEW_FIXTURES)
+def test_extract_new_site_fixtures(key, name):
+    links = extract_links(key, load(name))
+    assert len(links) >= 1 and len(set(links)) == len(links)
+    for u in links:
+        n = normalize(u)
+        assert n.url == u and n.site.key == key
+
+
 def test_saramin_dedup_relay():
     body = '<a href="/zf_user/jobs/relay/view?rec_idx=1&x=y"></a><a href="/zf_user/jobs/relay/view?rec_idx=1&x=y"></a>rec_idx=2'
     assert extract_links("saramin", body) == [
         "https://www.saramin.co.kr/zf_user/jobs/view?rec_idx=1", "https://www.saramin.co.kr/zf_user/jobs/view?rec_idx=2"]
 
 
-def test_wanted_drops_three_years():
+def test_wanted_career_range_filter():
     body = '{"data": [{"id": 1, "annual_from": 0}, {"id": 2, "annual_from": 3}, {"id": 3, "annual_from": null}]}'
-    assert extract_links("wanted", body, max_years=2) == ["https://www.wanted.co.kr/wd/1", "https://www.wanted.co.kr/wd/3"]
-    assert len(extract_links("wanted", body)) == 3  # max_years=None이면 거르지 않는다
+    assert extract_links("wanted", body, career=(0, 2)) == ["https://www.wanted.co.kr/wd/1", "https://www.wanted.co.kr/wd/3"]
+    assert extract_links("wanted", body, career=(0, 1)) == ["https://www.wanted.co.kr/wd/1", "https://www.wanted.co.kr/wd/3"]
+    assert len(extract_links("wanted", body)) == 3  # 최대가 None이면 거르지 않는다
 
 
 @pytest.mark.parametrize("body", ["not json", '{"nope": 1}', '{"data": [1]}'])
@@ -51,8 +66,8 @@ def test_extract_incruit_job():
 def test_extract_jumpit():
     body = load("listing_jumpit.json")
     assert len(extract_links("jumpit", body)) == 5
-    assert extract_links("jumpit", body, max_years=0) == ["https://jumpit.saramin.co.kr/position/55330482"]
-    assert len(extract_links("jumpit", body, max_years=2)) == 3  # minCareer 0·2·1
+    assert extract_links("jumpit", body, career=(0, 0)) == ["https://jumpit.saramin.co.kr/position/55330482"]
+    assert len(extract_links("jumpit", body, career=(0, 2))) == 3  # minCareer 0·2·1
 
 
 @pytest.mark.parametrize("body", ["not json", '{"result": {}}', '{"result": {"positions": [1]}}'])
@@ -63,7 +78,7 @@ def test_jumpit_broken_json_is_value_error(body):
 
 def urls(**kw) -> dict[str, tuple[str, ...]]:
     """설정을 덮어써 만든 사이트별 목록 주소."""
-    return {s.site.key: s.pages for s in build_sources(CollectConfig(**kw))}
+    return {s.site.key: tuple(p.url for p in s.pages) for s in build_sources(CollectConfig(**kw))}
 
 
 def test_default_urls():
@@ -76,11 +91,11 @@ def test_default_urls():
                            "&locations=seoul.all&locations=gyeonggi.all&years=0&years=2&job_sort=job.latest_order"),)
     assert u["incruit"] == ("https://job.incruit.com/jobdb_list/searchjob.asp?kw=python",)
     assert u["jumpit"] == (("https://jumpit-api.saramin.co.kr/api/positions?keyword=python&size=40"
-                           "&locationTag=101000,102000&sort=reg_dt"),)
+                           "&locationTag=101000,102000&career=2&sort=reg_dt"),)
 
 
 def test_all_any_base_urls():
-    u = urls(keyword="", job="any", region="any", career="any", sort="any")
+    u = urls(keywords=[], job="any", region="any", career_min=None, career_max=None, sort="any")
     assert u["saramin"] == ("https://www.saramin.co.kr/zf_user/search/recruit?recruitPageCount=40",)
     assert u["jobkorea"][0] == "https://www.jobkorea.co.kr/Search/?tabType=recruit&Page_No=1"
     assert u["wanted"] == ("https://www.wanted.co.kr/api/v4/jobs?country=kr&limit=40",)
@@ -103,14 +118,14 @@ def test_unmapped_choice_omits_param():
 
 
 def test_career_new_params():
-    u = urls(career="new")
+    u = urls(career_min=0, career_max=0)
     assert "exp_cd=1" in u["saramin"][0] and "careerType=1" in u["jobkorea"][0]
     assert u["wanted"][0].count("years=") == 1 and "years=0" in u["wanted"][0]
     assert "crr=1" in u["incruit"][0] and "career=0" in u["jumpit"][0]
 
 
 def test_keyword_encoding():
-    u = urls(keyword="데이터 엔지니어")
+    u = urls(keywords=["데이터 엔지니어"])
     assert f"searchword={quote_plus('데이터 엔지니어')}" in u["saramin"][0]
     assert f"kw={quote_plus('데이터 엔지니어', encoding='cp949')}" in u["incruit"][0]
 
@@ -140,3 +155,58 @@ def test_catch_broken_is_value_error(body):
     """캐치 목록 응답이 null·깨진 JSON·잘못된 행이면 ValueError를 낸다."""
     with pytest.raises(ValueError):
         extract_links("catch", body)
+
+
+def test_career_range_params():
+    """원티드는 최소·최대 years, 점핏은 최대 연차 career. 최대가 2 이상이면 사람인·잡코리아·인크루트에는 신입 코드를 안 보낸다."""
+    u = urls(career_min=1, career_max=3)
+    assert "years=1&years=3" in u["wanted"][0] and "career=3" in u["jumpit"][0]
+    assert "exp_cd" not in u["saramin"][0] and "careerType" not in u["jobkorea"][0] and "crr=" not in u["incruit"][0]
+    u = urls(career_min=None, career_max=None)
+    assert "years" not in u["wanted"][0] and "career" not in u["jumpit"][0]
+
+
+def test_build_sources_multi_keyword():
+    (src,) = build_sources(CollectConfig(sites=["saramin"], keywords=["a", "b"]))
+    assert [(p.keyword, "searchword=" + p.keyword in p.url) for p in src.pages] == [("a", True), ("b", True)]
+    (jk,) = build_sources(CollectConfig(sites=["jobkorea"], keywords=["a", "b"]))
+    assert len(jk.pages) == 4  # 검색어 × 2페이지
+
+
+def test_post_listing_has_body():
+    for key in ("remember", "jasoseol"):
+        (src,) = build_sources(CollectConfig(sites=[key], keywords=["python"]))
+        page = src.pages[0]
+        assert page.body and page.content_type == "application/json" and page.keyword == "python"
+    (rem,) = build_sources(CollectConfig(sites=["remember"], keywords=["python"]))
+    assert json.loads(rem.pages[0].body)["search"] == {"keywords": ["python"]}
+    assert rem.site.hosts == ("career-api.rememberapp.co.kr",)
+
+
+def test_get_listing_urls_new_sites():
+    u = urls(sites=["rallit", "work24", "linkedin", "peoplenjob", "okky"])
+    assert u["rallit"] == ("https://www.rallit.com/api/v1/position?keyword=python&pageNumber=1&pageSize=20",)
+    assert u["work24"] == ("https://www.work24.go.kr/wk/a/b/1200/retriveDtlEmpSrchList.do?srcKeyword=python&pageIndex=1",)
+    assert "keywords=python&location=South+Korea" in u["linkedin"][0]
+    assert u["peoplenjob"] == ("https://www.peoplenjob.com/jobs?field=all&q=python",)
+    assert u["okky"] == ("https://jobs.okky.kr/contract?keyword=python",)
+
+
+def test_linkedin_keyword_filter():
+    """제목·회사에 검색어 단어가 모두 없는 카드는 뺀다."""
+    body = load("listing_linkedin.html")
+    assert len(extract_links("linkedin", body)) >= 1
+    assert extract_links("linkedin", body, keyword="zzzz없는단어") == []
+    assert "https://www.linkedin.com/jobs/view/4406990239" in extract_links("linkedin", body, keyword="python developer")
+
+
+def test_jasoseol_keyword_filter():
+    body = load("listing_jasoseol.json")
+    assert len(extract_links("jasoseol", body)) == 5
+    assert extract_links("jasoseol", body, keyword="LIG") == ["https://jasoseol.com/recruit/105604"]
+
+
+@pytest.mark.parametrize("key", ["jasoseol", "rallit", "remember", "okky"])
+def test_new_site_broken_is_value_error(key):
+    with pytest.raises(ValueError):
+        extract_links(key, "not json")

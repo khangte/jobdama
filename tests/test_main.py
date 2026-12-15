@@ -538,16 +538,16 @@ async def test_settings_get_defaults(collect_client):
     async with client:
         body = (await client.get("/api/v1/collect/settings")).json()
     assert body["settings"] == body["defaults"] and body["problem"] is None
-    assert body["defaults"]["keyword"] == "python" and body["defaults"]["region"] == "seoul_gyeonggi"
+    assert body["defaults"]["keywords"] == ["python"] and body["defaults"]["region"] == "seoul_gyeonggi"
 
 
 async def test_settings_put_roundtrip_and_persist(collect_client, tmp_path):
     client, runner, _ = collect_client(sources=())
     async with client:
-        body = {**(await client.get("/api/v1/collect/settings")).json()["settings"], "keyword": " 데이터 엔지니어 ", "region": "busan"}
+        body = {**(await client.get("/api/v1/collect/settings")).json()["settings"], "keywords": [" 데이터 엔지니어 "], "region": "busan"}
         res = await client.put("/api/v1/collect/settings", json=body)
         got = (await client.get("/api/v1/collect/settings")).json()
-    assert res.status_code == 200 and res.json()["settings"]["keyword"] == "데이터 엔지니어"
+    assert res.status_code == 200 and res.json()["settings"]["keywords"] == ["데이터 엔지니어"]
     assert runner.config.region == "busan" and (tmp_path / "collect_settings.json").exists()
     assert got["settings"] == res.json()["settings"] and got["settings"] != got["defaults"]
 
@@ -565,7 +565,7 @@ async def test_settings_put_foreign_origin_403(collect_client, tmp_path):
     client, runner, _ = collect_client(sources=())
     async with client:
         res = await client.put("/api/v1/collect/settings", json={"keyword": "x"}, headers={"origin": "https://evil.example"})
-    assert res.status_code == 403 and runner.config.keyword == "python" and not (tmp_path / "collect_settings.json").exists()
+    assert res.status_code == 403 and runner.config.keywords == ["python"] and not (tmp_path / "collect_settings.json").exists()
 
 
 async def test_settings_put_write_error_500(collect_client, monkeypatch):
@@ -577,7 +577,7 @@ async def test_settings_put_write_error_500(collect_client, monkeypatch):
     monkeypatch.setattr("app.collect_runner.save_config", boom)
     async with client:
         res = await client.put("/api/v1/collect/settings", json={"keyword": "x"})
-    assert res.status_code == 500 and res.json() == {"problems": ["설정을 저장하지 못했어요."]} and runner.config.keyword == "python"
+    assert res.status_code == 500 and res.json() == {"problems": ["설정을 저장하지 못했어요."]} and runner.config.keywords == ["python"]
 
 
 # ------------------------------------------------------------ 수집 조건 화면
@@ -604,8 +604,10 @@ async def test_collect_form_every_select_has_any(collect_client):
     client, _, _ = collect_client(sources=())
     async with client:
         html = (await client.get("/collect")).text
-    for name in ("job", "region", "career", "education", "employment", "salary", "sort"):
+    for name in ("job", "region", "education", "employment", "salary", "sort"):
         assert _select(html, name)[0][:2] == ("any", "무관"), name
+    for name in ("career_min", "career_max"):
+        assert _select(html, name)[0][:2] == ("", "무관"), name
 
 
 async def test_collect_form_problem_banner(collect_client, tmp_path):
@@ -730,10 +732,10 @@ async def test_collect_presets_save_load_delete(collect_client, tmp_path):
     """조건 저장은 실행 조건을 바꾸지 않고, 파일에 남아 새 실행기에서도 읽히며, 지우면 사라진다."""
     client, runner, _ = collect_client(sources=())
     before = runner.config.model_dump()
-    cfg = {**before, "keyword": "django", "region": "busan"}
+    cfg = {**before, "keywords": ["django"], "region": "busan"}
     async with client:
         res = await client.put("/api/v1/collect/presets", json={"name": " 부산 ", "settings": cfg})
-        assert res.status_code == 200 and res.json()["presets"]["부산"]["keyword"] == "django"
+        assert res.status_code == 200 and res.json()["presets"]["부산"]["keywords"] == ["django"]
         assert runner.config.model_dump() == before
         page = await client.get("/collect")
         assert '<option value="부산">부산</option>' in page.text
@@ -860,3 +862,26 @@ async def test_deadline_check_api_and_card(monkeypatch):
         done = await client.post(base + saved.id + "/deadline", json={"deadline": later.isoformat()})
         assert done.status_code == 200 and store.writes == [("page-1", later.isoformat())]
         assert "고치기" not in (await client.get("/jobs")).text
+
+
+async def test_collect_page_new_settings_ui(collect_client):
+    client, _, _ = collect_client(sources=())
+    async with client:
+        html = (await client.get("/collect")).text
+        sites = await client.get("/sites")
+    for ident in ('id="keywords"', 'id="career_min"', 'id="career_max"', 'id="region_words"'):
+        assert ident in html
+    for key in ("jasoseol", "rallit", "work24", "remember", "linkedin", "peoplenjob", "okky"):
+        assert f'name="sites" value="{key}"' in html
+    assert sites.status_code == 200 and "랠릿" in sites.text and "OKKY" in sites.text
+
+
+async def test_settings_put_new_format(collect_client):
+    client, runner, _ = collect_client(sources=())
+    async with client:
+        body = {**(await client.get("/api/v1/collect/settings")).json()["settings"],
+                "keywords": ["python", "java"], "career_min": 2, "career_max": 5, "region_words": ["광명"], "sites": ["okky", "saramin"]}
+        res = await client.put("/api/v1/collect/settings", json=body)
+    assert res.status_code == 200
+    c = runner.config
+    assert (c.keywords, c.career_min, c.career_max, c.region_words) == (["python", "java"], 2, 5, ["광명"]) and "okky" in c.sites

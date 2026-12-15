@@ -1,9 +1,10 @@
 {% macro pick(name, label, hint) %}
+{% set cur = '' if config[name] is none else config[name]|string %}
 <div class="field search-filter">
   <div class="filter-control">
     <label for="{{ name }}">{{ label }}</label>
-    <span class="filter-value" id="value-{{ name }}" aria-hidden="true">{{ choices[name].get(config[name], '') }}</span>
-    <select id="{{ name }}" name="{{ name }}">{% for value, text in choices[name].items() %}<option value="{{ value }}"{% if value == config[name] %} selected{% endif %}>{{ text }}</option>{% endfor %}</select>
+    <span class="filter-value" id="value-{{ name }}" aria-hidden="true">{{ choices[name].get(cur, '') }}</span>
+    <select id="{{ name }}" name="{{ name }}">{% for value, text in choices[name].items() %}<option value="{{ value }}"{% if value == cur %} selected{% endif %}>{{ text }}</option>{% endfor %}</select>
   </div>
   <small class="field-hint">{{ hint }}</small>
   <p class="field-error" id="err-{{ name }}" hidden></p>
@@ -25,11 +26,13 @@
     <section class="settings-group search-panel" aria-labelledby="search-heading">
       <h3 id="search-heading">검색 조건</h3>
       <div class="search-grid">
-        <div class="field search-keyword"><label for="keyword">검색어</label><input id="keyword" name="keyword" type="search" placeholder="검색어 입력" value="{{ config.keyword }}" autocomplete="off"><small class="field-hint">비워 두면 검색어 없이 찾아요. 원티드는 공고 제목에서만 찾아요.</small><p class="field-error" id="err-keyword" hidden></p></div>
+        <div class="field search-keyword"><label for="keywords">검색어</label><input id="keywords" name="keywords" type="search" placeholder="검색어 입력" value="{{ config.keywords|join(', ') }}" autocomplete="off"><small class="field-hint">쉼표로 5개까지 넣을 수 있어요. 비워 두면 검색어 없이 찾아요.</small><p class="field-error" id="err-keywords" hidden></p></div>
         <div class="filter-options">
           {{ pick("job", "직무", "사이트마다 가장 가까운 직무 분류로 찾아요. 인크루트는 IT개발·데이터 전체로 찾아요. 캐치는 검색어만 적용돼요.") }}
           {{ pick("region", "근무지", "잡코리아·인크루트와 원티드의 서울·경기 밖 지역은 받은 뒤 주소로 걸러요. 시·도 없이 구만 적힌 주소는 통과시켜요. 캐치도 받은 뒤 주소로 걸러요.") }}
-          {{ pick("career", "경력", "이보다 높은 경력을 요구하는 공고는 제외해요.") }}
+          <div class="field search-filter region-words"><div class="filter-control"><label for="region_words" class="region-words-label">세부 지역</label><input id="region_words" name="region_words" type="search" placeholder="세부 지역" value="{{ config.region_words|join(', ') }}" autocomplete="off"></div><small class="field-hint">예: 서울, 광명, 안양. 비워 두면 근무지 선택만 적용해요. 시·도만 적힌 공고는 빠져요.</small><p class="field-error" id="err-region_words" hidden></p></div>
+          {{ pick("career_min", "경력 최소", "공고의 요구 경력이 이 범위와 겹치면 담아요.") }}
+          {{ pick("career_max", "경력 최대", "공고의 요구 경력이 이 범위와 겹치면 담아요.") }}
           {{ pick("education", "학력", "원티드·점핏에는 적용되지 않아요. 캐치는 검색어만 적용돼요.") }}
           {{ pick("employment", "고용형태", "원티드·점핏·캐치는 받은 뒤 공고의 고용형태로 걸러요.") }}
           {{ pick("salary", "연봉", "사람인·잡코리아에만 적용돼요. 회사 내규인 공고는 빠질 수 있어요. 캐치는 검색어만 적용돼요.") }}

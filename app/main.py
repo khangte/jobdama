@@ -13,7 +13,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app.collect_runner import CollectRunner
 from app.collection.collector import Collector
 from app.collection.fetcher import BrowserFetcher, HttpFetcher, Pacer
-from app.collection.urls import INCRUIT
+from app.collection.urls import INCRUIT, LINKEDIN
 from app.config import get_settings
 from app.notion.store import NotionStore
 from app.routes import collect, jobs, notion
@@ -26,6 +26,8 @@ log = logging.getLogger("jobdama")
 BASE = Path(__file__).parent
 # 인크루트는 몰린 요청에 IP를 막는다. 공고마다 상세+본문(jobpostcont.asp) 2회 요청이라 공고 하나에 6~10초가 걸린다.
 INCRUIT_GAPS = dict.fromkeys(INCRUIT.hosts, (3.0, 5.0))
+# 링크드인은 로그인 없는 목록·상세에 429를 잘 준다
+HOST_GAPS = {**INCRUIT_GAPS, **dict.fromkeys(LINKEDIN.hosts, (4.0, 6.0))}
 
 
 @asynccontextmanager
@@ -47,7 +49,7 @@ async def lifespan(app: FastAPI):
     app.state.store = store
     app.state.service = service
     app.state.collect = CollectRunner(
-        service, HttpFetcher(http_client, concurrency=1, pacer=Pacer(1.0, 1.5, host_gaps=INCRUIT_GAPS)), Path(settings.collect_result_path),
+        service, HttpFetcher(http_client, concurrency=1, pacer=Pacer(1.0, 1.5, host_gaps=HOST_GAPS)), Path(settings.collect_result_path),
         Path(settings.collect_config_path))
     app.state.problems = problems
     try:

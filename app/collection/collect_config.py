@@ -7,15 +7,19 @@ import logging
 import os
 from pathlib import Path
 
-from pydantic import BaseModel, Field, ValidationError, field_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
 log = logging.getLogger("jobdama.collect_config")
 
 # 지원하는 수집 사이트 키(화면 표시·정렬 순서의 기준)
-SITE_KEYS = ("saramin", "jobkorea", "wanted", "incruit", "jumpit", "catch")
+SITE_KEYS = ("saramin", "jobkorea", "wanted", "incruit", "jumpit", "catch", "jasoseol", "rallit", "work24", "remember", "linkedin", "peoplenjob", "okky")
+# 기본으로 켜는 사이트(새 사이트는 사용자가 켠다)
+DEFAULT_SITES = SITE_KEYS[:6]
 # 사이트 키 → 화면에 보여줄 한글 이름
-SITE_NAMES = {"saramin": "사람인", "jobkorea": "잡코리아", "wanted": "원티드", "incruit": "인크루트", "jumpit": "점핏", "catch": "캐치"}
+SITE_NAMES = {"saramin": "사람인", "jobkorea": "잡코리아", "wanted": "원티드", "incruit": "인크루트", "jumpit": "점핏", "catch": "캐치",
+              "jasoseol": "자소설닷컴", "rallit": "랠릿", "work24": "고용24", "remember": "리멤버", "linkedin": "링크드인",
+              "peoplenjob": "피플앤잡", "okky": "OKKY"}
 
 # 모든 선택지에 공통으로 들어가는 "무관" 항목
 _ANY = {"any": "무관"}
@@ -27,14 +31,15 @@ CHOICES: dict[str, dict[str, str]] = {
                 "busan": "부산", "daegu": "대구", "gwangju": "광주", "daejeon": "대전", "ulsan": "울산", "sejong": "세종",
                 "gangwon": "강원", "chungbuk": "충북", "chungnam": "충남", "jeonbuk": "전북", "jeonnam": "전남",
                 "gyeongbuk": "경북", "gyeongnam": "경남", "jeju": "제주"},
-    "career": {**_ANY, "new": "신입", "upto1": "1년 이하", "upto2": "2년 이하"},
     "education": {**_ANY, "high": "고졸", "college": "초대졸", "bachelor": "대졸(4년)", "master": "석사", "doctor": "박사"},
     "employment": {**_ANY, "fulltime": "정규직", "contract": "계약직", "intern": "인턴", "freelance": "프리랜서"},
     "salary": {**_ANY, "3000": "3,000만 원 이상", "4000": "4,000만 원 이상", "5000": "5,000만 원 이상"},
     "sort": {**_ANY, "latest": "최신순", "relevance": "관련도순"},
 }
-# 경력 선택 키 → 허용하는 최대 경력 연차
-CAREER_YEARS = {"new": 0, "upto1": 1, "upto2": 2}
+# 경력 연차 선택지(화면용): "" 무관, "0" 신입, "1"~"10" 년
+CAREER_OPTIONS: dict[str, str] = {"": "무관", "0": "신입", **{str(n): f"{n}년" for n in range(1, 11)}}
+# 옛 경력 선택 키 → (career_min, career_max)
+_LEGACY_CAREER = {"any": (None, None), "new": (0, 0), "upto1": (0, 1), "upto2": (0, 2)}
 
 # 설정 파일을 못 읽어 기본값으로 시작했을 때 화면에 띄우는 경고 문구
 CONFIG_PROBLEM = "설정 파일을 읽지 못해 기본값을 쓰고 있어요. 저장하면 새로 만들어요."
@@ -42,6 +47,8 @@ CONFIG_PROBLEM = "설정 파일을 읽지 못해 기본값을 쓰고 있어요. 
 MAX_PRESETS, MAX_PRESET_NAME = 20, 20
 # 선별 단어 한 개의 최대 글자 수 / 단어 목록의 최대 개수 / 검색어의 최대 글자 수
 MAX_WORD_LEN, MAX_WORDS, MAX_KEYWORD_LEN = 30, 100, 30
+# 검색어 최대 개수 / 세부 지역 단어의 최대 개수·글자 수
+MAX_KEYWORDS, MAX_REGION_WORDS, MAX_REGION_WORD_LEN = 5, 20, 10
 
 # 제목에 있으면 공고에서 뺄 단어 기본값(시니어·프론트엔드·비개발 직군 등). 한 항목이 한 줄, 비슷한 단어는 쉼표로 묶는다
 DEFAULT_TITLE_EXCLUDE_WORDS = (
@@ -80,17 +87,20 @@ class CollectConfig(BaseModel):
     """자동 담기 조건: 사이트 공통 검색 필터 8개와 우리 쪽 선별 조건 4개."""
 
     # 수집할 사이트 키 목록
-    sites: list[str] = Field(default_factory=lambda: list(SITE_KEYS))
+    sites: list[str] = Field(default_factory=lambda: list(DEFAULT_SITES))
     # 사이트당 가져올 최대 공고 수(1~40)
     max_per_site: int = 20
-    # 검색어(최대 30자, cp949로 인코딩 가능해야 함)
-    keyword: str = "python"
+    # 검색어(최대 5개, 각 30자, cp949로 인코딩 가능해야 함). 비면 검색어 없이 찾는다
+    keywords: list[str] = Field(default_factory=lambda: ["python"])
     # 직무 필터(CHOICES["job"] 키)
     job: str = "any"
     # 근무지 필터(CHOICES["region"] 키)
     region: str = "seoul_gyeonggi"
-    # 경력 필터: 허용하는 최대 경력(CHOICES["career"] 키)
-    career: str = "upto2"
+    # 경력 범위(년, 0~10, None은 제한 없음)
+    career_min: int | None = 0
+    career_max: int | None = 2
+    # 선별: 근무지에 이 단어가 하나는 있어야 통과(비면 검사 안 함)
+    region_words: list[str] = Field(default_factory=list)
     # 학력 필터(CHOICES["education"] 키)
     education: str = "any"
     # 고용 형태 필터(CHOICES["employment"] 키)
@@ -104,13 +114,22 @@ class CollectConfig(BaseModel):
     # 선별: 제목·본문에 이 단어가 하나도 없으면 제외, 목록이 비면 검사 안 함(소문자 비교)
     body_signal_words: list[str] = Field(default_factory=lambda: list(DEFAULT_BODY_SIGNAL_WORDS), validate_default=True)
 
-    @field_validator("keyword", mode="before")
+    @model_validator(mode="before")
     @classmethod
-    def _keyword_type(cls, v: object) -> object:
-        """문자열이 아닌 값은 필드 이름의 오류로 막는다."""
-        if not isinstance(v, str):
-            raise _error("keyword", "검색어를 글자로 입력하세요.")
-        return v
+    def _migrate_legacy(cls, data: object) -> object:
+        """옛 설정의 keyword·career 키를 keywords·career_min/max로 바꾼다."""
+        if not isinstance(data, dict):
+            return data
+        data = dict(data)
+        if "keyword" in data:
+            kw = data.pop("keyword")
+            if "keywords" not in data:
+                data["keywords"] = [kw] if isinstance(kw, str) and kw.strip() else []
+        if "career" in data:
+            old = data.pop("career")
+            if "career_min" not in data and "career_max" not in data and old in _LEGACY_CAREER:
+                data["career_min"], data["career_max"] = _LEGACY_CAREER[old]
+        return data
 
     @field_validator("sites", "title_exclude_words", "body_signal_words", mode="before")
     @classmethod
@@ -120,17 +139,59 @@ class CollectConfig(BaseModel):
             raise _error(info.field_name, "목록 형식이 올바르지 않아요.")
         return v
 
-    @field_validator("keyword")
+    @field_validator("keywords", "region_words", mode="before")
     @classmethod
-    def _keyword(cls, v: str) -> str:
-        """앞뒤 공백을 지우고 길이와 cp949 인코딩 가능 여부를 본다(인크루트가 cp949로 받는다)."""
-        v = v.strip()
-        if len(v) > MAX_KEYWORD_LEN:
-            raise _error("keyword", "검색어는 30자 이내로 입력하세요.")
-        try:
-            v.encode("cp949")
-        except UnicodeEncodeError:
-            raise _error("keyword", "인크루트 검색에 쓸 수 없는 글자가 있어요.") from None
+    def _str_list(cls, v: object, info) -> object:
+        """문자열 목록이 아닌 값은 필드 이름의 오류로 막는다. region_words는 쉼표로 받은 문자열도 나눈다."""
+        if info.field_name == "region_words" and isinstance(v, str):
+            v = v.split(",")
+        if not isinstance(v, list) or not all(isinstance(x, str) for x in v):
+            raise _error(info.field_name, "목록 형식이 올바르지 않아요.")
+        return v
+
+    @field_validator("career_min", "career_max", mode="before")
+    @classmethod
+    def _career_year(cls, v: object, info) -> object:
+        """빈 값은 None, 아니면 0~10 정수만 받는다."""
+        if v is None or (isinstance(v, str) and not v.strip()):
+            return None
+        if isinstance(v, str) and v.strip().isdigit():
+            v = int(v)
+        if isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= 10:
+            raise _error(info.field_name, "0~10 사이 숫자를 고르세요.")
+        return v
+
+    @model_validator(mode="after")
+    def _career_order(self) -> "CollectConfig":
+        if self.career_min is not None and self.career_max is not None and self.career_min > self.career_max:
+            raise _error("career_max", "최소 경력이 최대보다 클 수 없어요.")
+        return self
+
+    @field_validator("keywords")
+    @classmethod
+    def _keywords(cls, v: list[str]) -> list[str]:
+        """공백을 지우고 빈 값·중복을 버린다. 개수·길이와 cp949 인코딩 가능 여부를 본다(인크루트가 cp949로 받는다)."""
+        v = list(dict.fromkeys(k.strip() for k in v if k.strip()))
+        if len(v) > MAX_KEYWORDS:
+            raise _error("keywords", "검색어는 5개까지 넣을 수 있어요.")
+        for k in v:
+            if len(k) > MAX_KEYWORD_LEN:
+                raise _error("keywords", "검색어는 30자 이내로 입력하세요.")
+            try:
+                k.encode("cp949")
+            except UnicodeEncodeError:
+                raise _error("keywords", "인크루트 검색에 쓸 수 없는 글자가 있어요.") from None
+        return v
+
+    @field_validator("region_words")
+    @classmethod
+    def _region_words(cls, v: list[str]) -> list[str]:
+        """공백을 지우고 빈 값·중복을 버린 뒤 개수·길이를 제한한다."""
+        v = list(dict.fromkeys(w.strip() for w in v if w.strip()))
+        if len(v) > MAX_REGION_WORDS:
+            raise _error("region_words", "세부 지역은 20개까지 넣을 수 있어요.")
+        if any(len(w) > MAX_REGION_WORD_LEN for w in v):
+            raise _error("region_words", "세부 지역 단어는 10자 이내로 입력하세요.")
         return v
 
     @field_validator("sites")
@@ -154,7 +215,7 @@ class CollectConfig(BaseModel):
             raise _error("max_per_site", "1~40 사이 숫자를 입력하세요.")
         return v
 
-    @field_validator("job", "region", "career", "education", "employment", "salary", "sort", mode="before")
+    @field_validator("job", "region", "education", "employment", "salary", "sort", mode="before")
     @classmethod
     def _choice(cls, v: object, info) -> object:
         """CHOICES에 있는 키만 받는다."""

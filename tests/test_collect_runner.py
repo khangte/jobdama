@@ -8,7 +8,7 @@ import pytest
 from app.collect_runner import INCRUIT_HTTP_520_ERROR, AlreadyRunning, CollectRunner, NotionNotReady, load_history, load_last
 from app.collection.collect_config import CONFIG_PROBLEM, CollectConfig, save_config
 from app.collection.fetcher import FetchError
-from app.collection.listing import ListingSource
+from app.collection.listing import ListingRequest, ListingSource
 from app.collection.urls import INCRUIT, JOBKOREA, SARAMIN
 from app.service import JobService
 from tests.helpers import load
@@ -20,7 +20,7 @@ JK_BODY_URL = "https://www.jobkorea.co.kr/Recruit/GI_Read_Comt_Ifrm?Gno=49874788
 SA_LIST, JK_LIST = "https://www.saramin.co.kr/list", "https://www.jobkorea.co.kr/list"
 DETAILS = {SA_URL: load("saramin_55434315.html"), JK_URL: load("jobkorea_49874788.html"),
            JK_BODY_URL: load("jobkorea_49874788_body.html")}
-SOURCES = (ListingSource(SARAMIN, (SA_LIST,)), ListingSource(JOBKOREA, (JK_LIST,)))
+SOURCES = (ListingSource(SARAMIN, (ListingRequest(SA_LIST),)), ListingSource(JOBKOREA, (ListingRequest(JK_LIST),)))
 
 
 def saramin_list(*ids) -> str:
@@ -39,7 +39,7 @@ class MapFetcher:
     def __init__(self, mapping, delay=0.0):
         self.mapping, self.delay, self.urls = mapping, delay, []
 
-    async def fetch(self, url, site):
+    async def fetch(self, url, site, **post):
         self.urls.append(url)
         await asyncio.sleep(self.delay)
         body = self.mapping.get(url)
@@ -99,7 +99,7 @@ async def test_listing_failure_isolated(tmp_path):
 
 async def test_second_page_failure_keeps_first_page(tmp_path):
     page2 = "https://www.jobkorea.co.kr/list?Page_No=2"
-    runner, _, _ = make(tmp_path, {page2: FetchError("시간 초과")}, sources=(ListingSource(JOBKOREA, (JK_LIST, page2)),))
+    runner, _, _ = make(tmp_path, {page2: FetchError("시간 초과")}, sources=(ListingSource(JOBKOREA, (ListingRequest(JK_LIST), ListingRequest(page2))),))
     run = await run_all(runner)
     assert run["sites"][0]["error"] == "시간 초과" and run["sites"][0]["saved"] == 1
 
@@ -134,7 +134,7 @@ async def test_incruit_520_stops_site_at_first(tmp_path):
     mapping = {in_list: '<input type="hidden" name="JobPostNoList" value="1,2,3">'}
     for i in (1, 2, 3):
         mapping[f"https://job.incruit.com/jobdb_info/jobpost.asp?job={i}"] = FetchError("HTTP 520")
-    runner, _, _ = make(tmp_path, mapping, sources=(ListingSource(INCRUIT, (in_list,)),))
+    runner, _, _ = make(tmp_path, mapping, sources=(ListingSource(INCRUIT, (ListingRequest(in_list),)),))
     run = await run_all(runner)
     assert len(run["items"]) == 1 and run["sites"][0]["candidates"] == 3
     assert run["sites"][0]["error"] == INCRUIT_HTTP_520_ERROR
@@ -152,7 +152,7 @@ async def test_other_site_520_keeps_consecutive_rule(tmp_path):
 
 async def test_cross_site_duplicate_once(tmp_path):
     other = "https://www.saramin.co.kr/list2"
-    sources = (ListingSource(SARAMIN, (SA_LIST,)), ListingSource(SARAMIN, (other,)))
+    sources = (ListingSource(SARAMIN, (ListingRequest(SA_LIST),)), ListingSource(SARAMIN, (ListingRequest(other),)))
     runner, _, _ = make(tmp_path, {other: saramin_list(55434315)}, sources=sources)
     run = await run_all(runner)
     assert len(run["items"]) == 1 and run["sites"][1]["candidates"] == 0
@@ -271,7 +271,7 @@ def test_corrupt_config_problem(tmp_path):
     assert runner.config_problem == CONFIG_PROBLEM and runner.config == CollectConfig()
     runner.update_config(CollectConfig())
     assert runner.config_problem is None
-    assert json.loads((tmp_path / "collect_settings.json").read_text(encoding="utf-8"))["keyword"] == "python"
+    assert json.loads((tmp_path / "collect_settings.json").read_text(encoding="utf-8"))["keywords"] == ["python"]
 
 
 async def test_items_carry_company(tmp_path):
@@ -310,3 +310,44 @@ def test_run_history_seeds_from_last_result(tmp_path):
     assert [h["started_at"] for h in runner.history] == ["2026-12-09T09:30:00+09:00"] and "items" not in runner.history[0]
     (data / "collect_history.json").write_text("{깨짐", encoding="utf-8")
     assert load_history(data / "collect_history.json") == []
+
+
+async def test_duplicate_across_keywords_processed_once(tmp_path):
+    """검색어 2개가 같은 공고를 돌려줘도 한 번만 처리한다."""
+    other = "https://www.saramin.co.kr/list_b"
+    sources = (ListingSource(SARAMIN, (ListingRequest(SA_LIST, keyword="a"), ListingRequest(other, keyword="b"))),)
+    runner, _, _ = make(tmp_path, {other: saramin_list(55434315)}, sources=sources)
+    run = await run_all(runner)
+    assert len(run["items"]) == 1 and run["sites"][0]["candidates"] == 1
+
+
+async def test_max_per_site_is_site_total(tmp_path):
+    """max_per_site는 검색어를 합친 사이트 합계 상한이다."""
+    other = "https://www.saramin.co.kr/list_b"
+    sources = (ListingSource(SARAMIN, (ListingRequest(SA_LIST, keyword="a"), ListingRequest(other, keyword="b"))),)
+    mapping = {SA_LIST: saramin_list(*range(100, 103)), other: saramin_list(*range(200, 203))}
+    runner, _, _ = make(tmp_path, mapping, sources=sources, cfg=CollectConfig(max_per_site=4))
+    run = await run_all(runner)
+    assert run["sites"][0]["candidates"] == 4  # 상세는 404라 연속 실패로 멈춘다
+
+
+async def test_blocked_listing_moves_to_next_site(tmp_path):
+    """첫 사이트 목록이 429면 그 사이트만 오류로 남기고 다음 사이트를 처리한다."""
+    runner, _, _ = make(tmp_path, {SA_LIST: FetchError("HTTP 429")})
+    run = await run_all(runner)
+    assert run["sites"][0]["error"] == "HTTP 429" and run["sites"][1]["saved"] == 1
+
+
+async def test_post_listing_passes_body(tmp_path):
+    """body가 있는 목록 요청은 POST 인자를 fetcher에 넘긴다."""
+    got = {}
+
+    class PostFetcher(MapFetcher):
+        async def fetch(self, url, site, **post):
+            got.update(post)
+            return '{"data": []}', url
+
+    runner, _, _ = make(tmp_path, sources=(ListingSource(SARAMIN, (ListingRequest("https://x/api", b"{}", "application/json"),)),))
+    runner._fetcher = PostFetcher({})
+    await run_all(runner)
+    assert got == {"body": b"{}", "content_type": "application/json"}

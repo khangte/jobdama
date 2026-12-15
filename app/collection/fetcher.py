@@ -140,13 +140,14 @@ class HttpFetcher:
         self._sem = asyncio.Semaphore(concurrency)
         self._pacer = pacer
 
-    async def fetch(self, url: str, site: Site) -> tuple[str, str]:
-        """(html, 최종 URL)"""
+    async def fetch(self, url: str, site: Site, *, body: bytes | None = None,
+                    content_type: str | None = None) -> tuple[str, str]:
+        """(html, 최종 URL). body가 있으면 POST(목록 API용)로 보낸다."""
         current = url
         async with self._sem:
             for _ in range(MAX_REDIRECTS + 1):
                 ip = await check_target(current, site)
-                resp, body = await self._get(current, ip)
+                resp, data = await self._get(current, ip, body, content_type)
                 if resp.is_redirect:
                     location = resp.headers.get("location")
                     if not location:
@@ -155,13 +156,14 @@ class HttpFetcher:
                     continue
                 if resp.status_code != 200:
                     raise FetchError(f"HTTP {resp.status_code}")
-                html = decode_html(body, resp.charset_encoding)
+                html = decode_html(data, resp.charset_encoding)
                 if looks_like_challenge(html):
                     raise FetchError("봇 확인·차단 화면")
                 return html, current
         raise FetchError("리디렉션이 너무 많음")
 
-    async def _get(self, url: str, ip: str | None = None) -> tuple[httpx.Response, bytes]:
+    async def _get(self, url: str, ip: str | None = None, post_body: bytes | None = None,
+                   content_type: str | None = None) -> tuple[httpx.Response, bytes]:
         """(응답, 본문). 본문은 200일 때만 받고 MAX_BYTES를 넘으면 받는 도중에 끊는다.
 
         ip가 있으면 검증한 그 IP로 연결하고 Host·SNI만 원래 호스트로 보낸다(DNS rebinding 방지).
@@ -173,12 +175,15 @@ class HttpFetcher:
             headers = {**HEADERS, "Host": target.netloc.decode("ascii"), "Connection": "close"}
             ext = {"sni_hostname": target.host}
             target = target.copy_with(host=ip)
+        if content_type:
+            headers = {**headers, "Content-Type": content_type}
         for attempt in (1, 2):
             if self._pacer:  # 재시도 GET도 같은 호스트 간격을 지킨다
                 await self._pacer.wait(urlsplit(url).hostname or "")
             try:
                 async with self._client.stream(
-                    "GET", target, headers=headers, follow_redirects=False, extensions=ext
+                    "POST" if post_body is not None else "GET", target, headers=headers, content=post_body,
+                    follow_redirects=False, extensions=ext
                 ) as resp:
                     if resp.is_redirect or resp.status_code != 200:
                         return resp, b""
