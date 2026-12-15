@@ -106,7 +106,7 @@ dialog::backdrop{background:rgba(18,26,51,.36);backdrop-filter:none}
 .url-input:focus-visible{outline:0}
 .composer:has(.url-input:focus-visible){box-shadow:0 0 0 4px var(--brand-wash)}
 .url-input::placeholder{color:#9aa1ad}
-.composer{margin-bottom:28px}
+.composer{margin-bottom:20px}
 .hint{font-size:13px;margin-top:10px}
 .empty{padding:56px 32px;border-style:dashed;background:none}
 .empty h3{font-size:18px;font-weight:700}
@@ -240,7 +240,7 @@ dialog::backdrop{background:rgba(18,26,51,.36);backdrop-filter:none}
   :root{--desktop-workspace-width:1160px;--desktop-workspace-gutter:100px}
   .topbar{padding-inline:max(var(--desktop-workspace-gutter),calc((100% - var(--desktop-workspace-width))/2))}
   .workspace,.collect-workspace{max-width:var(--desktop-workspace-width);padding:28px 0 96px;margin:0 auto;width:calc(100% - 2 * var(--desktop-workspace-gutter))}
-  .home-layout{grid-template-columns:320px minmax(0,1fr);gap:32px;margin-top:20px}
+  .home-layout{grid-template-columns:288px minmax(0,1fr);gap:24px;margin-top:20px}
   .collect-layout{gap:16px 24px;margin-top:20px}
   .settings-aside{background:var(--sheet);border:1px solid var(--rule);border-radius:16px;padding:24px}
   /* 전체 폭 조건 상자를 낮게: 제목 줄 오른쪽에 불러올 조건, 각 묶음은 왼쪽 이름·오른쪽 내용 두 칸 */
@@ -285,3 +285,12 @@ dialog::backdrop{background:rgba(18,26,51,.36);backdrop-filter:none}
 .deadline-check{padding:0;border:0;background:none;font:inherit;font-size:12px;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .deadline-update{padding:6px 12px;border:1px solid var(--st-partial);border-radius:8px;background:#fff;font:inherit;font-size:12px;font-weight:600;color:var(--st-partial);cursor:pointer}
 .deadline-check:disabled,.deadline-update:disabled{opacity:.55;cursor:wait}.deadline-error{color:var(--st-failed)}
+
+/* 데스크톱 왼쪽 패널 세 개(공고 담기·자동 담기·채용 사이트)를 한 규격으로: 안쪽 여백 24px, 제목 15px 굵게, 제목 아래 10px, 설명 13px 회색. 스크롤해도 상단 바 아래에 붙어 있다 */
+@media(min-width:1100px){
+  .home-aside .destination-panel,.sites-layout .sites-guide,.collect-layout .run-side>.run-panel{padding:24px}
+  .home-aside .destination-panel h2,.sites-layout .sites-guide h2,.collect-layout .run-panel h2{margin:0 0 10px;font-size:15px;line-height:1.6;font-weight:700}
+  .collect-layout .run-panel .run-heading h2{margin-bottom:0}
+  .sites-layout .sites-guide p{margin:0 0 16px;font-size:13px;line-height:1.5;color:var(--pencil)}
+  .home-aside,.sites-layout .sites-guide{position:sticky;top:80px;align-self:start}
+}
