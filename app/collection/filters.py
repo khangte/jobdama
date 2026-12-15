@@ -14,15 +14,17 @@ _RANK = {None: 0, "신입": 0, "신입/경력": 0, "경력무관": 0, "1년 이�
 _YEARS_RE = re.compile(r"(\d{1,2})\s*(?:년\s*(?:차\s*)?(?:이상|↑)|(?:년\s*(?:차\s*)?)?[~\-–]\s*\d{1,2}\s*년)")
 
 
+def _body_years(posting: Posting) -> int:
+    """`자격 요건` 본문(우대 줄 제외)에 적힌 연차 중 최댓값. 없으면 0."""
+    return max(
+        (int(m.group(1)) for line in posting.sections.get("자격 요건", []) if "우대" not in line for m in _YEARS_RE.finditer(line)),
+        default=0,
+    )
+
+
 def with_body_career(posting: Posting) -> Posting:
     """`자격 요건` 본문(우대 줄 제외)의 연차가 더 높으면 경력 선택값을 올린 사본을 돌려준다."""
-    years = [
-        int(m.group(1))
-        for line in posting.sections.get("자격 요건", [])
-        if "우대" not in line
-        for m in _YEARS_RE.finditer(line)
-    ]
-    n = max(years, default=0)
+    n = _body_years(posting)
     if n <= _RANK.get(posting.career_select, 0):
         return posting
     return replace(posting, career_select=f"{min(n, 3)}년 이상")
@@ -44,10 +46,7 @@ def career_range(posting: Posting) -> tuple[int, int | None]:
         hi = 0
     if "신입" in raw or "졸업예정" in raw:
         lo = 0  # 신입 가능 표기는 경력 하한이 있어도 신입을 받는다(classify_career의 신입/경력과 같은 기준)
-    body = max(
-        (int(m.group(1)) for line in posting.sections.get("자격 요건", []) if "우대" not in line for m in _YEARS_RE.finditer(line)),
-        default=0,
-    )
+    body = _body_years(posting)
     return max(lo, body), hi
 
 
