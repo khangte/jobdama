@@ -270,12 +270,71 @@
       settingsForm.querySelectorAll("[aria-invalid]").forEach((el) => { el.removeAttribute("aria-invalid"); el.removeAttribute("aria-describedby"); });
     }
 
-    function refreshFilterValues() {
-      // 필터 버튼에 선택한 항목의 이름을 표시한다.
-      SELECTS.forEach((name) => {
-        document.getElementById("value-" + name).textContent = field(name).selectedOptions[0]?.textContent || "";
+    // 조건 버튼 상자(태블릿 이상): 선택 상자마다 고르는 목록을 만들고, 고르면 원래 select 값을 바꾼다.
+    // select는 그대로 두어 저장·불러오기·모바일 화면이 지금처럼 select 값을 쓴다.
+    const filterGroups = [...settingsForm.querySelectorAll("[data-filter-group]")];
+    SELECTS.forEach((name) => {
+      const select = field(name);
+      const title = document.createElement("p");
+      title.className = "option-title";
+      title.setAttribute("aria-hidden", "true");
+      title.textContent = settingsForm.querySelector(`label[for="${name}"]`).textContent;
+      const list = document.createElement("div");
+      list.className = "option-list";
+      list.setAttribute("role", "radiogroup");
+      list.setAttribute("aria-label", title.textContent);
+      [...select.options].forEach((option) => {
+        const row = document.createElement("label");
+        row.className = "option-item";
+        const radio = document.createElement("input");
+        radio.type = "radio";
+        radio.name = "pick-" + name;  // payload()는 이 이름을 읽지 않는다
+        radio.value = option.value;
+        radio.addEventListener("change", () => {
+          select.value = radio.value;
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+        row.append(radio, option.textContent);
+        list.append(row);
+      });
+      select.closest(".filter-control").after(title, list);
+    });
+    function openFilter(group) {
+      // 상자는 하나만 연다. 화면 오른쪽을 넘으면 버튼 오른쪽 끝에 맞춘다.
+      filterGroups.forEach((g) => {
+        const on = g === group;
+        g.classList.toggle("open", on);
+        g.querySelector(".filter-chip").setAttribute("aria-expanded", String(on));
+        const panel = g.querySelector(".filter-panel");
+        panel.classList.remove("flip");
+        if (on) panel.classList.toggle("flip", panel.getBoundingClientRect().right > document.documentElement.clientWidth - 16);
       });
     }
+    filterGroups.forEach((g) => {
+      g.querySelector(".filter-chip").addEventListener("click", () => openFilter(g.classList.contains("open") ? null : g));
+    });
+    document.addEventListener("click", (e) => { if (!e.target.closest("[data-filter-group]")) openFilter(null); });
+    settingsForm.addEventListener("keydown", (e) => {
+      const group = e.key === "Escape" && e.target.closest(".filter-group.open");
+      if (!group) return;
+      openFilter(null);
+      group.querySelector(".filter-chip").focus();
+    });
+
+    function refreshFilterValues() {
+      // 필터 버튼에 선택한 항목의 이름을 표시하고, 상자 목록의 선택을 select 값에 맞춘다.
+      SELECTS.forEach((name) => {
+        document.getElementById("value-" + name).textContent = field(name).selectedOptions[0]?.textContent || "";
+        settingsForm.querySelectorAll(`input[name="pick-${name}"]`).forEach((r) => { r.checked = r.value === field(name).value; });
+      });
+      filterGroups.forEach((g) => {
+        const parts = [...g.querySelectorAll("select, input[type=search]")]
+          .map((el) => (el.tagName === "SELECT" ? el.selectedOptions[0]?.textContent : el.value.trim()) || "")
+          .filter(Boolean);
+        g.querySelector(".chip-value").textContent = parts.join(g.dataset.join);
+      });
+    }
+    refreshFilterValues();
 
     function fill(cfg) {
       // 저장된 조건이나 기본값을 입력 요소에 채운다.
@@ -329,7 +388,11 @@
       if (first) {
         // 첫 오류가 접힌 칸 밖에 있어도 안쪽 오류가 가려지지 않게 연다
         if (settingsForm.querySelector('#words-details [aria-invalid="true"]')) document.getElementById("words-details").open = true;
-        (first.matches("fieldset") ? first.querySelector("input") : first).focus();
+        const group = first.closest("[data-filter-group]");
+        if (group) openFilter(group);
+        // 태블릿 이상에서는 select가 숨어 있어 상자 안 고른 항목으로 포커스를 옮긴다
+        const target = first.matches("fieldset") ? first.querySelector("input") : first;
+        (target.offsetParent ? target : settingsForm.querySelector(`input[name="pick-${target.name}"]:checked`) || target).focus();
       }
     }
 

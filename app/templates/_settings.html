@@ -10,6 +10,13 @@
   <p class="field-error" id="err-{{ name }}" hidden></p>
 </div>
 {% endmacro %}
+{# 조건 버튼 하나와 누르면 아래로 열리는 상자. 모바일(≤480)은 collect.css가 버튼을 숨기고 안쪽 필드를 예전처럼 늘어놓는다 #}
+{% macro group(key, label, join=" · ") %}
+<div class="filter-group" data-filter-group data-join="{{ join }}">
+  <button class="filter-chip" type="button" aria-expanded="false" aria-controls="panel-{{ key }}"><span class="chip-label">{{ label }}</span><span class="chip-value"></span></button>
+  <div class="filter-panel" id="panel-{{ key }}" role="group" aria-label="{{ label }}">{{ caller() }}</div>
+</div>
+{% endmacro %}
   <aside class="settings-aside" id="collect-settings">
   {# 조건 접기 버튼: 화면에서 뺐다. 다시 쓰려면 아래 주석만 풀면 된다(JS·CSS는 남겨 둠) #}
   {# <button class="settings-toggle" id="collect-settings-toggle" type="button" aria-controls="settings-form" aria-expanded="true"><span class="toggle-open">조건 접기 ‹</span><span class="toggle-closed">조건 펼치기 ›</span></button> #}
@@ -28,15 +35,15 @@
       <div class="search-grid">
         <div class="field search-keyword"><label for="keywords">검색어</label><input id="keywords" name="keywords" type="search" placeholder="검색어 입력" value="{{ config.keywords|join(', ') }}" autocomplete="off"><small class="field-hint">쉼표로 5개까지 넣을 수 있어요. 비워 두면 검색어 없이 찾아요.</small><p class="field-error" id="err-keywords" hidden></p></div>
         <div class="filter-options">
-          {{ pick("job", "직무", "사이트마다 가장 가까운 직무 분류로 찾아요. 인크루트는 IT개발·데이터 전체로 찾아요. 캐치는 검색어만 적용돼요.") }}
-          {{ pick("region", "근무지", "잡코리아·인크루트와 원티드의 서울·경기 밖 지역은 받은 뒤 주소로 걸러요. 시·도 없이 구만 적힌 주소는 통과시켜요. 캐치도 받은 뒤 주소로 걸러요.") }}
+          {% call group("job", "직무") %}{{ pick("job", "직무", "사이트마다 가장 가까운 직무 분류로 찾아요. 인크루트는 IT개발·데이터 전체로 찾아요. 캐치는 검색어만 적용돼요.") }}{% endcall %}
+          {% call group("region", "근무지") %}{{ pick("region", "근무지", "잡코리아·인크루트와 원티드의 서울·경기 밖 지역은 받은 뒤 주소로 걸러요. 시·도 없이 구만 적힌 주소는 통과시켜요. 캐치도 받은 뒤 주소로 걸러요.") }}
           <div class="field search-filter region-words"><div class="filter-control"><label for="region_words" class="region-words-label">세부 지역</label><input id="region_words" name="region_words" type="search" placeholder="세부 지역" value="{{ config.region_words|join(', ') }}" autocomplete="off"></div><small class="field-hint">예: 서울, 광명, 안양. 비워 두면 근무지 선택만 적용해요. 시·도만 적힌 공고는 빠져요.</small><p class="field-error" id="err-region_words" hidden></p></div>
-          {{ pick("career_min", "경력 최소", "공고의 요구 경력이 이 범위와 겹치면 담아요.") }}
-          {{ pick("career_max", "경력 최대", "공고의 요구 경력이 이 범위와 겹치면 담아요.") }}
-          {{ pick("education", "학력", "원티드·점핏에는 적용되지 않아요. 캐치는 검색어만 적용돼요.") }}
-          {{ pick("employment", "고용형태", "원티드·점핏·캐치는 받은 뒤 공고의 고용형태로 걸러요.") }}
-          {{ pick("salary", "연봉", "사람인·잡코리아에만 적용돼요. 사람인은 2,000만 원 이상을 거르지 못해요. 회사 내규인 공고는 빠질 수 있어요. 캐치는 검색어만 적용돼요.") }}
-          {{ pick("sort", "정렬", "사이트에 없는 정렬은 사이트 기본 순서로 받아요. 캐치는 검색어만 적용돼요.") }}
+          {% endcall %}
+          {% call group("career", "경력", " ~ ") %}{{ pick("career_min", "경력 최소", "공고의 요구 경력이 이 범위와 겹치면 담아요.") }}{{ pick("career_max", "경력 최대", "공고의 요구 경력이 이 범위와 겹치면 담아요.") }}{% endcall %}
+          {% call group("education", "학력") %}{{ pick("education", "학력", "원티드·점핏에는 적용되지 않아요. 캐치는 검색어만 적용돼요.") }}{% endcall %}
+          {% call group("employment", "고용형태") %}{{ pick("employment", "고용형태", "원티드·점핏·캐치는 받은 뒤 공고의 고용형태로 걸러요.") }}{% endcall %}
+          {% call group("salary", "연봉") %}{{ pick("salary", "연봉", "사람인·잡코리아에만 적용돼요. 사람인은 2,000만 원 이상을 거르지 못해요. 회사 내규인 공고는 빠질 수 있어요. 캐치는 검색어만 적용돼요.") }}{% endcall %}
+          {% call group("sort", "정렬") %}{{ pick("sort", "정렬", "사이트에 없는 정렬은 사이트 기본 순서로 받아요. 캐치는 검색어만 적용돼요.") }}{% endcall %}
         </div>
       </div>
     </section>

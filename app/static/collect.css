@@ -53,8 +53,6 @@
   .run-panel .run-status .run-title{margin:0;grid-column:2}
   .run-info.is-running .run-heading h2{display:none}
   .run-panel .run-info.is-running .run-title{grid-column:1/-1;color:var(--text);font-size:17px;font-weight:700}
-  .collect-layout{display:grid;grid-template-columns:344px minmax(0,1fr);gap:24px;align-items:start;margin-top:32px}
-  .collect-layout:has(.settings-aside.collapsed){grid-template-columns:48px minmax(0,1fr)}
   .settings-aside{position:relative;min-width:0;padding:22px;background:var(--panel);border:1px solid var(--border);border-radius:10px}
   .settings-aside.collapsed{padding:0;border:0;background:none}
   .settings-toggle{display:block;position:absolute;top:18px;right:16px;padding:5px;background:transparent;color:var(--muted);font-size:12px}
@@ -68,14 +66,12 @@
   .settings-form{gap:16px}
   .collect-layout .settings-group{gap:16px}
   .collect-layout .sites-panel{min-height:0;align-content:start}
-  .collect-layout .site-row{grid-template-columns:minmax(0,1fr);gap:24px;align-items:start}
   .settings-group .field label{margin-bottom:6px}
   .settings-group .site-field legend,.site-row .field label{margin-bottom:8px}
   .settings-group .site-chip{min-height:40px}
   .settings-group .field input,.settings-group .field select{min-height:44px;padding:10px}
   .settings-group .field select{padding-right:38px}
   .collect-layout .search-panel{gap:18px}
-  .collect-layout .search-grid,.collect-layout .words-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 8px}
   .collect-layout .search-grid{grid-auto-rows:auto}
   .words-details summary{list-style-position:inside}
   .words-details summary::marker{font-size:16px}
@@ -92,9 +88,6 @@
   .page-button:hover:not(:disabled){background:var(--run-bg)}
   .page-button[aria-current="page"]{background:var(--run-bg);color:var(--blue);border-color:#bcd0fa;font-weight:700}
   .page-button:disabled{cursor:default;opacity:.5}
-  .collect-layout .settings-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-  .collect-layout .settings-status{grid-column:1 / -1}
-  .collect-layout .settings-actions button{min-width:0;width:100%}
 }
 .loading-dots{display:inline-block;width:1.2em}.loading-dots::after{content:"";animation:loading-dots 2s steps(1) infinite}@keyframes loading-dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}@media(prefers-reduced-motion:reduce){.loading-dots::after{animation:none;content:"..."}}
 /* 다른 라벨(data-alt)을 높이 0·안 보이게 깔아 버튼 폭을 긴 라벨에 맞춘다. 글자로는 지금 라벨만 들어간다 */
@@ -186,7 +179,7 @@
   opacity: .6;
 }
 
-@media (max-width: 1099.98px) {
+@media (max-width: 480px) {
   .search-grid .search-filter:not(:focus-within) .field-hint {
     position: absolute;
     width: 1px;
@@ -205,10 +198,62 @@
 .search-grid .search-filter .filter-control .region-words-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .region-words input:focus::placeholder { color: transparent; }
 
-@media (max-width: 1099.98px) {
+@media (max-width: 480px) {
   .search-grid .search-filter:focus-within .field-hint { position:absolute; top:calc(100% + 4px); left:0; z-index:2; width:220px; max-width:calc(100vw - 40px); margin:0; padding:8px 10px; background:var(--panel); border:1px solid var(--border); border-radius:8px; box-shadow:0 4px 12px rgba(18,26,51,.08); pointer-events:none; }
-  .filter-options .search-filter:nth-child(odd):focus-within .field-hint {
+  .filter-options :is(.search-filter:has(#job), .region-words, .search-filter:has(#career_max), .search-filter:has(#employment), .search-filter:has(#sort)):focus-within .field-hint {
     left: auto;
     right: 0;
   }
+}
+
+/* 조건 버튼 줄(태블릿 이상): 버튼을 한 줄로 늘어놓고, 누르면 바로 아래에 고르는 상자가 열린다 */
+@media (min-width: 481px) {
+  .filter-options { display: flex; flex-wrap: wrap; gap: 8px; }
+  .filter-group { position: relative; }
+  .filter-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 7px 12px 7px 14px; border: 1px solid var(--rule); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+  .filter-chip::after { content: ""; width: 6px; height: 6px; margin: -3px 2px 0 4px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+  .filter-chip:hover { background: var(--desk); }
+  .filter-chip:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .filter-chip[aria-expanded="true"] { border-color: var(--brand); color: var(--brand); font-weight: 700; }
+  .filter-chip[aria-expanded="true"]::after { margin-top: 3px; transform: rotate(225deg); }
+  .filter-group:has([aria-invalid="true"]) .filter-chip { border-color: var(--st-failed); }
+  .chip-value { max-width: 160px; overflow: hidden; text-overflow: ellipsis; color: var(--pencil); font-size: 13px; font-weight: 400; }
+  .chip-value:empty { display: none; }
+  .filter-panel { display: none; position: absolute; top: calc(100% + 8px); left: 0; z-index: 20; width: max-content; min-width: 240px; max-width: min(340px, calc(100vw - 40px)); padding: 16px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 14px; box-shadow: 0 8px 24px rgba(18,26,51,.12); gap: 14px; }
+  .filter-panel.flip { left: auto; right: 0; }
+  .filter-group.open .filter-panel { display: grid; }
+  .filter-panel:has(#career_min) { grid-template-columns: repeat(2, minmax(120px, 1fr)); }
+  .search-grid .filter-panel .search-filter { max-width: none; }
+  .filter-panel .search-filter:not(.region-words) .filter-control { display: none; }
+  .filter-panel .search-filter:has(#career_max) .field-hint { display: none; }
+  .settings-group .filter-panel .field-hint { margin-top: 10px; }
+  .option-title { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--ink); }
+  .filter-panel:not(:has(.search-filter + .search-filter)) .option-title { display: none; }
+  .option-list { display: grid; gap: 2px; max-height: 260px; overflow-y: auto; }
+  .settings-group .field .option-item { display: flex; align-items: center; margin: 0; padding: 8px 12px; border-radius: 8px; font-size: 14px; font-weight: 400; cursor: pointer; }
+  .settings-group .field .option-item input { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; opacity: 0; }
+  .option-item:hover { background: var(--desk); }
+  .option-item:has(input:checked) { background: var(--brand-wash); color: var(--brand); font-weight: 700; }
+  .option-item:has(input:focus-visible) { outline: 2px solid var(--brand); outline-offset: -2px; }
+  /* 상자 안 세부 지역은 이름표를 보이고 일반 입력칸 모양으로 둔다 */
+  .filter-panel .region-words .filter-control { padding: 0 12px; border-radius: 10px; }
+  .search-grid .filter-panel .search-filter .filter-control .region-words-label { position: static; width: auto; height: auto; clip-path: none; margin-right: 8px; font-size: 13px; }
+}
+/* 모바일: 버튼·상자를 걷어내 안쪽 필드가 예전처럼 두 칸 격자에 놓인다 */
+@media (max-width: 480px) {
+  .filter-group, .filter-panel { display: contents; }
+  .filter-chip, .option-list, .option-title { display: none; }
+}
+/* 데스크톱: 조건 줄이 결과 위 전체 폭을 쓴다 */
+@media (min-width: 1100px) {
+  .collect-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; margin-top: 32px; }
+  .collect-layout .site-row { grid-template-columns: minmax(0, 1fr) 240px; gap: 24px; align-items: start; }
+  .collect-layout .words-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 16px; }
+  .collect-layout .run-stack { max-width: none; }
+}
+
+/* 대상 사이트(태블릿 이상): 위 줄은 주요 6곳(사람인~캐치), 나머지는 아래 줄. 7번째 칩부터 새 줄에서 시작한다. 좁으면 칩 영역 안에서 가로로 스크롤 */
+@media (min-width: 481px) {
+  .chip-list { grid-template-columns: repeat(7, max-content); overflow-x: auto; }
+  .chip-list .site-chip:nth-child(7) { grid-column: 1; }
 }

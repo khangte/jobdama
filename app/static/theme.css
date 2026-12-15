@@ -241,39 +241,20 @@ dialog::backdrop{background:rgba(18,26,51,.36);backdrop-filter:none}
   .topbar{padding-inline:max(var(--desktop-workspace-gutter),calc((100% - var(--desktop-workspace-width))/2))}
   .workspace,.collect-workspace{max-width:var(--desktop-workspace-width);padding:28px 0 96px;margin:0 auto;width:calc(100% - 2 * var(--desktop-workspace-gutter))}
   .home-layout{grid-template-columns:320px minmax(0,1fr);gap:32px;margin-top:20px}
-  .collect-layout{grid-template-columns:320px minmax(0,1fr);gap:32px;margin-top:20px}
+  .collect-layout{gap:32px;margin-top:20px}
   .settings-aside{background:var(--sheet);border:1px solid var(--rule);border-radius:16px;padding:24px}
-  .settings-form{gap:0}
+  /* 전체 폭 조건 상자를 낮게: 제목 줄 오른쪽에 불러올 조건, 각 묶음은 왼쪽 이름·오른쪽 내용 두 칸 */
+  .settings-form{gap:0;grid-template-columns:minmax(0,1fr) 280px;column-gap:24px}
+  .settings-form>*{grid-column:1/-1}
+  .collect-layout .settings-intro{grid-column:1}
+  .collect-layout .preset-row{grid-column:2;grid-row:1}
+  .collect-layout .search-panel,.collect-layout .sites-panel{grid-template-columns:96px minmax(0,1fr);column-gap:24px;align-items:start}
+  .collect-layout .search-panel>h3,.collect-layout .sites-panel>h3{padding-top:8px}
   /* 조건 묶음은 패널 안 선으로 나눈다 */
-  .collect-layout .settings-group{padding:20px 0;border-top:1px solid var(--rule-soft);gap:14px}
-  .collect-layout .settings-intro{padding-bottom:20px}
-  .collect-layout .preset-row{padding-bottom:20px}
-  .collect-layout .settings-actions{padding-top:20px;border-top:1px solid var(--rule-soft)}
-  /* 좁은 두 칸에서 길게 꺾이던 설명은 그 칸을 쓸 때만 보인다. 화면 밖으로만 옮겨 화면 낭독기는 계속 읽는다 */
-  .collect-layout .search-grid .field:not(:focus-within) .field-hint{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-  /* 설명을 조건 패널 오른쪽에 띄워 다른 조건을 가리지 않는다. */
-  .collect-layout .search-grid .field{position:relative}
-  .collect-layout .search-grid .field:focus-within .field-hint {
-    position: absolute;
-    top: 0;
-    left: calc(100% + 8px);
-    width: 200px;
-    margin: 0;
-    z-index: 2;
-    padding: 8px 10px;
-    background: var(--sheet);
-    border: 1px solid var(--rule);
-    border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(18,26,51,.08);
-    overflow-wrap: anywhere;
-    pointer-events: none;
-  }
-  .collect-layout .filter-options .field:nth-child(even):focus-within .field-hint {
-    left: auto;
-    right: calc(100% + 8px);
-    /* 작업 영역 바깥 여백만 사용해 화면 왼쪽에 16px을 남긴다. */
-    max-width: calc(max(var(--desktop-workspace-gutter), (100vw - var(--desktop-workspace-width)) / 2) - 24px);
-  }
+  .collect-layout .settings-group{padding:16px 0;border-top:1px solid var(--rule-soft);gap:14px}
+  .collect-layout .settings-intro{padding-bottom:16px}
+  .collect-layout .preset-row{padding-bottom:16px}
+  .collect-layout .settings-actions{padding-top:16px;border-top:1px solid var(--rule-soft)}
   /* 왼쪽 패널의 담기 순서와 같은 내용이라 뺀다 */
   .empty .flow{display:none}
 }
