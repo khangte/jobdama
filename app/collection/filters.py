@@ -79,7 +79,7 @@ def evaluate(posting: Posting, today: date, cfg: CollectConfig) -> str | None:
     if posting.expired or (posting.deadline and posting.deadline < today):
         return "마감됨"
     loc = posting.location
-    if loc and ANYWHERE.search(loc):  # 지역무관·재택 근무지는 어느 지역 조건에도 맞는다
+    if loc and ANYWHERE.search(loc) and not _has_name(loc, PROVINCE_NAMES):  # 시·도 없는 지역무관·재택 근무지는 어느 지역 조건에도 맞는다
         loc = None
         region_ok = True
     else:

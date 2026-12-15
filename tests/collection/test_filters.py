@@ -246,3 +246,13 @@ def test_anywhere_location_passes_region_checks():
     for loc in ("지역무관", "전국", "재택근무", "원격", "Remote"):
         assert evaluate(make(location=loc), TODAY, cfg(region_words=["서울"])) is None
         assert evaluate(make(location=loc), TODAY, cfg(region="seoul")) is None
+
+
+@pytest.mark.parametrize("loc,want", [
+    ("서울 강남구 (재택 가능)", None),
+    ("부산 해운대구 (재택 병행)", "근무지 제외: 부산 해운대구 (재택 병행)"),
+    ("재택근무", None),
+    ("지역무관", None),
+])
+def test_anywhere_keyword_with_province(loc, want):
+    assert _evaluate(make(location=loc), TODAY, CollectConfig(region="seoul")) == want
