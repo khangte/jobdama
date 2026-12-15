@@ -33,7 +33,7 @@ CHOICES: dict[str, dict[str, str]] = {
                 "gyeongbuk": "경북", "gyeongnam": "경남", "jeju": "제주"},
     "education": {**_ANY, "high": "고졸", "college": "초대졸", "bachelor": "대졸(4년)", "master": "석사", "doctor": "박사"},
     "employment": {**_ANY, "fulltime": "정규직", "contract": "계약직", "intern": "인턴", "freelance": "프리랜서"},
-    "salary": {**_ANY, "3000": "3,000만 원 이상", "4000": "4,000만 원 이상", "5000": "5,000만 원 이상"},
+    "salary": {**_ANY, "2000": "2,000만 원 이상", "3000": "3,000만 원 이상", "4000": "4,000만 원 이상", "5000": "5,000만 원 이상"},
     "sort": {**_ANY, "latest": "최신순", "relevance": "관련도순"},
 }
 # 경력 연차 선택지(화면용): "" 무관, "0" 신입, "1"~"10" 년

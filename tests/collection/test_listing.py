@@ -110,6 +110,8 @@ def test_unmapped_choice_omits_param():
     u = urls(salary="4000")
     assert "salary" not in u["incruit"][0] and "sal_min" not in u["incruit"][0]
     assert "sal_min=16" in u["saramin"][0] and "payType=1&payMin=4000" in u["jobkorea"][0]
+    u = urls(salary="2000")
+    assert "sal_min" not in u["saramin"][0] and "payType=1&payMin=2000" in u["jobkorea"][0]
     u = urls(job="app")
     assert "tag_type_ids" not in u["wanted"][0]
     assert "jobCategory=4&jobCategory=16&jobCategory=18" in u["jumpit"][0]

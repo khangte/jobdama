@@ -58,6 +58,7 @@ SITE_PARAMS: dict[str, dict[str, dict[str, Pairs]]] = {
         "career": _one("exp_cd", {"new": "1"}),
         "education": _one("edu_min", {"high": "6", "college": "7", "bachelor": "8", "master": "9", "doctor": "5"}),
         "employment": _one("job_type", {"fulltime": "1", "contract": "2", "intern": "4", "freelance": "9"}),
+        # 사람인 sal_min은 2,400만 원부터라 2000은 쿼리 없이 받는다
         "salary": _one("sal_min", {"3000": "11", "4000": "16", "5000": "17"}),
         "sort": _one("recruitSort", {"latest": "reg_dt", "relevance": "relation"}),
     },
@@ -67,7 +68,7 @@ SITE_PARAMS: dict[str, dict[str, dict[str, Pairs]]] = {
         "career": _one("careerType", {"new": "1"}),
         "education": _one("edu", {"high": "3", "college": "4", "bachelor": "5", "master": "6", "doctor": "7"}),
         "employment": _one("jobtype", {"fulltime": "1", "contract": "2", "intern": "3", "freelance": "6"}),
-        "salary": {k: [("payType", "1"), ("payMin", k)] for k in ("3000", "4000", "5000")},
+        "salary": {k: [("payType", "1"), ("payMin", k)] for k in ("2000", "3000", "4000", "5000")},
         "sort": _one("ord", {"latest": "RegDtDesc", "relevance": "RelevanceDesc"}),
     },
     "wanted": {
