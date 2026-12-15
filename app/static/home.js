@@ -6,6 +6,36 @@
   const form = document.getElementById("job-form");
   const URL_RE = /https?:\/\/[^\s<>"']+/g;
 
+  // 왼쪽 단계 안내: 링크를 접수하면 2단계, 끝나면 3단계까지 채우고 2초 뒤 1단계로. 실패하면 2단계를 빨갛게 두고 다음 접수 때 되돌린다
+  const steps = [...document.querySelectorAll("#submit-steps li")];
+  const PHASES = {
+    idle: ["is-active", "", ""],
+    fetching: ["is-done", "is-active", ""],
+    done: ["is-done", "is-done", "is-done"],
+    failed: ["is-done", "is-failed", ""],
+  };
+  let phase = "idle";
+  let submitFailed = false;
+  let pending = 0;  // 접수 요청이 서버에 가는 중인 수. 이 동안 목록에 새 공고가 없어 끝난 것으로 오해하지 않는다
+  let resetTimer = null;
+  function setPhase(next) {
+    phase = next;
+    clearTimeout(resetTimer);
+    steps.forEach((li, i) => {
+      li.className = PHASES[next][i];
+      if (PHASES[next][i] === "is-active" || PHASES[next][i] === "is-failed") li.setAttribute("aria-current", "step");
+      else li.removeAttribute("aria-current");
+    });
+    if (next === "done") resetTimer = setTimeout(() => setPhase("idle"), 2000);
+  }
+  function syncSteps() {
+    if (phase !== "fetching" || pending) return;
+    if (document.querySelector("#jobs .job.processing")) return;
+    setPhase(document.querySelector("#jobs .job")?.classList.contains("failed") ? "failed" : "done");
+  }
+  document.addEventListener("htmx:afterSwap", (e) => { if (e.detail.target.id === "jobs") syncSteps(); });
+  if (steps.length && document.querySelector("#jobs .job.processing")) setPhase("fetching");  // 처리 중인 공고가 있는 채로 열었을 때
+
   function showHint(message, error = false) {
     hint.textContent = message;
     hint.dataset.error = String(error);
@@ -16,16 +46,20 @@
   }
 
   async function submitOne(url) {
+    pending++;
     try {
       const res = await fetch("/api/v1/jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url }),
       });
-      if (!res.ok) showHint("접수 실패: 서버 응답 " + res.status, true);
+      if (!res.ok) { submitFailed = true; showHint("접수 실패: 서버 응답 " + res.status, true); }
     } catch (e) {
+      submitFailed = true;
       showHint("접수 실패: 서버에 연결할 수 없음", true);
     }
+    pending--;
+    if (submitFailed && !pending) { submitFailed = false; setPhase("failed"); }  // 목록에 새 공고가 없어 단계가 멈추지 않게
     refresh();
   }
 
@@ -37,6 +71,7 @@
     input.value = "";
     input.focus({ preventScroll: true });
     showHint(urls.length > 1 ? urls.length + "개 링크 접수" : "접수됨");
+    setPhase("fetching");
     urls.forEach(submitOne);
   }
 
