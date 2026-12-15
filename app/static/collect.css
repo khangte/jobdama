@@ -27,7 +27,7 @@
 .settings-group .field input,.settings-group .field select{min-height:46px}.settings-group .field select{appearance:none;background-image:url("/static/collect-select-chevron.png");background-repeat:no-repeat;background-position:right 10px center;background-size:20px 24px;padding-right:42px}.settings-group .field textarea{height:126px;min-height:126px;resize:vertical;line-height:1.5}
 .settings-group .field input[aria-invalid="true"],.settings-group .field select[aria-invalid="true"],.settings-group .field textarea[aria-invalid="true"]{border-color:var(--bad);background:#fffafa}
 .settings-group .field-hint{display:block;color:var(--muted);font-size:11px;line-height:1.5;margin-top:8px}.settings-group .field-error{color:var(--bad);font-size:12px;margin-top:6px}
-.settings-group .field-error[hidden]{display:none}.chip-list{display:flex;flex-wrap:wrap;gap:10px 9px}
+.settings-group .field-error[hidden]{display:none}.chip-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .site-chip{position:relative;display:inline-flex;align-items:center;gap:7px;border:1px solid #bdd0f8;border-radius:9px;background:var(--run-bg);color:var(--blue);font-size:12px;font-weight:600;padding:9px 12px;cursor:pointer;min-height:40px}
 .settings-group .field .site-chip{display:inline-flex;font-size:12px;font-weight:600;margin:0}.settings-group .site-chip input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}.site-chip:has(input:not(:checked)){background:#fff;border-color:var(--border);color:var(--muted)}
 .site-chip:has(input:focus-visible){outline:3px solid #95b6fa;outline-offset:3px}.chip-mark{flex:none;width:12px;text-align:center;font-size:12px}.site-chip:has(input:not(:checked)) .chip-mark{opacity:.55}
@@ -38,7 +38,7 @@
 .settings-actions .secondary{order:1}.settings-actions .primary{order:2}.settings-status{order:0;flex:1;min-height:18px;font-size:12px;line-height:18px;color:var(--ok)}
 .preset-status{grid-column:1 / -1;font-size:12px;line-height:18px;color:var(--ok)}
 @media(max-width:600px){.settings-form{margin-top:24px;gap:18px}.settings-intro h2{font-size:20px}.settings-lead{font-size:12px}.settings-group{padding:23px 19px;gap:20px}.settings-group h3,.words-details summary{font-size:16px}.sites-panel{gap:16px}.site-row{gap:18px}.settings-group .site-field legend{margin-bottom:8px}.search-panel{padding-bottom:36px}.search-grid,.words-grid{grid-template-columns:1fr;gap:23px}.search-grid{grid-auto-rows:minmax(133px,auto)}.words-details[open] summary{margin-bottom:20px}.words-counts{display:block;margin:6px 0 0}.settings-group .field textarea{height:94px;min-height:94px;font-size:11px}.words-grid .field-hint{font-size:10px}.words-grid{gap:18px}.settings-actions{display:grid;grid-template-columns:minmax(0,1fr)}.settings-actions button{width:100%;order:initial!important}.settings-status{order:initial!important}}
-@media(max-width:340px){.site-chip{padding:8px 10px}}
+.chip-list .site-chip{justify-content:center;gap:4px;padding-inline:4px;white-space:nowrap}
 .copy-desktop,.collect-pagination,.settings-toggle,.run-status,.sieve,.words-counts-wide,.retry-link,.preset-row,.preset-save,.run-history,.run-cron{display:none}
 @media(min-width:1100px){
   .summary-table{table-layout:fixed}
@@ -100,3 +100,99 @@
 /* 다른 라벨(data-alt)을 높이 0·안 보이게 깔아 버튼 폭을 긴 라벨에 맞춘다. 글자로는 지금 라벨만 들어간다 */
 .button-label{display:inline-grid;justify-items:center}.button-label::after{content:attr(data-alt);height:0;overflow:hidden;visibility:hidden}
 .run-results .job-message{min-height:1lh}
+
+/* 검색창 아래에 조건 버튼을 배치하고 좁은 화면에서는 줄을 바꾼다. */
+.collect-layout .search-panel .search-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.filter-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.search-filter:has(#job) {
+  grid-column: 1 / -1;
+}
+
+.search-grid .search-filter {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.filter-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 6px 11px 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+.filter-control::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin: -3px 2px 0 auto;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: rotate(45deg);
+  flex: none;
+}
+
+.search-grid .search-filter .filter-control label {
+  flex: none;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.filter-value {
+  min-width: 0;
+  max-width: 145px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filter-control select {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.filter-control:has(select:focus-visible) {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.filter-control:has(select[aria-invalid="true"]) {
+  border-color: var(--bad);
+}
+
+.filter-control:has(select:disabled) {
+  opacity: .6;
+}
+
+@media (max-width: 1099.98px) {
+  .search-grid .search-filter:not(:focus-within) .field-hint {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

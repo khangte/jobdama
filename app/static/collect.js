@@ -270,12 +270,20 @@
       settingsForm.querySelectorAll("[aria-invalid]").forEach((el) => { el.removeAttribute("aria-invalid"); el.removeAttribute("aria-describedby"); });
     }
 
+    function refreshFilterValues() {
+      // 필터 버튼에 선택한 항목의 이름을 표시한다.
+      SELECTS.forEach((name) => {
+        document.getElementById("value-" + name).textContent = field(name).selectedOptions[0]?.textContent || "";
+      });
+    }
+
     function fill(cfg) {
       // 저장된 조건이나 기본값을 입력 요소에 채운다.
       settingsForm.querySelectorAll('input[name="sites"]').forEach((box) => { box.checked = cfg.sites.includes(box.value); });
       field("keyword").value = cfg.keyword;
       field("max_per_site").value = cfg.max_per_site;
       SELECTS.forEach((name) => { field(name).value = cfg[name]; });
+      refreshFilterValues();
       WORDS.forEach((name) => { field(name).value = words(cfg[name].join("\n")).join("\n"); });
     }
 
@@ -391,6 +399,7 @@
       saveSettings();
     });
     const onEdit = () => {
+      refreshFilterValues();
       refreshWords();
       note.textContent = settingsDirty() ? "저장하지 않은 변경이 있어요. 담기 실행 시 함께 저장돼요." : "";
       presetNote.textContent = "";

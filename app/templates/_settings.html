@@ -1,5 +1,13 @@
 {% macro pick(name, label, hint) %}
-<div class="field"><label for="{{ name }}">{{ label }}</label><select id="{{ name }}" name="{{ name }}">{% for value, text in choices[name].items() %}<option value="{{ value }}"{% if value == config[name] %} selected{% endif %}>{{ text }}</option>{% endfor %}</select><small class="field-hint">{{ hint }}</small><p class="field-error" id="err-{{ name }}" hidden></p></div>
+<div class="field search-filter">
+  <div class="filter-control">
+    <label for="{{ name }}">{{ label }}</label>
+    <span class="filter-value" id="value-{{ name }}" aria-hidden="true">{{ choices[name].get(config[name], '') }}</span>
+    <select id="{{ name }}" name="{{ name }}">{% for value, text in choices[name].items() %}<option value="{{ value }}"{% if value == config[name] %} selected{% endif %}>{{ text }}</option>{% endfor %}</select>
+  </div>
+  <small class="field-hint">{{ hint }}</small>
+  <p class="field-error" id="err-{{ name }}" hidden></p>
+</div>
 {% endmacro %}
   <aside class="settings-aside" id="collect-settings">
   {# 조건 접기 버튼: 화면에서 뺐다. 다시 쓰려면 아래 주석만 풀면 된다(JS·CSS는 남겨 둠) #}
@@ -14,6 +22,21 @@
     {# 불러올 조건: 기본값과 보관한 조건을 한곳에서 고른다. 고르면 폼만 바뀌고 저장해야 실행 조건이 된다. 모바일은 collect.css에서 숨기고 기본값 버튼을 쓴다 #}
     {# 기본값 option의 value는 앞에 공백이 있어, 앞뒤 공백을 지우는 보관 이름과 겹치지 않는다 #}
     <div class="preset-row"><label for="preset-select">불러올 조건</label><div class="preset-pick"><select id="preset-select" aria-describedby="preset-status"><option value="">고르세요</option><option value=" default">기본값</option>{% if presets %}<hr><optgroup label="보관한 조건">{% for name in presets %}<option value="{{ name }}">{{ name }}</option>{% endfor %}</optgroup>{% endif %}</select><button class="preset-delete" type="button" id="preset-delete" hidden>삭제</button></div><p class="preset-status" id="preset-status" role="status"></p></div>
+    <section class="settings-group search-panel" aria-labelledby="search-heading">
+      <h3 id="search-heading">검색 조건</h3>
+      <div class="search-grid">
+        <div class="field search-keyword"><label for="keyword">검색어</label><input id="keyword" name="keyword" type="search" placeholder="검색어 입력" value="{{ config.keyword }}" autocomplete="off"><small class="field-hint">비워 두면 검색어 없이 찾아요. 원티드는 공고 제목에서만 찾아요.</small><p class="field-error" id="err-keyword" hidden></p></div>
+        <div class="filter-options">
+          {{ pick("job", "직무", "사이트마다 가장 가까운 직무 분류로 찾아요. 인크루트는 IT개발·데이터 전체로 찾아요. 캐치는 검색어만 적용돼요.") }}
+          {{ pick("region", "근무지", "잡코리아·인크루트와 원티드의 서울·경기 밖 지역은 받은 뒤 주소로 걸러요. 시·도 없이 구만 적힌 주소는 통과시켜요. 캐치도 받은 뒤 주소로 걸러요.") }}
+          {{ pick("career", "경력", "이보다 높은 경력을 요구하는 공고는 제외해요.") }}
+          {{ pick("education", "학력", "원티드·점핏에는 적용되지 않아요. 캐치는 검색어만 적용돼요.") }}
+          {{ pick("employment", "고용형태", "원티드·점핏·캐치는 받은 뒤 공고의 고용형태로 걸러요.") }}
+          {{ pick("salary", "연봉", "사람인·잡코리아에만 적용돼요. 회사 내규인 공고는 빠질 수 있어요. 캐치는 검색어만 적용돼요.") }}
+          {{ pick("sort", "정렬", "사이트에 없는 정렬은 사이트 기본 순서로 받아요. 캐치는 검색어만 적용돼요.") }}
+        </div>
+      </div>
+    </section>
     <section class="settings-group sites-panel" aria-labelledby="sites-heading">
       <h3 id="sites-heading"><span class="copy-narrow">찾을 곳</span><span class="copy-desktop">담기 범위</span></h3>
       <div class="site-row">
@@ -22,19 +45,6 @@
           {% endfor %}
         </div></fieldset><p class="field-error" id="err-sites" hidden></p></div>
         <div class="field max-field"><label for="max_per_site">사이트별 최대 후보</label><input id="max_per_site" name="max_per_site" type="number" min="1" max="40" value="{{ config.max_per_site }}"><small class="field-hint">사이트마다 앞에서부터 이만큼만 확인해요. (1~40)</small><p class="field-error" id="err-max_per_site" hidden></p></div>
-      </div>
-    </section>
-    <section class="settings-group search-panel" aria-labelledby="search-heading">
-      <h3 id="search-heading">검색 조건</h3>
-      <div class="search-grid">
-        <div class="field"><label for="keyword">검색어</label><input id="keyword" name="keyword" type="text" value="{{ config.keyword }}" autocomplete="off"><small class="field-hint">비워 두면 검색어 없이 찾아요. 원티드는 공고 제목에서만 찾아요.</small><p class="field-error" id="err-keyword" hidden></p></div>
-        {{ pick("job", "직무", "사이트마다 가장 가까운 직무 분류로 찾아요. 인크루트는 IT개발·데이터 전체로 찾아요. 캐치는 검색어만 적용돼요.") }}
-        {{ pick("region", "근무지", "잡코리아·인크루트와 원티드의 서울·경기 밖 지역은 받은 뒤 주소로 걸러요. 시·도 없이 구만 적힌 주소는 통과시켜요. 캐치도 받은 뒤 주소로 걸러요.") }}
-        {{ pick("career", "경력", "이보다 높은 경력을 요구하는 공고는 제외해요.") }}
-        {{ pick("education", "학력", "원티드·점핏에는 적용되지 않아요. 캐치는 검색어만 적용돼요.") }}
-        {{ pick("employment", "고용형태", "원티드·점핏·캐치는 받은 뒤 공고의 고용형태로 걸러요.") }}
-        {{ pick("salary", "연봉", "사람인·잡코리아에만 적용돼요. 회사 내규인 공고는 빠질 수 있어요. 캐치는 검색어만 적용돼요.") }}
-        {{ pick("sort", "정렬", "사이트에 없는 정렬은 사이트 기본 순서로 받아요. 캐치는 검색어만 적용돼요.") }}
       </div>
     </section>
       <details class="settings-group words-details" id="words-details">
