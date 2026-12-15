@@ -241,7 +241,7 @@ dialog::backdrop{background:rgba(18,26,51,.36);backdrop-filter:none}
   .topbar{padding-inline:max(var(--desktop-workspace-gutter),calc((100% - var(--desktop-workspace-width))/2))}
   .workspace,.collect-workspace{max-width:var(--desktop-workspace-width);padding:28px 0 96px;margin:0 auto;width:calc(100% - 2 * var(--desktop-workspace-gutter))}
   .home-layout{grid-template-columns:320px minmax(0,1fr);gap:32px;margin-top:20px}
-  .collect-layout{gap:32px;margin-top:20px}
+  .collect-layout{gap:16px 24px;margin-top:20px}
   .settings-aside{background:var(--sheet);border:1px solid var(--rule);border-radius:16px;padding:24px}
   /* 전체 폭 조건 상자를 낮게: 제목 줄 오른쪽에 불러올 조건, 각 묶음은 왼쪽 이름·오른쪽 내용 두 칸 */
   .settings-form{gap:0;grid-template-columns:minmax(0,1fr) 280px;column-gap:24px}

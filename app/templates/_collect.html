@@ -8,6 +8,7 @@
     {% if running %}<span class="state-chip">진행 중</span>{% endif %}{% if run and run.dry_run %}<span class="state-chip preview">미리보기</span>{% endif %}
   </section>
   {% if not notion_ready %}<section class="notice" role="status">Notion을 연결해야 담을 수 있어요.<a href="/">메인에서 연결하기 →</a></section>{% endif %}
+  <div class="run-side">
   <section class="panel run-panel" aria-label="담기 실행">
     <div class="run-info{% if running %} is-running{% endif %}">
       <div class="run-heading"><h2>담기 실행</h2><p><span class="copy-narrow">위 조건으로</span><span class="copy-desktop">설정한 조건으로</span> 지금 공고를 확인해요.</p></div>
@@ -30,6 +31,26 @@
     </form>
     <p class="error" id="collect-error" role="alert" hidden></p>
   </section>
+  {# 최근 실행 기록(태블릿·데스크톱 전용, 모바일은 collect.css에서 숨김). 예약 실행이 제대로 돌았는지와 자주 막히는 사이트를 본다 #}
+  {% if history %}
+  <details class="panel run-history">
+    <summary><h2 class="section-title">최근 실행</h2><span class="history-count">{{ history|length }}회</span></summary>
+        {# 데스크톱(≥1100) 왼쪽 열용 짧은 목록. 표는 이 폭에서 숨긴다(theme.css) #}
+    <div class="history-compact">
+      {% macro hrow(h) %}{% set failed_sites = h.sites|selectattr('error')|map(attribute='name')|list %}<li><span class="hc-when">{{ h.when }}</span><span class="hc-state{% if h.error or failed_sites %} history-bad{% endif %}">{% if h.error %}실행 오류{% elif failed_sites %}{{ failed_sites|join(', ') }} 중단{% elif h.stopped %}중지함{% else %}정상{% endif %}</span><span class="hc-meta">{{ '화면' if h.trigger == 'screen' else '스케줄' }}{% if h.preset %} · {{ h.preset }}{% endif %}{% if h.dry_run %} · 미리보기{% endif %} · 후보 {{ h.sites|sum(attribute='candidates') }} · {{ '통과' if h.dry_run else '저장' }} {{ h.sites|sum(attribute='saved') }}</span></li>{% endmacro %}
+      <ol>{% for h in history[:3] %}{{ hrow(h) }}{% endfor %}</ol>
+      {% if history|length > 3 %}<details class="history-more"><summary>더 보기</summary><ol>{% for h in history[3:] %}{{ hrow(h) }}{% endfor %}</ol></details>{% endif %}
+    </div>
+    <table class="history-table"><thead><tr><th scope="col">실행 시각</th><th scope="col">방식</th><th scope="col">후보</th><th scope="col">저장</th><th scope="col">문제</th></tr></thead><tbody>
+      {% for h in history %}{% set failed_sites = h.sites|selectattr('error')|map(attribute='name')|list %}
+      <tr><td>{{ h.when }}</td><td>{{ '화면' if h.trigger == 'screen' else '스케줄' }}{% if h.preset %} · {{ h.preset }}{% endif %}{% if h.dry_run %} 미리보기{% endif %}</td>
+        <td>{{ h.sites|sum(attribute='candidates') }}</td><td>{% if h.dry_run %}통과 {% endif %}{{ h.sites|sum(attribute='saved') }}</td>
+        <td>{% if h.error %}<span class="history-bad">실행 오류: {{ h.error }}</span>{% elif failed_sites %}<span class="history-bad">{{ failed_sites|join(', ') }} 중단</span>{% elif h.stopped %}중지함{% else %}<span class="history-ok">없음</span>{% endif %}</td></tr>
+      {% endfor %}
+    </tbody></table>
+  </details>
+  {% endif %}
+  </div>
   {% if run and run.sites %}
   <section class="panel run-summary" aria-label="사이트별 집계">
     <h2 class="section-title">사이트별 집계</h2>
@@ -63,19 +84,6 @@
       {% endfor %}
     </div>
   </section>
-  {% endif %}
-  {# 최근 실행 기록(태블릿·데스크톱 전용, 모바일은 collect.css에서 숨김). 예약 실행이 제대로 돌았는지와 자주 막히는 사이트를 본다 #}
-  {% if history %}
-  <details class="panel run-history">
-    <summary><h2 class="section-title">최근 실행</h2><span class="history-count">{{ history|length }}회</span></summary>
-    <table class="history-table"><thead><tr><th scope="col">실행 시각</th><th scope="col">방식</th><th scope="col">후보</th><th scope="col">저장</th><th scope="col">문제</th></tr></thead><tbody>
-      {% for h in history %}{% set failed_sites = h.sites|selectattr('error')|map(attribute='name')|list %}
-      <tr><td>{{ h.when }}</td><td>{{ '화면' if h.trigger == 'screen' else '스케줄' }}{% if h.preset %} · {{ h.preset }}{% endif %}{% if h.dry_run %} 미리보기{% endif %}</td>
-        <td>{{ h.sites|sum(attribute='candidates') }}</td><td>{% if h.dry_run %}통과 {% endif %}{{ h.sites|sum(attribute='saved') }}</td>
-        <td>{% if h.error %}<span class="history-bad">실행 오류: {{ h.error }}</span>{% elif failed_sites %}<span class="history-bad">{{ failed_sites|join(', ') }} 중단</span>{% elif h.stopped %}중지함{% else %}<span class="history-ok">없음</span>{% endif %}</td></tr>
-      {% endfor %}
-    </tbody></table>
-  </details>
   {% endif %}
   <section class="run-results" aria-label="공고별 결과">
     <div class="results-heading"><h2>공고별 결과 {% if run %}<span class="count">{{ counts.all }}</span>{% endif %}</h2></div>

@@ -246,10 +246,45 @@
 }
 /* 데스크톱: 조건 줄이 결과 위 전체 폭을 쓴다 */
 @media (min-width: 1100px) {
-  .collect-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; margin-top: 32px; }
-  .collect-layout .site-row { grid-template-columns: minmax(0, 1fr) 240px; gap: 24px; align-items: start; }
+  /* 공고 담기·채용 사이트와 같은 틀: 왼쪽 288px 담기 실행, 오른쪽 담기 조건과 결과. #collect는 상자 없이 자식만 격자에 올린다 */
+  .collect-layout { display: grid; grid-template-columns: 288px minmax(0, 1fr); gap: 16px 24px; align-items: start; margin-top: 20px; }
+  .collect-layout .run-stack { display: contents; }
+  .collect-layout .run-stack > * { grid-column: 2; min-width: 0; }
+  .collect-layout .settings-aside { grid-column: 2; grid-row: 1; }
+  .collect-layout .run-stack > .run-side { grid-column: 1; grid-row: 1 / span 5; position: sticky; top: 80px; display: grid; gap: 12px; }
+  .collect-layout .run-side > .run-panel { display: grid; gap: 18px; padding: 24px; }
+  /* 최근 실행: 왼쪽 열에서는 표 대신 짧은 목록(최근 3건, 나머지는 더 보기) */
+  .run-side .run-history { padding: 16px 24px; }
+  .run-side .history-table { display: none; }
+  .run-side .history-compact { display: block; margin-top: 10px; }
+  .history-compact ol { display: grid; margin: 0; padding: 0; list-style: none; }
+  .history-compact li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 9px 0; border-top: 1px solid var(--rule-soft); font-size: 13px; }
+  .hc-when { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .hc-state { color: var(--pencil); text-align: right; }
+  .hc-state.history-bad { color: var(--st-failed); font-weight: 600; }
+  .hc-meta { grid-column: 1 / -1; color: var(--pencil); font-size: 12px; }
+  .history-more summary { padding: 8px 0 2px; font-size: 13px; color: var(--brand); cursor: pointer; }
+  .history-more ol { margin-top: 4px; }
+  /* 오른쪽 본문이 808px라 최대 후보 칸은 사이트 칩 아래로 내린다. 폭은 불러올 조건 칸과 같은 280px */
+  .collect-layout .site-row { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .collect-layout .max-field { max-width: 280px; }
   .collect-layout .words-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 16px; }
-  .collect-layout .run-stack { max-width: none; }
+  /* 왼쪽 실행 패널은 세로로: 제목·상태 문구, 실행 조건, 미리보기, 버튼 */
+  .run-panel .run-info { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
+  .run-panel .run-heading p { display: block; }
+  .run-panel .run-status p { white-space: normal; overflow: visible; text-overflow: clip; color: var(--pencil); }
+  .run-panel .run-status .run-title { grid-column: 1 / -1; color: var(--ink); font-weight: 600; }
+  /* 줄 간격: 제목 아래 설명은 가깝게, 설명과 마지막 실행 묶음 사이는 한 칸 띄우고, 마지막 실행 제목과 그 설명은 붙인다 */
+  .run-panel .run-info { row-gap: 0; }
+  .run-panel .run-info h2, .run-panel .run-info p { margin: 0; line-height: 1.5; }
+  .run-panel .run-heading p { margin-top: 10px; }
+  .run-panel .run-status .run-title { margin-top: 16px; }
+  .run-panel .run-status p:not(.run-title) { margin-top: 3px; }
+  .run-panel .run-controls { display: grid; gap: 14px; }
+  .run-panel .run-preset { display: grid; gap: 6px; white-space: normal; }
+  .run-panel .run-preset select { max-width: none; width: 100%; min-height: 44px; }
+  .run-panel .run-controls .preview-check { display: flex; white-space: normal; }
+  .run-panel .run-controls button { width: 100%; min-height: 44px; }
 }
 
 /* 대상 사이트(태블릿 이상): 위 줄은 주요 6곳(사람인~캐치), 나머지는 아래 줄. 7번째 칩부터 새 줄에서 시작한다. 좁으면 칩 영역 안에서 가로로 스크롤 */
@@ -277,6 +312,15 @@
   .settings-aside:not(.is-folded) .settings-bar-edit .edit-close { display: inline; }
   .settings-aside.is-folded .settings-form { display: none; }
   /* 제목은 줄에 있으니 폼 안 제목은 화면에서만 뺀다. 폼 이름(aria-labelledby)은 그대로 읽힌다 */
+}
+
+/* 1100px 아래에서는 묶음 상자를 없애 예전 순서(실행 패널 → 집계 → 최근 실행 → 결과)를 지킨다. 짧은 목록은 데스크톱 전용 */
+.history-compact { display: none; }
+@media (max-width: 1099.98px) {
+  .run-side { display: contents; }
+  .run-stack > .run-history { order: 1; }
+  .run-stack > .run-results { order: 2; }
+  .run-side > .run-history { order: 1; }
 }
 
 /* 접힌 담기 조건 상자는 낮게: 왼쪽 최근 실행 아래 끝과 오른쪽 확인한 공고 아래 끝을 맞춘다 */
