@@ -57,7 +57,7 @@ DEFAULT_TITLE_EXCLUDE_WORDS = (
     "프론트엔드, frontend, front-end, 웹퍼블리셔, 퍼블리셔, 풀스택",
     "디자이너, UI, UX",
     "ios, android, 안드로이드",
-    "로봇, robot, 재품 개발, 반도체, CAE",
+    "로봇, robot, 제품 개발, 반도체, CAE",
     "QA, 검증, 검수, 품질, 품질보증, 공정",
     "강사, 강의",
     "영업, 세일즈, sales, 기획",
