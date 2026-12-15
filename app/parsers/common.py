@@ -106,6 +106,7 @@ def classify_career(raw: str | None) -> str | None:
 
 _DATE_RE = re.compile(r"(20\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})")
 _OPEN_ENDED = ("채용시", "채용 시", "상시", "수시")
+_FAR_FUTURE_RE = re.compile(r"\b(?:2999|9999)\s*[.\-/년]")  # 인크루트 등이 상시채용 종료일로 쓰는 값
 
 
 _MD_RE = re.compile(r"(?<![\d.])(\d{1,2})\s*[./월]\s*(\d{1,2})(?!\d)")
@@ -117,7 +118,7 @@ def parse_deadline(raw: str | None, today: date | None = None) -> date | None:
     today를 주면 '~11/30', '11.30(일)'처럼 연도 없는 날짜도 읽는다(지난 날짜면 다음 해로 본다).
     """
     s = clean(raw)
-    if not s or any(k in s for k in _OPEN_ENDED):
+    if not s or any(k in s for k in _OPEN_ENDED) or _FAR_FUTURE_RE.search(s):
         return None
     found = _DATE_RE.findall(s)
     if not found:
@@ -157,6 +158,8 @@ def parse_iso_deadline(value: str | None) -> date | None:
     if not value:
         return None
     s = str(value).strip().replace("Z", "+00:00")
+    if _FAR_FUTURE_RE.search(s):  # JSON-LD validThrough 2999-12-31 같은 상시채용 표시
+        return None
     try:
         dt = datetime.fromisoformat(s)
     except ValueError:

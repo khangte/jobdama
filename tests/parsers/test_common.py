@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from app.parsers.common import classify_career, format_title, parse_deadline, split_label
+from app.parsers.common import classify_career, format_title, parse_deadline, parse_iso_deadline, split_label
 
 
 @pytest.mark.parametrize("raw,expected", [
@@ -48,6 +48,8 @@ def test_classify_career(raw, expected):
     ("2026.12.10 10:00 ~ 12.24 18:00", date(2026, 12, 24)),
     ("채용시 마감", None),
     ("상시채용", None),
+    ("2026.10.28 ~ 2999.12.31", None),
+    ("2999.12.31", None),
     (None, None),
 ])
 def test_parse_deadline(raw, expected):
@@ -88,3 +90,9 @@ def test_deadline_without_year(raw, today, expected):
 ])
 def test_split_label(line, expected):
     assert split_label(line) == expected
+
+
+def test_iso_far_future_deadline_is_open_ended():
+    """JSON-LD validThrough 2999-12-31(상시채용 표시)은 마감일로 쓰지 않는다."""
+    assert parse_iso_deadline("2999-12-31T23:59:59") is None
+    assert parse_iso_deadline("2999-12-31") is None
