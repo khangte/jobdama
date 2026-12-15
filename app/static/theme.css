@@ -294,3 +294,7 @@ dialog::backdrop{background:rgba(18,26,51,.36);backdrop-filter:none}
   .sites-layout .sites-guide p{margin:0 0 16px;font-size:13px;line-height:1.5;color:var(--pencil)}
   .home-aside,.sites-layout .sites-guide{position:sticky;top:80px;align-self:start}
 }
+
+/* 담기 실행·공고 담기로 이동 버튼: 선택한 칩과 같은 하늘색 바탕에 남색 글자 */
+#collect-run:not(:disabled),.sites-guide a.primary{background:var(--brand-wash);color:var(--brand);box-shadow:inset 0 0 0 1px #bcd0fa}
+#collect-run:not(:disabled):hover,.sites-guide a.primary:hover{background:#d9e4f9;color:var(--brand-hover)}
