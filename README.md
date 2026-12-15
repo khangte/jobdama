@@ -19,12 +19,12 @@
 
 ## 기술 스택
 
-| 항목 | 내용 |
-| --- | --- |
-| 웹 | Python 3.12, FastAPI, Jinja2 |
+| 항목       | 내용                                     |
+| ---------- | ---------------------------------------- |
+| 웹         | Python 3.12, FastAPI, Jinja2             |
 | 수집, 파싱 | httpx, Playwright (Chromium), selectolax |
-| 저장 | Notion API (`notion-client`) |
-| 실행 환경 | Docker Compose, uv |
+| 저장       | Notion API (`notion-client`)             |
+| 실행 환경  | Docker Compose, uv                       |
 
 ### 기술 선택 이유
 
@@ -56,14 +56,14 @@
 
 시작 시 DB 스키마를 읽어 열 형식과 이름 키워드로 값을 넣을 열을 정합니다. 열 이름이 달라도 연결됩니다.
 
-| 값 | 이름 키워드 |
-| --- | --- |
-| 공고명 | 제목 열 |
-| 기업 | `기업, 회사, company` (관계형이면 관심 기업 리스트 DB에 연결) |
-| URL | `url, 링크, link` |
-| 마감일 | `마감, deadline, due` |
-| 경력 | `경력, career, 연차, experience` |
-| 지원 단계 | `단계, 상태, stage, status` |
+| 값        | 이름 키워드                                                   |
+| --------- | ------------------------------------------------------------- |
+| 공고명    | 제목 열                                                       |
+| 기업      | `기업, 회사, company` (관계형이면 관심 기업 리스트 DB에 연결) |
+| URL       | `url, 링크, link`                                             |
+| 마감일    | `마감, deadline, due`                                         |
+| 경력      | `경력, career, 연차, experience`                              |
+| 지원 단계 | `단계, 상태, stage, status`                                   |
 
 ## 로컬 실행
 
@@ -105,10 +105,8 @@ CRON_TZ=Asia/Seoul
 0 18 * * 1-5 curl -fsS -X POST http://localhost:8765/api/v1/collect -H 'Content-Type: application/json' -d '{"preset":"백엔드 신입"}'
 ```
 
-## 한계
+## 참고한 공개 자료
 
-- 직무적합성 판정과 공고 요약 없음. 원문 구간만 발췌
-- 이미지형 공고는 부분 저장
-- 봇 확인 화면과 인크루트 접속 인증은 우회하지 않음
-- 사이트 HTML 구조가 바뀌면 파서 수정 필요
-- 로컬 단일 사용자용. PC가 꺼져 있으면 자동 담기 미실행
+자동 담기의 공고 찾기는 아래 공개 자료의 아이디어를 참고해 jobdama 구조에 맞게 새로 썼어요. 코드를 그대로 옮기지 않았어요.
+
+- [Whosekey-Labs/kr-career-skill](https://github.com/Whosekey-Labs/kr-career-skill) (MIT) — 추가 사이트의 목록 요청 방식, 검색어 여러 개로 찾기, 경력 범위(최소~최대 연차)와 세부 지역으로 거르기
