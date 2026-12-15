@@ -42,6 +42,8 @@ def career_range(posting: Posting) -> tuple[int, int | None]:
         lo = int(m.group(1))
     elif raw.strip() == "신입":
         hi = 0
+    if "신입" in raw or "졸업예정" in raw:
+        lo = 0  # 신입 가능 표기는 경력 하한이 있어도 신입을 받는다(classify_career의 신입/경력과 같은 기준)
     body = max(
         (int(m.group(1)) for line in posting.sections.get("자격 요건", []) if "우대" not in line for m in _YEARS_RE.finditer(line)),
         default=0,

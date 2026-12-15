@@ -198,7 +198,8 @@ def test_body_words_empty_skips():
 
 
 @pytest.mark.parametrize("raw,rng", [("신입", (0, 0)), ("경력무관", (0, None)), (None, (0, None)),
-                                     ("경력 3년 이상", (3, None)), ("3~5년", (3, 5)), ("신입/경력", (0, None))])
+                                     ("경력 3년 이상", (3, None)), ("3~5년", (3, 5)), ("신입/경력", (0, None)),
+                                     ("신입·경력 1년↑", (0, None)), ("신입/경력(2년 이상)", (0, None))])
 def test_career_range(raw, rng): assert career_range(make(career_raw=raw)) == rng
 
 
@@ -210,6 +211,10 @@ def test_body_years_raise_min():
 def test_newcomer_only_excluded_for_experienced():
     r = evaluate(make(career_raw="신입"), TODAY, cfg(career_min=3, career_max=7))
     assert r.startswith("경력 범위 밖")
+
+
+def test_newcomer_or_experienced_passes_for_newcomer():
+    assert evaluate(make(career_raw="신입·경력 1년↑"), TODAY, cfg(career_min=0, career_max=0)) is None
 
 
 def test_senior_excluded_for_newcomer():
