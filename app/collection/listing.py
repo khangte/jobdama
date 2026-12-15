@@ -167,7 +167,9 @@ def build_sources(cfg: CollectConfig) -> tuple[ListingSource, ...]:
         if key not in _SITES:
             continue
         if key in _POST_SITES:
-            sources.append(ListingSource(_SITES[key], tuple(_post_request(key, kw) for kw in keywords)))
+            # 자소설닷컴은 요청이 검색어와 무관해 한 번만 보내고, 검색어 전체를 "\n"으로 이어 keyword에 담아 응답에서 거른다
+            kws = ["\n".join(keywords)] if key == "jasoseol" else keywords
+            sources.append(ListingSource(_SITES[key], tuple(_post_request(key, kw) for kw in kws)))
             continue
         extra: Pairs = []
         for field in _FIELD_ORDER:
@@ -253,7 +255,8 @@ def extract_links(site_key: str, body: str, career: tuple[int | None, int | None
         try:
             rows = json.loads(body)["employment"]
             return _unique([f"https://jasoseol.com/recruit/{int(r['id'])}" for r in rows
-                            if _has_words(keyword, str(r.get("title") or ""), str(r.get("name") or ""))])
+                            if any(_has_words(k, str(r.get("title") or ""), str(r.get("name") or ""))
+                                   for k in keyword.split("\n"))])
         except (KeyError, TypeError, ValueError, AttributeError) as e:
             raise ValueError(f"자소설닷컴 목록 형식 오류: {type(e).__name__}") from e
     if site_key == "rallit":

@@ -200,6 +200,14 @@ def test_linkedin_keyword_filter():
     assert "https://www.linkedin.com/jobs/view/4406990239" in extract_links("linkedin", body, keyword="python developer")
 
 
+def test_jasoseol_single_request_for_many_keywords():
+    (src,) = build_sources(CollectConfig(sites=["jasoseol"], keywords=["LIG", "python"]))
+    assert len(src.pages) == 1 and src.pages[0].keyword == "LIG\npython"
+    body = load("listing_jasoseol.json")
+    assert extract_links("jasoseol", body, keyword="LIG\nzzzz") == ["https://jasoseol.com/recruit/105604"]
+    assert len(extract_links("jasoseol", body, keyword="LIG\n")) == 5  # 빈 검색어가 섞이면 전부
+
+
 def test_jasoseol_keyword_filter():
     body = load("listing_jasoseol.json")
     assert len(extract_links("jasoseol", body)) == 5
