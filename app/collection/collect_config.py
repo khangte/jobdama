@@ -154,7 +154,7 @@ class CollectConfig(BaseModel):
         return v
 
     @model_validator(mode="after")
-    def _career_order(self) -> "CollectConfig":
+    def _career_order(self) -> CollectConfig:
         if self.career_min is not None and self.career_max is not None and self.career_min > self.career_max:
             raise _error("career_max", "최소 경력이 최대보다 클 수 없어요.")
         return self

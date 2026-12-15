@@ -6,7 +6,7 @@ import html
 import json
 import re
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from urllib.parse import urlencode
 
 from app.collection.collect_config import CollectConfig
@@ -143,7 +143,7 @@ def _post_request(key: str, kw: str) -> ListingRequest:
     if key == "remember":
         body = {"search": {"keywords": [kw] if kw else []}, "page": 1, "per": 30}
         return ListingRequest(_REMEMBER_URL, json.dumps(body).encode(), "application/json", kw)
-    now = datetime.now(timezone.utc)  # 달력은 기간 안에 시작한 공고를 주므로 한 달 전부터 받는다
+    now = datetime.now(UTC)  # 달력은 기간 안에 시작한 공고를 주므로 한 달 전부터 받는다
     fmt = "%Y-%m-%dT%H:%M:%S.000Z"
     body = {"start_time": (now - timedelta(days=30)).strftime(fmt), "end_time": (now + timedelta(days=14)).strftime(fmt)}
     return ListingRequest(_JASOSEOL_URL, json.dumps(body).encode(), "application/json", kw)
@@ -281,8 +281,8 @@ def extract_links(site_key: str, body: str, career: tuple[int | None, int | None
         ids = []
         for card in body.split("<li>")[1:]:
             a = re.search(r'href="https://[a-z]+\.linkedin\.com/jobs/view/(?:[^"?]*?-)?(\d+)', card)
-            title = re.search(r'base-search-card__title">(.*?)</h3>', card, re.S)
-            comp = re.search(r'base-search-card__subtitle">(.*?)</h4>', card, re.S)
+            title = re.search(r'base-search-card__title">(.*?)</h3>', card, re.DOTALL)
+            comp = re.search(r'base-search-card__subtitle">(.*?)</h4>', card, re.DOTALL)
             # 맞는 공고가 없으면 관계없는 인기 공고를 돌려주므로 제목·회사에 검색어가 있는 것만 남긴다
             if a and title and _has_words(keyword, _text(title), _text(comp)):
                 ids.append(a.group(1))

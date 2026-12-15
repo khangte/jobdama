@@ -90,12 +90,11 @@ def evaluate(posting: Posting, today: date, cfg: CollectConfig) -> str | None:
         # 시·도 없이 구 이름만 있는 주소(서초구 …)는 통과시킨다
         if not _has_name(loc, REGION_NAMES[cfg.region]) and _has_name(loc, PROVINCE_NAMES):
             return f"근무지 제외: {loc}"
-    if cfg.region_words and loc:
-        if not any(re.search(rf"(?<![가-힣]){re.escape(w)}", loc) for w in cfg.region_words):
-            # 시·도 이름을 지우고 한글이 남지 않으면 시·도만 적힌 근무지다
-            if not re.search(r"[가-힣]", re.sub("|".join(map(re.escape, PROVINCE_NAMES)), "", loc)):
-                return "세부 지역 확인 불가"
-            return f"근무지 제외: {loc}"
+    if cfg.region_words and loc and not any(re.search(rf"(?<![가-힣]){re.escape(w)}", loc) for w in cfg.region_words):
+        # 시·도 이름을 지우고 한글이 남지 않으면 시·도만 적힌 근무지다
+        if not re.search(r"[가-힣]", re.sub("|".join(map(re.escape, PROVINCE_NAMES)), "", loc)):
+            return "세부 지역 확인 불가"
+        return f"근무지 제외: {loc}"
     pmin, pmax = career_range(posting)
     if (cfg.career_max is not None and pmin > cfg.career_max) or (
         pmax is not None and cfg.career_min is not None and pmax < cfg.career_min
