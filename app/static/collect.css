@@ -341,3 +341,18 @@
   .collect-layout .settings-form .preset-row .preset-status { grid-column: 2 / -1; grid-row: 2; }
   .collect-layout .settings-form .preset-row .preset-status:empty { display: none; }
 }
+
+@media (max-width: 480px) {
+  .settings-group .field input:not([type="checkbox"]),
+  .settings-group .field select,
+  .settings-group .field textarea,
+  .run-preset select { font-size: 16px; }
+  .chip-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .site-chip { min-height: 44px; }
+}
+
+@media (481px <= width <= 600px) {
+  .run-stack { grid-template-columns: minmax(0, 1fr); }
+  .run-panel .run-controls { flex-wrap: wrap; }
+  .run-history .history-table { overflow-wrap: anywhere; }
+}

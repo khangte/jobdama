@@ -39,3 +39,22 @@ select,textarea{font:inherit}select:focus-visible,textarea:focus-visible{outline
 .popover{text-align:left}
 .popover .connection-problems summary{text-align:left}
 .db-row small{margin-top:10px}
+
+/* 모바일에서 탐색과 입력을 쉽게 사용할 수 있도록 터치 영역을 확보한다. */
+@media (max-width: 480px) {
+  .topbar .nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  .nav a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    border-radius: 8px;
+    font-size: 12px;
+  }
+  .nav a[aria-current] { background: var(--run-bg); }
+  .topbar .status-button { min-height: 44px; }
+  .field input, .url-input { font-size: 16px; }
+  .job-meta { gap: 8px 12px; }
+  .job-links { flex-wrap: wrap; }
+  .job-links a { display: inline-flex; align-items: center; min-height: 44px; }
+}
