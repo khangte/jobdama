@@ -11,6 +11,7 @@ import copy
 import json
 import logging
 import os
+from itertools import zip_longest
 from datetime import datetime
 from pathlib import Path
 
@@ -217,20 +218,21 @@ class CollectRunner:
 
     async def _candidates(self, source: ListingSource, site: dict, seen: set[str], cfg: CollectConfig) -> list[str]:
         """목록 페이지를 받아 아직 안 본 후보 URL을 앞에서 상한까지 돌려준다. 실패하면 site['error']를 채우고, 일부 페이지만 실패했으면 받은 링크는 유지한다."""
-        links: list[str] = []
-        try:
-            for page in source.pages:
+        by_keyword: dict[str, list[str]] = {}  # 검색어별 링크(같은 검색어의 여러 페이지는 이어 붙인다)
+        for page in source.pages:
+            try:
                 if page.body is None:
                     html, _ = await self._fetcher.fetch(page.url, source.site)
                 else:
                     html, _ = await self._fetcher.fetch(page.url, source.site, body=page.body, content_type=page.content_type)
-                links += extract_links(source.site.key, html, (cfg.career_min, cfg.career_max), page.keyword)
-        except (FetchError, ValueError) as e:
-            site["error"] = str(e)  # 일부 페이지만 실패했으면 받은 링크는 그대로 처리한다
-            if not links:
-                return []
+                by_keyword.setdefault(page.keyword, []).extend(extract_links(source.site.key, html, (cfg.career_min, cfg.career_max), page.keyword))
+            except (FetchError, ValueError) as e:
+                site["error"] = str(e)  # 일부 페이지만 실패했으면 받은 링크는 그대로 처리한다
+        # 검색어 하나가 상한을 다 채우지 않도록 검색어별로 번갈아 하나씩 섞는다
+        links = [x for row in zip_longest(*by_keyword.values()) for x in row if x is not None]
         if not links:
-            site["error"] = "공고 링크 0건"
+            if not site["error"]:
+                site["error"] = "공고 링크 0건"
             return []
         urls = []
         for link in links:

@@ -329,6 +329,16 @@ async def test_max_per_site_is_site_total(tmp_path):
     runner, _, _ = make(tmp_path, mapping, sources=sources, cfg=CollectConfig(max_per_site=4))
     run = await run_all(runner)
     assert run["sites"][0]["candidates"] == 4  # 상세는 404라 연속 실패로 멈춘다
+    assert any("rec_idx=200" in i["url"] for i in run["items"])  # 첫 검색어가 상한을 독점하지 않는다
+
+
+async def test_failed_keyword_page_keeps_other_keywords(tmp_path):
+    """첫 검색어 목록이 실패해도 다음 검색어 목록은 처리하고 오류는 남긴다."""
+    other = "https://www.saramin.co.kr/list_b"
+    sources = (ListingSource(SARAMIN, (ListingRequest(SA_LIST, keyword="a"), ListingRequest(other, keyword="b"))),)
+    runner, _, _ = make(tmp_path, {SA_LIST: FetchError("HTTP 500"), other: saramin_list(55434315)}, sources=sources)
+    run = await run_all(runner)
+    assert run["sites"][0]["error"] == "HTTP 500" and run["sites"][0]["candidates"] == 1 and len(run["items"]) == 1
 
 
 async def test_blocked_listing_moves_to_next_site(tmp_path):
