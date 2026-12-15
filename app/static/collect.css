@@ -257,3 +257,43 @@
   .chip-list { grid-template-columns: repeat(7, max-content); overflow-x: auto; }
   .chip-list .site-chip:nth-child(7) { grid-column: 1; }
 }
+
+/* 조건 요약 줄(태블릿 이상): 접힌 동안 현재 조건을 한 줄로 보여 주고, 조건 편집을 누르면 폼이 펼쳐진다. 모바일은 줄을 숨기고 폼을 늘 보여 준다 */
+.settings-bar { display: none; }
+@media (min-width: 481px) {
+  .settings-bar { display: flex; align-items: center; gap: 16px; min-height: 44px; margin-bottom: 8px; }
+  .settings-aside.is-folded .settings-bar { margin-bottom: 0; }
+  /* 제목 크기는 왼쪽 패널 제목과 같은 15px */
+  .settings-bar-title { flex: none; font-size: 15px; line-height: 1.6; font-weight: 700; }
+  .settings-bar-text { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--pencil); font-size: 14px; }
+  .settings-aside:not(.is-folded) .settings-bar-text, .settings-aside:not(.is-folded) .settings-bar-dirty { display: none; }
+  /* 펼치면 요약 자리에 저장 안내 문구가 제목 옆에 온다. 폼 안의 같은 문구와 제목은 숨긴다 */
+  .settings-bar-lead { display: none; }
+  .settings-aside:not(.is-folded) .settings-bar-lead { display: block; flex: 1; min-width: 0; margin: 0; color: var(--pencil); font-size: 13px; line-height: 1.5; }
+  .settings-intro { display: none; }
+  .settings-bar-dirty { flex: none; color: var(--st-failed); font-size: 13px; font-weight: 700; }
+  .settings-bar-edit { flex: none; min-height: 40px; padding: 0 18px; }
+  .settings-bar-edit .edit-close, .settings-aside:not(.is-folded) .settings-bar-edit .edit-open { display: none; }
+  .settings-aside:not(.is-folded) .settings-bar-edit .edit-close { display: inline; }
+  .settings-aside.is-folded .settings-form { display: none; }
+  /* 제목은 줄에 있으니 폼 안 제목은 화면에서만 뺀다. 폼 이름(aria-labelledby)은 그대로 읽힌다 */
+}
+
+/* 접힌 담기 조건 상자는 낮게: 왼쪽 최근 실행 아래 끝과 오른쪽 확인한 공고 아래 끝을 맞춘다 */
+@media (min-width: 1100px) {
+  /* 펼쳐도 제목 줄이 같은 자리에 있게 위 여백은 그대로 두고, 아래 여백과 폼 간격만 늘린다 */
+  .collect-layout .settings-aside { padding-top: 11px; padding-bottom: 11px; }
+  .collect-layout .settings-aside:not(.is-folded) { padding-bottom: 24px; }
+  .collect-layout .settings-aside:not(.is-folded) .settings-bar { margin-bottom: 21px; }
+  .settings-bar-edit { min-width: 105px; }
+}
+
+/* 불러올 조건: 아래 검색 조건·담기 범위와 같은 두 칸. 왼쪽에 이름, 그 옆(검색어와 같은 선)에 고르는 상자 */
+@media (min-width: 1100px) {
+  .collect-layout .settings-form .preset-row { grid-column: 1 / -1; grid-row: auto; grid-template-columns: 96px 280px auto; column-gap: 14px; align-items: center; padding-left: 0; max-width: none; }
+  .collect-layout .settings-form .preset-row label { grid-column: 1; grid-row: 1; font-size: 15px; font-weight: 700; }
+  .collect-layout .settings-form .preset-row select { grid-column: 2; grid-row: 1; width: 280px; }
+  .collect-layout .settings-form .preset-row .preset-delete { grid-column: 3; grid-row: 1; }
+  .collect-layout .settings-form .preset-row .preset-status { grid-column: 2 / -1; grid-row: 2; }
+  .collect-layout .settings-form .preset-row .preset-status:empty { display: none; }
+}

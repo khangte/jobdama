@@ -246,7 +246,15 @@
       // 접힌 조건을 다시 보여 주고 토글 상태를 맞춘다.
       settingsPanel.classList.remove("collapsed");
       settingsToggle?.setAttribute("aria-expanded", "true");
+      setFolded(false);
     }
+    function setFolded(folded) {
+      // 태블릿 이상의 조건 줄: 접으면 요약 한 줄만, 펼치면 조건 폼 전체
+      settingsPanel.classList.toggle("is-folded", folded);
+      document.getElementById("settings-edit").setAttribute("aria-expanded", String(!folded));
+      if (folded) openFilter(null);
+    }
+    document.getElementById("settings-edit").addEventListener("click", () => setFolded(!settingsPanel.classList.contains("is-folded")));
     // 조건 접기 버튼은 템플릿에서 주석 처리돼 없을 수 있다.
     settingsToggle?.addEventListener("click", () => {
       const collapsed = settingsPanel.classList.toggle("collapsed");
@@ -406,6 +414,18 @@
         `공고명 제외 ${title}개 · ${body ? `본문 신호 ${body}개` : "본문 신호 검사 안 함"}`;
       document.getElementById("words-counts-wide").textContent =
         `공고명 제외 ${title}개 · ${body ? `본문 신호 ${body}개` : "본문 신호 검사 안 함"}`;
+      updateBar();
+    }
+
+    function updateBar() {
+      // 접힌 조건 줄에 지금 값을 요약한다. 무관(빈 값)인 조건은 뺀다
+      const pick = (name) => { const text = field(name).selectedOptions[0]?.textContent || ""; return text === "무관" ? "" : text; };
+      const career = [pick("career_min"), pick("career_max")].filter(Boolean).join(" ~ ");
+      const sites = settingsForm.querySelectorAll('input[name="sites"]:checked').length;
+      const parts = [words(field("keywords").value).join(", "), pick("job"), [pick("region"), field("region_words").value.trim()].filter(Boolean).join(" "), career,
+        pick("education"), pick("employment"), pick("salary"), `${sites}개 사이트`].filter(Boolean);
+      document.getElementById("settings-bar-text").textContent = [...new Set(parts)].join(" · ");
+      document.getElementById("settings-bar-dirty").hidden = !settingsDirty();
     }
 
     let saving = null;
@@ -458,6 +478,7 @@
       return saving;
     };
     settingsDirty = () => JSON.stringify(payload()) !== baseline;
+    updateBar();
 
     settingsForm.addEventListener("submit", (e) => {
       e.preventDefault();

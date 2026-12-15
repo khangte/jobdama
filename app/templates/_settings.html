@@ -17,7 +17,9 @@
   <div class="filter-panel" id="panel-{{ key }}" role="group" aria-label="{{ label }}">{{ caller() }}</div>
 </div>
 {% endmacro %}
-  <aside class="settings-aside" id="collect-settings">
+  <aside class="settings-aside{% if not problem %} is-folded{% endif %}" id="collect-settings">
+  {# 태블릿 이상: 접힌 동안 현재 조건을 한 줄로 보여 주고 누르면 조건 폼이 펼쳐진다. 모바일(≤480)은 collect.css가 줄을 숨기고 폼을 늘 보여 준다 #}
+  <div class="settings-bar" id="settings-bar"><strong class="settings-bar-title">담기 조건</strong><p class="settings-bar-text" id="settings-bar-text"></p><p class="settings-bar-lead">저장하면 다음 담기부터 적용돼요. 담기 실행을 누르면 바뀐 조건을 먼저 저장해요.</p><span class="settings-bar-dirty" id="settings-bar-dirty" hidden>저장 안 됨</span><button class="secondary settings-bar-edit" type="button" id="settings-edit" aria-controls="settings-form" aria-expanded="{{ 'true' if problem else 'false' }}"><span class="edit-open">조건 편집</span><span class="edit-close">접기</span></button></div>
   {# 조건 접기 버튼: 화면에서 뺐다. 다시 쓰려면 아래 주석만 풀면 된다(JS·CSS는 남겨 둠) #}
   {# <button class="settings-toggle" id="collect-settings-toggle" type="button" aria-controls="settings-form" aria-expanded="true"><span class="toggle-open">조건 접기 ‹</span><span class="toggle-closed">조건 펼치기 ›</span></button> #}
   <form class="settings-form" id="settings-form" aria-labelledby="settings-heading" autocomplete="off" novalidate>
