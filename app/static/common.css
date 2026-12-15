@@ -33,3 +33,9 @@ select,textarea{font:inherit}select:focus-visible,textarea:focus-visible{outline
 @media(min-width:481px){.nav a[aria-current]{color:#00349c}}
 /* 데스크톱에서는 페이지 제목을 한 줄로. 좁은 화면은 <br>대로 두 줄 */
 @media(min-width:1100px){h1 br{display:none}}
+
+/* 연결 상태 아이콘과 연결 정보의 정렬 */
+.status-button .chevron{display:block;flex:none;width:7px;height:7px;margin:0 0 3px 5px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);font-size:0}
+.popover{text-align:left}
+.popover .connection-problems summary{text-align:left}
+.db-row small{margin-top:10px}

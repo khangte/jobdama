@@ -204,3 +204,11 @@
 
 .search-grid .search-filter .filter-control .region-words-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .region-words input:focus::placeholder { color: transparent; }
+
+@media (max-width: 1099.98px) {
+  .search-grid .search-filter:focus-within .field-hint { position:absolute; top:calc(100% + 4px); left:0; z-index:2; width:220px; max-width:calc(100vw - 40px); margin:0; padding:8px 10px; background:var(--panel); border:1px solid var(--border); border-radius:8px; box-shadow:0 4px 12px rgba(18,26,51,.08); pointer-events:none; }
+  .filter-options .search-filter:nth-child(odd):focus-within .field-hint {
+    left: auto;
+    right: 0;
+  }
+}
