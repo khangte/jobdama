@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from datetime import date
 
 import pytest
 
@@ -361,3 +362,16 @@ async def test_post_listing_passes_body(tmp_path):
     runner._fetcher = PostFetcher({})
     await run_all(runner)
     assert got == {"body": b"{}", "content_type": "application/json"}
+
+
+async def test_screen_gets_keywords_of_each_candidate(tmp_path, monkeypatch):
+    """후보를 찾은 검색어가 선별까지 간다. 두 검색어가 같은 공고를 찾으면 둘 다 넘긴다."""
+    for module in ("app.service", "app.collect_runner"):  # 고정 HTML의 마감일이 지나지 않은 날
+        monkeypatch.setattr(f"{module}.today_kst", lambda: date(2026, 11, 8))
+    other = "https://www.saramin.co.kr/list_b"
+    sources = (ListingSource(SARAMIN, (ListingRequest(SA_LIST, keyword="디자이너"), ListingRequest(other, keyword="회계"))),)
+    runner, store, _ = make(tmp_path, {other: saramin_list(55434315)}, sources=sources, screen=None,
+                            cfg=CollectConfig(region="any", career_max=None, career_min=None, title_exclude_words=[],
+                                              body_signal_words=[]))
+    run = await run_all(runner, dry_run=True)
+    assert [i["message"] for i in run["items"]] == ["검색어 불일치: 디자이너, 회계"] and store.create_calls == 0

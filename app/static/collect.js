@@ -263,6 +263,8 @@
     document.querySelector('a[href="#settings-form"]').addEventListener("click", openSettingsPanel);
     const SELECTS = ["job", "region", "career_min", "career_max", "education", "employment", "salary", "sort"];
     const WORDS = ["title_exclude_words", "body_signal_words"];
+    const GROUPS = ["synonyms"];  // 한 줄이 한 묶음이라 쉼표를 풀지 않는다
+    const CHECKS = ["keyword_match"];
     const summary = document.getElementById("settings-error");
     const note = document.getElementById("settings-status");
     const presetNote = document.getElementById("preset-status");
@@ -353,6 +355,8 @@
       SELECTS.forEach((name) => { field(name).value = cfg[name] ?? ""; });
       refreshFilterValues();
       WORDS.forEach((name) => { field(name).value = words(cfg[name].join("\n")).join("\n"); });
+      GROUPS.forEach((name) => { field(name).value = cfg[name].join("\n"); });
+      CHECKS.forEach((name) => { field(name).checked = cfg[name]; });
     }
 
     function payload() {
@@ -364,7 +368,8 @@
         max_per_site: field("max_per_site").value,  // 문자열 그대로 보내 2.5·2e1도 서버가 거른다
       };
       SELECTS.forEach((name) => { body[name] = field(name).value; });
-      WORDS.forEach((name) => { body[name] = lines(field(name).value); });
+      [...WORDS, ...GROUPS].forEach((name) => { body[name] = lines(field(name).value); });
+      CHECKS.forEach((name) => { body[name] = field(name).checked; });
       return body;
     }
 

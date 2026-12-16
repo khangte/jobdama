@@ -10,6 +10,8 @@ from pathlib import Path
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
+from app.collection.words import word_key
+
 log = logging.getLogger("jobdama.collect_config")
 
 # 지원하는 수집 사이트 키(화면 표시·정렬 순서의 기준)
@@ -76,6 +78,27 @@ DEFAULT_BODY_SIGNAL_WORDS = (
     "etl, elt",
     "데이터 파이프라인, data pipeline",
 )
+# 같은 말의 한글·영문·띄어쓰기 표기 묶음. 직무와 무관하게 자주 쓰는 것만 둔다
+DEFAULT_SYNONYMS = (
+    "데이터 엔지니어, data engineer, 데이터엔지니어",
+    "데이터 엔지니어링, data engineering",
+    "데이터 분석가, data analyst",
+    "데이터 사이언티스트, data scientist",
+    "데이터 파이프라인, data pipeline",
+    "백엔드, backend, back-end, 서버 개발, server",
+    "프론트엔드, frontend, front-end",
+    "풀스택, fullstack, full-stack, full stack",
+    "머신러닝, machine learning, ml",
+    "인공지능, ai",
+    "기획, pm, po, product manager, product owner",
+    "디자이너, designer",
+    "파이썬, python",
+    "자바, java",
+    "자바스크립트, javascript, js",
+    "타입스크립트, typescript, ts",
+    "쿠버네티스, kubernetes, k8s",
+    "데브옵스, devops",
+)
 
 
 def _error(field: str, message: str, **ctx) -> PydanticCustomError:
@@ -113,6 +136,10 @@ class CollectConfig(BaseModel):
     title_exclude_words: list[str] = Field(default_factory=lambda: list(DEFAULT_TITLE_EXCLUDE_WORDS), validate_default=True)
     # 선별: 제목·본문에 이 단어가 하나도 없으면 제외, 목록이 비면 검사 안 함(소문자 비교)
     body_signal_words: list[str] = Field(default_factory=lambda: list(DEFAULT_BODY_SIGNAL_WORDS), validate_default=True)
+    # 선별: 그 공고를 찾은 검색어가 공고명·주요 업무·자격 요건에 없으면 제외
+    keyword_match: bool = True
+    # 같은 뜻 단어 묶음(한 줄 = 한 묶음). 받아 온 공고를 거를 때만 쓰고 사이트 검색어는 늘리지 않는다
+    synonyms: list[str] = Field(default_factory=lambda: list(DEFAULT_SYNONYMS), validate_default=True)
 
     @model_validator(mode="before")
     @classmethod
@@ -131,7 +158,8 @@ class CollectConfig(BaseModel):
                 data["career_min"], data["career_max"] = _LEGACY_CAREER[old]
         return data
 
-    @field_validator("sites", "keywords", "region_words", "title_exclude_words", "body_signal_words", mode="before")
+    @field_validator("sites", "keywords", "region_words", "title_exclude_words", "body_signal_words",
+                     "synonyms", mode="before")
     @classmethod
     def _str_list(cls, v: object, info) -> object:
         """문자열 목록이 아닌 값은 필드 이름의 오류로 막는다. region_words는 쉼표로 받은 문자열도 나눈다."""
@@ -232,6 +260,32 @@ class CollectConfig(BaseModel):
         if len(seen) > MAX_WORDS:
             raise _error(info.field_name, "단어는 100개까지 넣을 수 있어요.")
         return lines
+
+    @field_validator("synonyms")
+    @classmethod
+    def _synonyms(cls, v: list[str]) -> list[str]:
+        """단어 목록과 같은 정리를 하되, 한 단어가 두 묶음에 있으면 막는다."""
+        owner: dict[str, int] = {}
+        lines, count = [], 0
+        for line in v:
+            words = [w for w in dict.fromkeys(x.strip().lower() for x in line.split(",")) if word_key(w)]
+            if not words:
+                continue
+            for w in words:
+                if len(w) > MAX_WORD_LEN:
+                    raise _error("synonyms", "단어는 30자 이내로 입력하세요: {word}", word=w)
+                if owner.setdefault(word_key(w), len(lines)) != len(lines):
+                    raise _error("synonyms", "두 묶음에 들어 있는 단어가 있어요: {word}", word=w)
+            count += len(words)
+            lines.append(", ".join(words))
+        if count > MAX_WORDS:
+            raise _error("synonyms", "단어는 100개까지 넣을 수 있어요.")
+        return lines
+
+    @property
+    def synonym_groups(self) -> list[list[str]]:
+        """동의어 묶음마다의 단어 목록."""
+        return [line.split(", ") for line in self.synonyms]
 
     @property
     def title_words(self) -> list[str]:

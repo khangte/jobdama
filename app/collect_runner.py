@@ -189,14 +189,12 @@ class CollectRunner:
     async def _run(self, run: dict, cfg: CollectConfig) -> None:
         """전체 사이트를 돌고 결과를 기록한다. 예상 못 한 오류는 실행 오류로 남기고 끝낸다."""
         try:
-            screen = self._screen or (lambda p: filters.screen(p, today_kst(), cfg))
-            screening = Screening(screen, self._collector, run["dry_run"])
             seen: set[str] = set()
             sources = self._sources if self._sources is not None else build_sources(cfg)
             for source in sources:
                 if self._stop:
                     break
-                await self._run_site(run, source, screening, seen, cfg)
+                await self._run_site(run, source, seen, cfg)
         except asyncio.CancelledError:
             self._current = None
             raise
@@ -216,8 +214,14 @@ class CollectRunner:
         except OSError:
             log.exception("실행 기록 파일 쓰기 실패")
 
-    async def _candidates(self, source: ListingSource, site: dict, seen: set[str], cfg: CollectConfig) -> list[str]:
-        """목록 페이지를 받아 아직 안 본 후보 URL을 앞에서 상한까지 돌려준다. 실패하면 site['error']를 채우고, 일부 페이지만 실패했으면 받은 링크는 유지한다."""
+    def _screening(self, run: dict, cfg: CollectConfig, keywords: tuple[str, ...]) -> Screening:
+        """공고 한 건의 선별 설정. keywords는 그 공고를 찾은 검색어들이다."""
+        screen = self._screen or (lambda p: filters.screen(p, today_kst(), cfg, keywords))
+        return Screening(screen, self._collector, run["dry_run"])
+
+    async def _candidates(self, source: ListingSource, site: dict, seen: set[str],
+                          cfg: CollectConfig) -> list[tuple[str, tuple[str, ...]]]:
+        """목록 페이지를 받아 아직 안 본 후보 (URL, 그 공고를 찾은 검색어들)을 앞에서 상한까지 돌려준다. 실패하면 site['error']를 채우고, 일부 페이지만 실패했으면 받은 링크는 유지한다."""
         by_keyword: dict[str, list[str]] = {}  # 검색어별 링크(같은 검색어의 여러 페이지는 이어 붙인다)
         for page in source.pages:
             try:
@@ -229,24 +233,25 @@ class CollectRunner:
             except (FetchError, ValueError) as e:
                 site["error"] = str(e)  # 일부 페이지만 실패했으면 받은 링크는 그대로 처리한다
         # 검색어 하나가 상한을 다 채우지 않도록 검색어별로 번갈아 하나씩 섞는다
-        links = [x for row in zip_longest(*by_keyword.values()) for x in row if x is not None]
+        rows = zip_longest(*([(link, kw) for link in found] for kw, found in by_keyword.items()))
+        links = [x for row in rows for x in row if x is not None]
         if not links:
             if not site["error"]:
                 site["error"] = "공고 링크 0건"
             return []
-        urls = []
-        for link in links:
+        found: dict[str, dict[str, None]] = {}  # URL → 검색어(순서 유지 집합)
+        for link, keyword in links:
             try:
                 url = normalize(link).url
             except UnsupportedURL:
                 continue
-            if url not in seen:
-                seen.add(url)
-                urls.append(url)
-        return urls[:cfg.max_per_site]
+            if url not in seen:  # seen은 앞선 사이트·목록에서 넘긴 URL
+                # 자소설닷컴은 요청 하나에 검색어 전체를 "\n"으로 이어 담는다
+                found.setdefault(url, {}).update(dict.fromkeys(k for k in keyword.split("\n") if k))
+        seen.update(found)
+        return [(url, tuple(kws)) for url, kws in found.items()][:cfg.max_per_site]
 
-    async def _run_site(self, run: dict, source: ListingSource, screening: Screening, seen: set[str],
-                        cfg: CollectConfig) -> None:
+    async def _run_site(self, run: dict, source: ListingSource, seen: set[str], cfg: CollectConfig) -> None:
         """한 사이트의 후보를 한 건씩 처리한다. 차단·연속 실패면 남은 후보를 처리하지 않는다."""
         key = source.site.key
         site = {"key": key, "name": source.site.name, "candidates": 0, "saved": 0, "exists": 0,
@@ -255,10 +260,10 @@ class CollectRunner:
         urls = await self._candidates(source, site, seen, cfg)
         site["candidates"] = len(urls)
         failures = 0
-        for url in urls:
+        for url, keywords in urls:
             if self._stop:
                 return
-            job = await self._service.run_one(url, screening)
+            job = await self._service.run_one(url, self._screening(run, cfg, keywords))
             site[job.status.group] += 1
             run["items"].append({
                 "site": key, "title": job.title or job.normalized_url or job.input_url, "company": job.company, "status": job.status.value,
