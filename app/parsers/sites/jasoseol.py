@@ -12,7 +12,7 @@ from selectolax.lexbor import LexborHTMLParser
 from app.models import Posting
 from app.collection.urls import NormalizedURL
 from app.parsers.common import clean, format_title, parse_iso_deadline
-from app.parsers.generic import parse_generic
+from app.parsers.generic import content_lines, parse_generic
 from app.parsers.html import html_to_lines, jsonld_jobposting, next_data
 from app.parsers.sections import extract_sections
 
@@ -24,6 +24,9 @@ def parse_jasoseol(html: str, target: NormalizedURL) -> Posting:
     if not c.get("title"):
         return p
     company = clean(c.get("name")) or p.company
+    # 모집 직무마다 "지원 마감"이 따로 붙는다. 전부 붙었을 때만 공고 전체가 마감이다
+    closed = sum(line == "지원 마감" for line in content_lines(LexborHTMLParser(html)))
+    expired = 0 < len(c.get("employments") or []) <= closed
     raw_title = clean(c["title"])
     end = c.get("end_time")
     updates: dict = {}
@@ -33,7 +36,7 @@ def parse_jasoseol(html: str, target: NormalizedURL) -> Posting:
     if raw_title not in clean(ld.get("title")):
         updates.update(career_raw=None, career_select=None, location=None, employment_type=None)
     return replace(
-        p, company=company, raw_title=raw_title, title=format_title(raw_title, company),
+        p, expired=expired, company=company, raw_title=raw_title, title=format_title(raw_title, company),
         deadline=parse_iso_deadline(end) if end else None, deadline_raw=str(end) if end else "상시채용",
         sections=extract_sections(html_to_lines(c.get("content"))), **updates,
     )

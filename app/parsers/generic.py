@@ -29,6 +29,18 @@ LOCATION_LABELS = ("근무지", "근무지역", "근무장소", "근무위치", 
 EMPLOYMENT_LABELS = ("고용형태", "근무형태", "채용형태", "고용 형태", "Employment Type")
 
 
+# 페이지가 이 공고의 마감을 알리는 문구(한 줄 전체). "조기 마감될 수 있습니다" 같은 안내는 맞지 않는다.
+# 주어 없는 "마감되었습니다."는 잡코리아가 모집 중인 공고에도 넣어 두어 세지 않는다
+_CLOSED_RE = re.compile(
+    r"(?:지원\s*마감|(?:지원이\s*)?마감된\s*(?:채용\s*)?공고(?:입니다)?|"
+    r"(?:본\s*)?(?:채용(?:\s*(?:정보|공고))?|공고|모집)(?:은|는|가|이)?\s*마감\s*(?:되었|됐)(?:습니다|어요))\s*[.!]?")
+
+
+def closed_marker(lines: list[str]) -> bool:
+    """마감 문구가 있는지. 강조 태그로 문장이 나뉘는 경우가 있어 이어진 3줄까지 합쳐 본다."""
+    return any(_CLOSED_RE.fullmatch(" ".join(lines[i:i + n])) for i in range(len(lines)) for n in (1, 2, 3))
+
+
 def content_lines(tree: LexborHTMLParser) -> list[str]:
     for junk in tree.css("header, nav, footer, aside, script, style, noscript, svg, template"):
         junk.decompose()
@@ -117,7 +129,7 @@ def parse_generic(html: str, target: NormalizedURL, body_html: str | None = None
         location=_short(clean_location(location)),
         deadline=deadline,
         deadline_raw=_short(deadline_raw),
-        expired=False,
+        expired=closed_marker(page_lines),
         sections=sections,
     )
 
