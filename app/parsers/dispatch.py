@@ -7,6 +7,7 @@ from app.collection.urls import (
     CATCH, GENERIC, GREETING, INCRUIT, JASOSEOL, JOBKOREA, JUMPIT, LINKEDIN, OKKY, PEOPLENJOB, RALLIT, SARAMIN, WANTED, WORK24,
     NormalizedURL,
 )
+from app.parsers.agency import mark_agency
 from app.parsers.generic import parse_generic
 from app.parsers.sites import saramin
 from app.parsers.sites.catch import parse_catch
@@ -25,6 +26,10 @@ from app.parsers.sites.work24 import parse_work24
 
 def parse_pages(target: NormalizedURL, pages: dict[str, str]) -> Posting:
     """pages: {'main': 공고 HTML, 'body': 본문 HTML(있으면)}"""
+    return mark_agency(_parse(target, pages), pages.get("main") or "", pages.get("body"))
+
+
+def _parse(target: NormalizedURL, pages: dict[str, str]) -> Posting:
     main = pages.get("main") or ""
     body = pages.get("body")
     site = target.site
