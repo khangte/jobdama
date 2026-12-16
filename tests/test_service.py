@@ -50,6 +50,9 @@ class FakeStore:
     def is_ended(self, page):
         return NotionStore.is_ended(SimpleNamespace(job_props={"stage": ("지원 단계", {})}), page)
 
+    async def stored_urls(self):
+        return {p["url_prop"]: (p.get("title"), p.get("url")) for p in self.pages if not self.is_ended(p)}
+
     async def update_posting(self, page_id, posting, company_id):
         if not self.update_skips:
             self.updates.append((page_id, posting.url))

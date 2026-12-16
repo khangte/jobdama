@@ -190,11 +190,16 @@ class CollectRunner:
         """전체 사이트를 돌고 결과를 기록한다. 예상 못 한 오류는 실행 오류로 남기고 끝낸다."""
         try:
             seen: set[str] = set()
+            try:
+                stored = await self._service.store.stored_urls()
+            except Exception as e:  # 못 읽으면 공고마다 하는 중복 확인에 맡긴다
+                log.warning("저장한 공고 URL 목록을 읽지 못함: %s", e)
+                stored = {}
             sources = self._sources if self._sources is not None else build_sources(cfg)
             for source in sources:
                 if self._stop:
                     break
-                await self._run_site(run, source, seen, cfg)
+                await self._run_site(run, source, seen, stored, cfg)
         except asyncio.CancelledError:
             self._current = None
             raise
@@ -219,9 +224,10 @@ class CollectRunner:
         screen = self._screen or (lambda p: filters.screen(p, today_kst(), cfg, keywords))
         return Screening(screen, self._collector, run["dry_run"])
 
-    async def _candidates(self, source: ListingSource, site: dict, seen: set[str],
-                          cfg: CollectConfig) -> list[tuple[str, tuple[str, ...]]]:
-        """목록 페이지를 받아 아직 안 본 후보 (URL, 그 공고를 찾은 검색어들)을 앞에서 상한까지 돌려준다. 실패하면 site['error']를 채우고, 일부 페이지만 실패했으면 받은 링크는 유지한다."""
+    async def _candidates(self, source: ListingSource, site: dict, seen: set[str], stored: dict,
+                          cfg: CollectConfig) -> tuple[list[tuple[str, tuple[str, ...]]], list[str]]:
+        """목록 페이지를 받아 (새 후보, 이미 저장한 URL)을 돌려준다. 새 후보는 (URL, 그 공고를 찾은 검색어들)이고
+        저장한 것을 뺀 뒤 앞에서 상한까지다. 실패하면 site['error']를 채우고, 일부 페이지만 실패했으면 받은 링크는 유지한다."""
         by_keyword: dict[str, list[str]] = {}  # 검색어별 링크(같은 검색어의 여러 페이지는 이어 붙인다)
         for page in source.pages:
             try:
@@ -238,7 +244,7 @@ class CollectRunner:
         if not links:
             if not site["error"]:
                 site["error"] = "공고 링크 0건"
-            return []
+            return [], []
         found: dict[str, dict[str, None]] = {}  # URL → 검색어(순서 유지 집합)
         for link, keyword in links:
             try:
@@ -249,16 +255,25 @@ class CollectRunner:
                 # 자소설닷컴은 요청 하나에 검색어 전체를 "\n"으로 이어 담는다
                 found.setdefault(url, {}).update(dict.fromkeys(k for k in keyword.split("\n") if k))
         seen.update(found)
-        return [(url, tuple(kws)) for url, kws in found.items()][:cfg.max_per_site]
+        fresh = [(url, tuple(kws)) for url, kws in found.items() if url not in stored]
+        return fresh[:cfg.max_per_site], [url for url in found if url in stored]
 
-    async def _run_site(self, run: dict, source: ListingSource, seen: set[str], cfg: CollectConfig) -> None:
+    async def _run_site(self, run: dict, source: ListingSource, seen: set[str], stored: dict,
+                        cfg: CollectConfig) -> None:
         """한 사이트의 후보를 한 건씩 처리한다. 차단·연속 실패면 남은 후보를 처리하지 않는다."""
         key = source.site.key
         site = {"key": key, "name": source.site.name, "candidates": 0, "saved": 0, "exists": 0,
                 "skipped": 0, "failed": 0, "error": None}
         run["sites"].append(site)
-        urls = await self._candidates(source, site, seen, cfg)
-        site["candidates"] = len(urls)
+        urls, known = await self._candidates(source, site, seen, stored, cfg)
+        site["candidates"] = len(urls) + len(known)
+        site["exists"] = len(known)
+        status = JobStatus.EXISTS
+        for url in known:
+            title, notion_url = stored[url]
+            run["items"].append({
+                "site": key, "title": title or url, "company": None, "status": status.value, "css": status.css,
+                "group": status.group, "message": "같은 공고 URL의 항목이 이미 있음", "notion_url": notion_url, "url": url})
         failures = 0
         for url, keywords in urls:
             if self._stop:

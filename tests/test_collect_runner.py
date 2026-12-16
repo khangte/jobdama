@@ -375,3 +375,18 @@ async def test_screen_gets_keywords_of_each_candidate(tmp_path, monkeypatch):
                                               body_signal_words=[]))
     run = await run_all(runner, dry_run=True)
     assert [i["message"] for i in run["items"]] == ["검색어 불일치: 디자이너, 회계"] and store.create_calls == 0
+
+
+async def test_stored_urls_do_not_take_candidate_slots(tmp_path):
+    """이미 저장한 공고는 상한을 자르기 전에 빼고 '이미 있음'으로 남긴다. 종료 항목은 후보에 남는다."""
+    store = FakeStore()
+    base = "https://www.saramin.co.kr/zf_user/jobs/view?rec_idx="
+    store.pages += [{"id": "a", "url": "https://notion.so/a", "url_prop": base + "100", "title": "저장한 공고"},
+                    {"id": "b", "url": "https://notion.so/b", "url_prop": base + "101",
+                     "properties": {"지원 단계": {"type": "status", "status": {"name": "⏹️ 종료"}}}}]
+    runner, _, _ = make(tmp_path, {SA_LIST: saramin_list(100, 101, 102, 103)}, sources=SOURCES[:1], store=store,
+                        cfg=CollectConfig(max_per_site=2))
+    run = await run_all(runner)
+    assert [i["url"][len(base):] for i in run["items"]] == ["100", "101", "102"]
+    assert run["items"][0]["status"] == "이미 있음" and run["items"][0]["title"] == "저장한 공고"
+    assert run["sites"][0]["exists"] == 1 and run["sites"][0]["candidates"] == 3

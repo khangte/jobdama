@@ -625,3 +625,15 @@ async def test_update_posting_replaces_body_and_properties(child_type):
     assert props["지원 단계"] == {"status": {"name": "📌 시작 전"}}
     assert props["마감일"] == {"date": None} and props["경력"] == {"select": None} and props["직무"] == {"select": None}
     assert "직무적합성" not in props  # 설정이 없으면 손대지 않는다
+
+
+async def test_stored_urls_normalized_and_skip_ended():
+    def handler(req: httpx.Request):
+        ended = job_page("p2", "끝난 공고", "https://www.saramin.co.kr/zf_user/jobs/view?rec_idx=2")
+        ended["properties"]["지원 단계"] = {"type": "status", "status": {"name": "⏹️ 종료"}}
+        return httpx.Response(200, json={"object": "list", "has_more": False, "results": [
+            job_page("p1", "공고", "https://www.saramin.co.kr/zf_user/jobs/relay/view?rec_idx=1&utm=x"), ended]})
+
+    urls = await make_store(handler).stored_urls()
+    assert list(urls) == ["https://www.saramin.co.kr/zf_user/jobs/view?rec_idx=1"]
+    assert urls[next(iter(urls))] == ("공고", "https://www.notion.so/p1")

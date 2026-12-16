@@ -17,10 +17,11 @@ from notion_client.errors import HTTPResponseError
 from notion_client.helpers import async_iterate_paginated_api
 
 from app.config import Settings
+from app.collection.urls import UnsupportedURL, normalize
 from app.models import NormalizedURL, Posting
 from app.notion.blocks import build_children, location_regions, prop_value
 from app.notion.errors import NotionError, describe_error, is_schema_error
-from app.notion.pages import normalize_title
+from app.notion.pages import normalize_title, page_title, page_url
 from app.notion.schema import COMPANY_ROLES, JOB_ROLES, Found, Role, pick_option, resolve_props
 from app.parsers.common import normalize_company
 
@@ -155,6 +156,28 @@ class NotionStore:
         results = res.get("results", [])
         # 종료가 아닌 항목이 있으면 그것을 고른다(종료 항목만 있을 때 갱신 대상이 된다)
         return next((r for r in results if not self.is_ended(r)), results[0] if results else None)
+
+    async def stored_urls(self) -> dict[str, tuple[str | None, str]]:
+        """DB에 있는 공고의 정규화 URL → (공고명, 노션 링크). 종료 항목은 갱신 대상이라 뺀다."""
+        return await self._retry_on_schema_change(self._stored_urls)
+
+    async def _stored_urls(self) -> dict[str, tuple[str | None, str]]:
+        """DB 전체를 한 번 읽는다(stored_urls의 본체)."""
+        name, info = self.job_props["url"]
+        out: dict[str, tuple[str | None, str]] = {}
+        pages = async_iterate_paginated_api(
+            self.client.data_sources.query, data_source_id=self.s.job_data_source_id, page_size=100)
+        async for page in pages:
+            value = page.get("properties", {}).get(name, {}).get(info["type"])
+            url = value if isinstance(value, str) else "".join(t.get("plain_text", "") for t in value or [])
+            if not url or self.is_ended(page):
+                continue
+            try:
+                url = normalize(url).url
+            except UnsupportedURL:
+                pass
+            out[url] = (page_title(page), page_url(page))
+        return out
 
     async def find_by_title(self, p: Posting, company_page_id: str | None) -> dict | None:
         """같은 기업의 공고 중 정규화한 공고명이 같은 첫 페이지. 다른 사이트·다른 URL로 올라온 같은 공고를 찾는다."""
