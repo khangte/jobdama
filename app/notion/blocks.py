@@ -113,6 +113,7 @@ def build_children(p: Posting, collected_at: datetime | None = None) -> list[dic
         _labeled("경력 조건", p.career_raw),
         _labeled("고용 형태", p.employment_type),
         _labeled("마감일", deadline),
+        _labeled("직무적합성 근거", p.fit_note or "상세 미확인으로 판단 보류"),
         _labeled("수집일", collected_at.date().isoformat()),
     ]
     for key in SECTION_KEYS:

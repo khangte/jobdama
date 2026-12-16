@@ -141,6 +141,15 @@ class CollectConfig(BaseModel):
     # 같은 뜻 단어 묶음(한 줄 = 한 묶음). 받아 온 공고를 거를 때만 쓰고 사이트 검색어는 늘리지 않는다
     synonyms: list[str] = Field(default_factory=lambda: list(DEFAULT_SYNONYMS), validate_default=True)
 
+    # 직무 판별: 한 줄이 "노션 직무 값: 단어, 단어". 위에서부터 처음 맞는 값을 쓴다
+    job_labels: list[str] = Field(default_factory=list)
+    # 내 기술 단어. 비면 직무적합성을 매기지 않는다
+    my_skills: list[str] = Field(default_factory=list)
+    # 직무적합성 최상·상·중에 필요한 기술 일치 개수
+    fit_top_count: int = 3
+    fit_high_count: int = 2
+    fit_mid_count: int = 1
+
     @model_validator(mode="before")
     @classmethod
     def _migrate_legacy(cls, data: object) -> object:
@@ -159,7 +168,7 @@ class CollectConfig(BaseModel):
         return data
 
     @field_validator("sites", "keywords", "region_words", "title_exclude_words", "body_signal_words",
-                     "synonyms", mode="before")
+                     "synonyms", "job_labels", "my_skills", mode="before")
     @classmethod
     def _str_list(cls, v: object, info) -> object:
         """문자열 목록이 아닌 값은 필드 이름의 오류로 막는다. region_words는 쉼표로 받은 문자열도 나눈다."""
@@ -243,7 +252,7 @@ class CollectConfig(BaseModel):
             raise _error(info.field_name, "목록에서 고르세요.")
         return v
 
-    @field_validator("title_exclude_words", "body_signal_words")
+    @field_validator("title_exclude_words", "body_signal_words", "my_skills")
     @classmethod
     def _words(cls, v: list[str], info) -> list[str]:
         """한 항목을 한 줄로 보고 쉼표로 단어를 나눈다. 단어는 공백을 지우고 소문자로 바꾸며, 앞 줄에 나온 중복과 빈 줄을 버린 뒤 단어 길이·개수를 제한한다."""
@@ -281,6 +290,52 @@ class CollectConfig(BaseModel):
         if count > MAX_WORDS:
             raise _error("synonyms", "단어는 100개까지 넣을 수 있어요.")
         return lines
+
+    @field_validator("job_labels")
+    @classmethod
+    def _job_labels(cls, v: list[str]) -> list[str]:
+        """"값: 단어, 단어" 형식을 확인한다. 값은 그대로, 단어는 소문자로 둔다."""
+        lines, count = [], 0
+        for line in v:
+            if not line.strip():
+                continue
+            label, _, rest = line.replace("：", ":").partition(":")
+            label = label.strip()
+            words = [w for w in dict.fromkeys(x.strip().lower() for x in rest.split(",")) if word_key(w)]
+            if not label or not words or "," in label:
+                raise _error("job_labels", "'직무 값: 단어, 단어' 형식으로 입력하세요: {line}", line=line.strip())
+            if len(label) > MAX_WORD_LEN or any(len(w) > MAX_WORD_LEN for w in words):
+                raise _error("job_labels", "직무 값과 단어는 30자 이내로 입력하세요: {line}", line=line.strip())
+            count += len(words)
+            lines.append(f"{label}: {', '.join(words)}")
+        if count > MAX_WORDS:
+            raise _error("job_labels", "단어는 100개까지 넣을 수 있어요.")
+        return lines
+
+    @field_validator("fit_top_count", "fit_high_count", "fit_mid_count", mode="before")
+    @classmethod
+    def _fit_count(cls, v: object, info) -> int:
+        if isinstance(v, str) and v.strip().isdigit():
+            v = int(v)
+        if isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= 20:
+            raise _error(info.field_name, "1~20 사이 숫자를 입력하세요.")
+        return v
+
+    @model_validator(mode="after")
+    def _fit_order(self) -> CollectConfig:
+        if not self.fit_top_count >= self.fit_high_count >= self.fit_mid_count:
+            raise _error("fit_top_count", "일치 개수는 최상 ≥ 상 ≥ 중 순서로 입력하세요.")
+        return self
+
+    @property
+    def job_label_words(self) -> list[tuple[str, list[str]]]:
+        """(직무 값, 판별 단어 목록)을 적힌 순서로."""
+        return [(label, words.split(", ")) for label, _, words in (line.rpartition(": ") for line in self.job_labels)]
+
+    @property
+    def skill_words(self) -> list[str]:
+        """내 기술 단어를 펼친 목록."""
+        return split_words(self.my_skills)
 
     @property
     def synonym_groups(self) -> list[list[str]]:

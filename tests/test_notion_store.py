@@ -34,7 +34,8 @@ STAGE = {"type": "status", "status": {
     "options": [{"id": "s1", "name": "📌 시작 전"}, {"id": "s2", "name": "✅ 지원 완료"}],
     "groups": [{"name": "To-do", "option_ids": ["s1"]}, {"name": "Complete", "option_ids": ["s2"]}]}}
 JOB_SCHEMA = {"공고명": {"type": "title"}, "기업명": RELATION, "마감일": {"type": "date"},
-              "경력": {"type": "select"}, "근무지역": {"type": "select"}, "URL": {"type": "url"}, "지원 단계": STAGE}
+              "경력": {"type": "select"}, "근무지역": {"type": "select"}, "URL": {"type": "url"}, "지원 단계": STAGE,
+              "직무": {"type": "select"}, "직무적합성": {"type": "select"}}
 COMPANY_SCHEMA = {"기업명": {"type": "title"}, "상태": {"type": "select", "select": {
     "options": [{"id": "c0", "name": "⭐ 관심"}, {"id": "c1", "name": "⚪️ 리서치 중"}]}}}
 
@@ -247,12 +248,12 @@ async def test_schema_check_company_as_text_skips_company_db():
 def test_resolve_renamed_columns_by_type_and_keyword():
     found, problems, warnings = resolve_props({
         "제목": {"type": "title"}, "회사": RELATION, "지원일": {"type": "date"}, "지원 마감": {"type": "date"},
-        "연차": {"type": "multi_select"}, "직무": {"type": "select"}, "공고 주소": {"type": "url"},
+        "연차": {"type": "multi_select"}, "직무": {"type": "select"}, "공고 주소": {"type": "url"}, "직무적합성": {"type": "select"},
         "진행": {"type": "status"}, "근무지": {"type": "rich_text"}, "메모": {"type": "rich_text"},
     }, JOB_ROLES)
     assert {k: v[0] for k, v in found.items()} == {
         "title": "제목", "company": "회사", "url": "공고 주소", "deadline": "지원 마감",
-        "career": "연차", "location": "근무지", "stage": "진행"}
+        "career": "연차", "location": "근무지", "fit": "직무적합성", "role": "직무", "stage": "진행"}
     assert problems == warnings == []
 
 
@@ -260,12 +261,13 @@ def test_resolve_needs_keyword_for_date_and_select():
     # 날짜·선택 열이 하나뿐이어도 이름이 안 맞으면 쓰지 않는다(지원일에 마감일이 들어가지 않게)
     found, problems, warnings = resolve_props({
         "공고명": {"type": "title"}, "기업명": RELATION, "URL": {"type": "url"},
-        "지원일": {"type": "date"}, "직무": {"type": "select"},
+        "지원일": {"type": "date"}, "메모": {"type": "select"},
     }, JOB_ROLES)
     assert set(found) == {"title", "company", "url"} and problems == []
     assert [w.split(":")[0] for w in warnings] == [
         "마감일 열을 정하지 못해 비워 둠", "경력 열을 정하지 못해 비워 둠",
-        "근무지역 열을 정하지 못해 비워 둠", "지원 단계 열을 정하지 못해 비워 둠"]
+        "근무지역 열을 정하지 못해 비워 둠", "직무적합성 열을 정하지 못해 비워 둠", "직무 열을 정하지 못해 비워 둠",
+        "지원 단계 열을 정하지 못해 비워 둠"]
 
 
 def test_resolve_ambiguous_and_type_priority():
@@ -583,3 +585,12 @@ async def test_find_company_read_only():
     assert await store.find_company("(주)와이온랩") == "c-1"
     assert await store.find_company("없는회사") is None
     assert all(path.endswith("/query") for _, path in calls)
+
+
+def test_role_and_fit_columns_resolved():
+    """'직무적합성'은 직무 열로 잡히지 않는다."""
+    props = {"직무적합성": {"type": "select"}, "직무": {"type": "multi_select"}}
+    found, _, _ = resolve_props(props, JOB_ROLES)
+    assert found["fit"][0] == "직무적합성" and found["role"][0] == "직무"
+    found, _, _ = resolve_props({"직무적합성": {"type": "multi_select"}}, JOB_ROLES)
+    assert "role" not in found and "fit" not in found

@@ -6,7 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.collection.collect_config import CollectConfig
-from app.collection.filters import evaluate
+from app.collection.filters import evaluate, screen
 from app.collection.words import find, matches_keyword
 from app.models import Posting
 
@@ -74,3 +74,55 @@ def test_synonym_in_two_groups_rejected():
     with pytest.raises(ValidationError, match="두 묶음"):
         CollectConfig(synonyms=["백엔드, backend", "server, back-end"])
     assert CollectConfig(synonyms=[" A , b ", ""]).synonyms == ["a, b"]
+
+
+def fit_posting(tasks, requirements, **kw):
+    sections = {k: v for k, v in (("주요 업무", tasks), ("자격 요건", requirements)) if v}
+    return Posting(source="s", url="u", title="t", raw_title="개발자", company="A", location="서울",
+                   sections=sections, **kw)
+
+
+def graded(p, **kw):
+    cfg = CollectConfig(title_exclude_words=[], body_signal_words=[], career_max=None, **kw)
+    out, reason = screen(p, date(2026, 11, 8), cfg)
+    assert reason is None
+    return out
+
+
+SKILLS = ["python", "airflow", "kafka"]
+
+
+@pytest.mark.parametrize("requirements,years,grade", [
+    (["Python, Airflow, Kafka"], None, "최상"),
+    (["Python, Airflow, Kafka"], "경력 1년 이상", "상"),
+    (["Python, Airflow, Kafka"], "경력 3년 이상", "중"),
+    (["Python, Airflow"], None, "상"),
+    (["Python"], None, "중"),
+    (["Java"], None, "하"),
+])
+def test_fit_grade(requirements, years, grade):
+    p = graded(fit_posting(["개발"], requirements, career_raw=years), my_skills=SKILLS)
+    assert p.fit == grade and p.fit_note.startswith(grade)
+
+
+def test_fit_blank_without_both_sections_or_skills():
+    assert graded(fit_posting(["Python"], []), my_skills=SKILLS).fit is None
+    assert graded(fit_posting(["Python"], ["Python"])).fit is None
+
+
+def test_fit_counts_synonyms_once_and_thresholds_configurable():
+    p = fit_posting(["파이썬"], ["Python"])
+    assert graded(p, my_skills=["python", "파이썬"]).fit_note == "중 - 일치 기술: python / 최소 경력 0년"
+    assert graded(p, my_skills=["python"], fit_top_count=1, fit_high_count=1).fit == "최상"
+
+
+def test_job_label_first_match_in_list_order():
+    labels = ["데이터 엔지니어: etl, data engineer", "백엔드: python"]
+    p = fit_posting(["Python ETL 개발"], [])
+    assert graded(p, job_labels=labels).job_label == "데이터 엔지니어"
+    assert graded(p, job_labels=["디자이너: figma"]).job_label is None
+
+
+def test_job_labels_format_checked():
+    with pytest.raises(ValidationError, match="형식"):
+        CollectConfig(job_labels=["etl, python"])

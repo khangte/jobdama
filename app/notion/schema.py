@@ -12,6 +12,7 @@ class Role(NamedTuple):
     keywords: tuple[str, ...] = ()  # 이름(소문자, 공백 제거)에 들어 있으면 후보
     required: bool = False  # 못 찾으면 저장을 막는다. 아니면 비우고 경고만
     by_type: bool = True  # 첫 형식인 열이 하나뿐이면 이름을 보지 않고 쓴다
+    avoid: tuple[str, ...] = ()  # 이름에 있으면 후보에서 뺀다
 
 
 JOB_ROLES = {
@@ -22,6 +23,9 @@ JOB_ROLES = {
     "deadline": Role("마감일", ("date", "rich_text"), ("마감", "deadline", "due"), by_type=False),
     "career": Role("경력", ("select", "multi_select", "rich_text"), ("경력", "career", "연차", "experience"), by_type=False),
     "location": Role("근무지역", ("multi_select", "select", "rich_text"), ("근무지역", "근무지", "location"), by_type=False),
+    "fit": Role("직무적합성", ("select", "rich_text"), ("적합", "fit"), by_type=False),
+    "role": Role("직무", ("select", "multi_select", "rich_text"), ("직무", "job", "position"), by_type=False,
+                 avoid=("적합", "fit")),
     "stage": Role("지원 단계", ("status", "select"), ("단계", "상태", "stage", "status")),
 }
 COMPANY_ROLES = {
@@ -36,7 +40,8 @@ Found = dict[str, tuple[str, dict]]  # 역할 -> (열 이름, 스키마의 속�
 
 def _pick(props: dict, role: Role) -> tuple[tuple[str, dict] | None, str]:
     """역할에 맞는 열 하나와, 못 찾았으면 그 이유."""
-    cands = [(n, p) for n, p in props.items() if p.get("type") in role.types]
+    cands = [(n, p) for n, p in props.items()
+             if p.get("type") in role.types and not any(a in n.lower() for a in role.avoid)]
     if role.by_type:
         first = [c for c in cands if c[1]["type"] == role.types[0]]
         if len(first) == 1:

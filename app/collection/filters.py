@@ -7,7 +7,7 @@ from dataclasses import replace
 from datetime import date
 
 from app.collection.collect_config import CHOICES, CollectConfig
-from app.collection.words import find, matches_keyword
+from app.collection.words import expand, find, matches_keyword
 from app.models import PROVINCE_NAMES, REGION_NAMES, Posting
 
 _RANK = {None: 0, "신입": 0, "신입/경력": 0, "경력무관": 0, "1년 이상": 1, "2년 이상": 2, "3년 이상": 3}
@@ -107,8 +107,40 @@ def evaluate(posting: Posting, today: date, cfg: CollectConfig, keywords: tuple[
     return None
 
 
+def _job_label(posting: Posting, cfg: CollectConfig) -> str | None:
+    """공고명·주요 업무에 판별 단어가 있는 첫 직무 값."""
+    text = " ".join([posting.raw_title, *posting.sections.get("주요 업무", [])])
+    return next((label for label, words in cfg.job_label_words if find(text, words, cfg.synonym_groups)), None)
+
+
+def _fit(posting: Posting, cfg: CollectConfig) -> tuple[str | None, str | None]:
+    """(직무적합성 등급, 근거). 내 기술 단어나 주요 업무·자격 요건 중 하나가 없으면 매기지 않는다."""
+    tasks, requirements = posting.sections.get("주요 업무"), posting.sections.get("자격 요건")
+    if not (cfg.skill_words and tasks and requirements):
+        return None, None
+    text = " ".join([*tasks, *requirements])
+    synonyms = cfg.synonym_groups
+    matched: dict[tuple[str, ...], str] = {}  # 동의어 묶음이 같은 단어는 한 번만 센다
+    for skill in cfg.skill_words:
+        if find(text, (skill,), synonyms):
+            matched.setdefault(expand((skill,), synonyms), skill)
+    years, low = career_range(posting)[0], cfg.career_min or 0
+    if len(matched) >= cfg.fit_top_count and years <= low:
+        grade = "최상"
+    elif len(matched) >= cfg.fit_high_count and years <= low + 1:
+        grade = "상"
+    else:
+        grade = "중" if len(matched) >= cfg.fit_mid_count else "하"
+    skills = ", ".join(matched.values()) or "없음"
+    return grade, f"{grade} - 일치 기술: {skills} / 최소 경력 {years}년"
+
+
 def screen(posting: Posting, today: date, cfg: CollectConfig,
            keywords: tuple[str, ...] = ()) -> tuple[Posting, str | None]:
-    """본문 경력을 반영한 공고와 제외 사유를 함께 돌려준다."""
+    """본문 경력을 반영한 공고와 제외 사유를 함께 돌려준다. 통과하면 직무·직무적합성도 채운다."""
     p = with_body_career(posting)
-    return p, evaluate(p, today, cfg, keywords)
+    reason = evaluate(p, today, cfg, keywords)
+    if reason is None:
+        grade, note = _fit(p, cfg)
+        p = replace(p, job_label=_job_label(p, cfg), fit=grade, fit_note=note)
+    return p, reason

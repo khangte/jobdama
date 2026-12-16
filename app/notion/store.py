@@ -191,6 +191,8 @@ class NotionStore:
             "url": p.url,
             "deadline": deadline or (p.deadline_raw if types.get("deadline") == "rich_text" else None),
             "career": p.career_select,
+            "role": p.job_label,
+            "fit": p.fit,
             "stage": pick_option(found["stage"][1], STAGE_DEFAULT) if "stage" in found else None,
         }
         props = {found[role][0]: prop_value(types[role], v) for role, v in values.items() if v and role in found}

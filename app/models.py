@@ -145,6 +145,10 @@ class Posting:
     deadline_raw: str | None = None
     expired: bool = False
     sections: dict[str, list[str]] = field(default_factory=dict)
+    # 아래는 자동 담기 선별이 설정으로 채운다. 판단할 수 없으면 비운다
+    job_label: str | None = None  # 직무
+    fit: str | None = None  # 직무적합성 등급
+    fit_note: str | None = None  # 직무적합성 근거
 
     @property
     def body_found(self) -> bool:
