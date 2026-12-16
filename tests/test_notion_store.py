@@ -1,6 +1,7 @@
 """노션 API 요청 형식 검증. httpx MockTransport로 실제 notion-client가 보내는 요청을 가로챈다."""
 
 import json
+from dataclasses import replace
 
 import httpx
 import pytest
@@ -10,7 +11,7 @@ from notion_client.errors import HTTPResponseError
 from app.config import Settings
 from app.notion.blocks import build_children, location_regions
 from app.notion.errors import NotionError
-from app.notion.pages import is_closed, normalize_title
+from app.notion.pages import normalize_title
 from app.notion.schema import COMPANY_ROLES, JOB_ROLES, pick_option, resolve_props
 from app.notion.store import NotionStore, extract_notion_id
 from app.models import Posting
@@ -513,10 +514,13 @@ def test_normalize_title_empty_when_only_brackets():
     assert normalize_title("[채용공고]", "A") == ""
 
 
-def test_is_closed():
-    assert is_closed({"properties": {"지원 단계": {"type": "status", "status": {"name": "⏹️ 종료"}}}})
-    assert not is_closed({"properties": {"지원 단계": {"type": "status", "status": {"name": "📌 시작 전"}}}})
-    assert not is_closed({"properties": {"지원 단계": {"type": "status", "status": None}}})
+def test_is_ended_reads_stage_column_only():
+    store = make_store(schema_handler())
+    page = lambda col, name: {"properties": {col: {"type": "status", "status": name and {"name": name}}}}
+    assert store.is_ended(page("지원 단계", "⏹️ 종료"))
+    assert not store.is_ended(page("지원 단계", "📌 시작 전"))
+    assert not store.is_ended(page("지원 단계", None))
+    assert not store.is_ended(page("불합 단계", "전형 종료"))
 
 
 def job_page(pid: str, title: str, url: str) -> dict:
@@ -594,3 +598,30 @@ def test_role_and_fit_columns_resolved():
     assert found["fit"][0] == "직무적합성" and found["role"][0] == "직무"
     found, _, _ = resolve_props({"직무적합성": {"type": "multi_select"}}, JOB_ROLES)
     assert "role" not in found and "fit" not in found
+
+
+@pytest.mark.parametrize("child_type", ["paragraph", "child_page"])
+async def test_update_posting_replaces_body_and_properties(child_type):
+    calls = []
+
+    def handler(req: httpx.Request):
+        calls.append((req.method, req.url.path, json.loads(req.content) if req.content else None))
+        if req.method == "GET":
+            return httpx.Response(200, json={"object": "list", "has_more": False,
+                                             "results": [{"id": "b1", "type": child_type, "has_children": False}]})
+        return httpx.Response(200, json={"object": "page", "id": "p1", "results": []})
+
+    store = make_store(handler)
+    posting = replace(parse_saramin("saramin_55434315.html", "55434315"), deadline=None, career_select=None,
+                      job_label="", fit_note=None)
+    reason = await store.update_posting("p1", posting, "c-1")
+    if child_type == "child_page":
+        assert reason == "하위 페이지·데이터베이스가 있음" and [c[0] for c in calls] == ["GET"]
+        return
+    assert reason is None
+    assert [(c[0], c[1]) for c in calls] == [("GET", "/v1/blocks/p1/children"), ("PATCH", "/v1/blocks/p1/children"),
+                                             ("DELETE", "/v1/blocks/b1"), ("PATCH", "/v1/pages/p1")]
+    props = calls[-1][2]["properties"]
+    assert props["지원 단계"] == {"status": {"name": "📌 시작 전"}}
+    assert props["마감일"] == {"date": None} and props["경력"] == {"select": None} and props["직무"] == {"select": None}
+    assert "직무적합성" not in props  # 설정이 없으면 손대지 않는다

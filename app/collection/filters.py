@@ -137,16 +137,20 @@ def evaluate(posting: Posting, today: date, cfg: CollectConfig, keywords: tuple[
 
 
 def _job_label(posting: Posting, cfg: CollectConfig) -> str | None:
-    """공고명·주요 업무에 판별 단어가 있는 첫 직무 값."""
+    """공고명·주요 업무에 판별 단어가 있는 첫 직무 값. 판별 설정이 없으면 None, 맞는 항목이 없으면 ""."""
+    if not cfg.job_labels:
+        return None
     text = " ".join([posting.raw_title, *posting.sections.get("주요 업무", [])])
-    return next((label for label, words in cfg.job_label_words if find(text, words, cfg.synonym_groups)), None)
+    return next((label for label, words in cfg.job_label_words if find(text, words, cfg.synonym_groups)), "")
 
 
 def _fit(posting: Posting, cfg: CollectConfig) -> tuple[str | None, str | None]:
-    """(직무적합성 등급, 근거). 내 기술 단어나 주요 업무·자격 요건 중 하나가 없으면 매기지 않는다."""
+    """(직무적합성 등급, 근거). 내 기술 단어가 없으면 (None, None), 주요 업무·자격 요건 중 하나가 없으면 보류 근거만."""
     tasks, requirements = posting.sections.get("주요 업무"), posting.sections.get("자격 요건")
-    if not (cfg.skill_words and tasks and requirements):
+    if not cfg.skill_words:
         return None, None
+    if not (tasks and requirements):
+        return None, "상세 미확인으로 판단 보류"
     text = " ".join([*tasks, *requirements])
     synonyms = cfg.synonym_groups
     matched: dict[tuple[str, ...], str] = {}  # 동의어 묶음이 같은 단어는 한 번만 센다

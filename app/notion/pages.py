@@ -28,15 +28,6 @@ def normalize_title(title: str, company: str | None) -> str:
     return key
 
 
-def is_closed(page: dict) -> bool:
-    """페이지의 상태·선택 속성 값에 '종료'가 들어 있는지."""
-    for prop in page.get("properties", {}).values():
-        kind = prop.get("type")
-        if kind in ("status", "select") and "종료" in ((prop.get(kind) or {}).get("name") or ""):
-            return True
-    return False
-
-
 def page_url(page: dict) -> str:
     """페이지의 노션 URL. 응답에 url이 없으면 ID로 만든다."""
     return page.get("url") or f"https://www.notion.so/{page['id'].replace('-', '')}"

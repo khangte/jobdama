@@ -120,7 +120,7 @@ def test_job_label_first_match_in_list_order():
     labels = ["데이터 엔지니어: etl, data engineer", "백엔드: python"]
     p = fit_posting(["Python ETL 개발"], [])
     assert graded(p, job_labels=labels).job_label == "데이터 엔지니어"
-    assert graded(p, job_labels=["디자이너: figma"]).job_label is None
+    assert graded(p, job_labels=["디자이너: figma"]).job_label == ""  # 설정은 있고 맞는 항목이 없음
 
 
 def test_job_labels_format_checked():

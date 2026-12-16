@@ -1,6 +1,7 @@
 """가짜 수집기·가짜 노션으로 처리 흐름 검증 (네트워크 없음)."""
 
 import asyncio
+from types import SimpleNamespace
 
 import httpx
 
@@ -9,6 +10,7 @@ from dataclasses import replace
 
 from app.models import JobStatus
 from app.notion.pages import normalize_title, page_url
+from app.notion.store import NotionStore
 from app.collection.collector import Collector
 from app.collection.urls import normalize
 from app.service import JobService, Screening
@@ -42,6 +44,16 @@ class FakeStore:
         self.create_lands_anyway = create_lands_anyway
         self.create_calls = 0
         self.company_creates = 0
+        self.updates: list[tuple] = []
+        self.update_skips: str | None = None
+
+    def is_ended(self, page):
+        return NotionStore.is_ended(SimpleNamespace(job_props={"stage": ("지원 단계", {})}), page)
+
+    async def update_posting(self, page_id, posting, company_id):
+        if not self.update_skips:
+            self.updates.append((page_id, posting.url))
+        return self.update_skips
 
     async def find_by_url(self, target):
         await asyncio.sleep(0.01)
@@ -398,12 +410,55 @@ async def test_run_one_dry_run_writes_nothing():
     assert store.create_calls == 0 and store.company_creates == 0
 
 
-async def test_run_one_exists_closed_suffix():
+def ended_store(url_prop=CANON, **kw):
     store = FakeStore()
-    store.pages.append({"id": "old", "url": "https://notion.so/old", "url_prop": CANON, **CLOSED})
+    company = kw.pop("company", None)
+    store.pages.append({"id": "old", "url": "https://notion.so/old", "url_prop": url_prop, "company": company,
+                        "title": kw.pop("title", ""), **CLOSED})
+    return store
+
+
+async def test_run_one_updates_ended_page_with_same_url():
+    store = ended_store()
+    job = await make(FakeFetcher(LIVE), store).run_one(URL, auto(store))
+    assert (job.status, job.message, job.notion_url) == (JobStatus.SAVED, "종료 항목 갱신", "https://notion.so/old")
+    assert store.updates == [("old", CANON)] and store.create_calls == 0
+
+
+async def test_run_one_updates_ended_page_with_same_title():
+    store = FakeStore()
     svc = make(FakeFetcher(LIVE), store)
+    await svc.run_one(URL, auto(store))
+    store.pages[0].update(url_prop="https://other.example/1", **CLOSED)
     job = await svc.run_one(URL, auto(store))
-    assert job.status is JobStatus.EXISTS and job.message.endswith(" (종료)")
+    assert job.message == "종료 항목 갱신" and store.updates == [("page-1", CANON)] and store.create_calls == 1
+
+
+async def test_run_one_ended_page_needs_screening_to_pass():
+    store = ended_store()
+    job = await make(FakeFetcher(LIVE), store).run_one(URL, auto(store, screen=lambda p: (p, "마감됨")))
+    assert job.status is JobStatus.SKIPPED and store.updates == []
+
+
+async def test_run_one_ended_page_dry_run_only_marks():
+    store = ended_store()
+    job = await make(FakeFetcher(LIVE), store).run_one(URL, auto(store, dry_run=True))
+    assert (job.status, job.message) == (JobStatus.PREVIEW, "종료 항목 갱신 대상") and store.updates == []
+
+
+async def test_run_one_ended_update_skip_reason():
+    store = ended_store()
+    store.update_skips = "하위 페이지·데이터베이스가 있음"
+    job = await make(FakeFetcher(LIVE), store).run_one(URL, auto(store))
+    assert job.status is JobStatus.EXISTS and job.message == "종료 항목 갱신 건너뜀: 하위 페이지·데이터베이스가 있음"
+
+
+async def test_pasted_link_leaves_ended_page():
+    store = ended_store()
+    svc = make(FakeFetcher(LIVE), store)
+    job = svc.submit(URL)
+    await svc.wait_idle()
+    assert job.status is JobStatus.EXISTS and store.updates == []
 
 
 async def test_run_one_uses_screening_collector():

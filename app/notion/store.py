@@ -131,6 +131,13 @@ class NotionStore:
         """같은 공고 URL이 이미 있는지. 예전에 다른 형식(추적 파라미터 포함 등)으로 저장한 URL도 함께 찾는다."""
         return await self._retry_on_schema_change(lambda: self._find_by_url(target))
 
+    def is_ended(self, page: dict) -> bool:
+        """지원 단계 열의 값이 종료인지."""
+        if "stage" not in self.job_props:
+            return False
+        prop = page.get("properties", {}).get(self.job_props["stage"][0]) or {}
+        return "종료" in ((prop.get(prop.get("type")) or {}).get("name") or "")
+
     async def _find_by_url(self, target: NormalizedURL) -> dict | None:
         """같은 공고 URL 페이지를 조회한다(find_by_url의 본체)."""
         prop, info = self.job_props["url"]
@@ -145,7 +152,8 @@ class NotionStore:
             page_size=5,
         )
         results = res.get("results", [])
-        return results[0] if results else None
+        # 종료가 아닌 항목이 있으면 그것을 고른다(종료 항목만 있을 때 갱신 대상이 된다)
+        return next((r for r in results if not self.is_ended(r)), results[0] if results else None)
 
     async def find_by_title(self, p: Posting, company_page_id: str | None) -> dict | None:
         """같은 기업의 공고 중 정규화한 공고명이 같은 첫 페이지. 다른 사이트·다른 URL로 올라온 같은 공고를 찾는다."""
@@ -170,18 +178,21 @@ class NotionStore:
         title_col = self.job_props["title"][0]
         pages = async_iterate_paginated_api(
             self.client.data_sources.query, data_source_id=self.s.job_data_source_id, filter=filt, page_size=100)
+        ended = None
         async for page in pages:
             parts = page.get("properties", {}).get(title_col, {}).get("title", [])
             if normalize_title("".join(t.get("plain_text", "") for t in parts), p.company) == want:
-                return page
-        return None
+                if not self.is_ended(page):
+                    return page
+                ended = ended or page
+        return ended
 
     async def create_posting(self, p: Posting, company_page_id: str | None) -> dict:
         """공고 페이지를 만든다."""
         return await self._retry_on_schema_change(lambda: self._create_posting(p, company_page_id))
 
-    async def _create_posting(self, p: Posting, company_page_id: str | None) -> dict:
-        """스키마에 맞는 속성으로 공고 페이지를 만든다(create_posting의 본체)."""
+    def _properties(self, p: Posting, company_page_id: str | None) -> dict:
+        """스키마에 맞는 속성 값. 값이 없는 열은 넣지 않는다."""
         found = self.job_props
         types = {role: info["type"] for role, (_, info) in found.items()}
         deadline = p.deadline.isoformat() if p.deadline else None
@@ -203,11 +214,57 @@ class NotionStore:
                 props[name] = {"multi_select": [{"name": region} for region in regions]}
             else:
                 props[name] = prop_value(info["type"], " ".join(regions))
+        return props
+
+    async def _create_posting(self, p: Posting, company_page_id: str | None) -> dict:
+        """스키마에 맞는 속성으로 공고 페이지를 만든다(create_posting의 본체)."""
         return await self.client.pages.create(
             parent={"type": "data_source_id", "data_source_id": self.s.job_data_source_id},
-            properties=props,
+            properties=self._properties(p, company_page_id),
             children=build_children(p),
         )
+
+    async def update_posting(self, page_id: str, p: Posting, company_page_id: str | None) -> str | None:
+        """종료 항목을 새 공고로 갱신한다. 갱신하지 않았으면 그 이유를 돌려준다."""
+        return await self._retry_on_schema_change(lambda: self._update_posting(page_id, p, company_page_id))
+
+    async def _update_posting(self, page_id: str, p: Posting, company_page_id: str | None) -> str | None:
+        """본문을 바꾼 뒤 속성을 고친다(update_posting의 본체)."""
+        old = [b async for b in async_iterate_paginated_api(self.client.blocks.children.list, block_id=page_id)]
+        if await self._has_subpage(old):
+            return "하위 페이지·데이터베이스가 있음"
+        # 새 본문을 붙인 뒤 옛 블록을 지워, 중간에 끊겨도 내용이 사라지지 않게 한다. 지원 단계는 마지막에 되돌린다
+        children = build_children(p)
+        for i in range(0, len(children), 100):  # 노션은 한 번에 100블록까지 받는다
+            await self.client.blocks.children.append(block_id=page_id, children=children[i:i + 100])
+        for block in old:
+            await self.client.blocks.delete(block_id=block["id"])
+        props = self._properties(p, company_page_id)
+        # 새 값이 없으면 옛 값을 비운다. 직무·직무적합성은 설정이 있을 때만 손댄다
+        clear = ["career", "location"]
+        clear += ["role"] if p.job_label is not None else []
+        clear += ["fit"] if p.fit_note is not None else []
+        if "deadline" in self.job_props and not p.deadline:  # 상시채용이면 비운다
+            props.pop(self.job_props["deadline"][0], None)
+            clear.append("deadline")
+        for role in clear:
+            if role in self.job_props:
+                name, info = self.job_props[role]
+                empty = [] if info["type"] in ("rich_text", "multi_select") else None
+                props.setdefault(name, {info["type"]: empty})
+        await self.client.pages.update(page_id=page_id, properties=props)
+        return None
+
+    async def _has_subpage(self, blocks: list[dict]) -> bool:
+        """블록 안(토글·단 포함)에 하위 페이지·데이터베이스가 있는지."""
+        for block in blocks:
+            if block["type"] in ("child_page", "child_database"):
+                return True
+            if block.get("has_children"):
+                inner = [b async for b in async_iterate_paginated_api(self.client.blocks.children.list, block_id=block["id"])]
+                if await self._has_subpage(inner):
+                    return True
+        return False
 
     async def read_deadline(self, page_id: str) -> tuple[str, str | None] | None:
         """저장한 공고 페이지의 (마감일 열 이름, 지금 값). 마감일 열을 정하지 못했으면 None. 쓰지 않는다."""

@@ -21,7 +21,7 @@ from app.collection.fetcher import FetchError
 from app.collection.urls import NormalizedURL, UnsupportedURL, normalize
 from app.models import KST, Job, JobStatus, Posting
 from app.notion.errors import is_uncertain_write_error
-from app.notion.pages import is_closed, page_title, page_url
+from app.notion.pages import page_title, page_url
 from app.parsers.common import today_kst
 
 log = logging.getLogger(__name__)
@@ -31,6 +31,8 @@ MAX_JOBS_KEPT = 200
 
 class Store(Protocol):
     async def find_by_url(self, target: NormalizedURL) -> dict | None: ...
+    def is_ended(self, page: dict) -> bool: ...
+    async def update_posting(self, page_id: str, p: Posting, company_page_id: str | None) -> str | None: ...
     async def find_or_create_company(self, name: str) -> str | None: ...
     async def create_posting(self, p: Posting, company_page_id: str | None) -> dict: ...
     async def find_company(self, name: str) -> str | None: ...
@@ -182,11 +184,15 @@ class JobService:
         except Exception as e:
             self._finish(job, JobStatus.SAVE_FAILED, f"노션 조회 실패: {type(e).__name__}")
             return
+        ended = None  # 자동 담기에서 갱신할 '종료' 항목
         if existing:
             job.notion_url, job.page_id = page_url(existing), existing.get("id")
-            job.title = job.title or page_title(existing)  # 공고를 받지 않으므로 노션에 저장된 공고명을 보여 준다
-            self._finish(job, JobStatus.EXISTS, "같은 공고 URL의 항목이 이미 있음" + self._closed_note(existing, screening))
-            return
+            if screening and store.is_ended(existing):
+                ended = existing
+            else:
+                job.title = job.title or page_title(existing)  # 공고를 받지 않으므로 노션에 저장된 공고명을 보여 준다
+                self._finish(job, JobStatus.EXISTS, "같은 공고 URL의 항목이 이미 있음")
+                return
 
         try:
             posting = await (screening.collector if screening else self.collector).collect(target)
@@ -215,17 +221,23 @@ class JobService:
             return
 
         if screening:
-            try:
-                same_title = await store.find_by_title(posting, company_id)
-            except Exception as e:
-                self._finish(job, JobStatus.SAVE_FAILED, f"공고명 중복 조회 실패: {type(e).__name__}")
-                return
-            if same_title:
-                job.notion_url = page_url(same_title)  # 공고명만 같은 다른·예전 공고일 수 있어 page_id(마감 고치기 대상)는 남기지 않는다
-                self._finish(job, JobStatus.EXISTS, "같은 기업·공고명 항목이 이미 있음" + self._closed_note(same_title, screening))
-                return
+            if not ended:
+                try:
+                    same_title = await store.find_by_title(posting, company_id)
+                except Exception as e:
+                    self._finish(job, JobStatus.SAVE_FAILED, f"공고명 중복 조회 실패: {type(e).__name__}")
+                    return
+                if same_title:
+                    job.notion_url = page_url(same_title)  # 공고명만 같은 다른·예전 공고일 수 있어 page_id(마감 고치기 대상)는 남기지 않는다
+                    if not store.is_ended(same_title):
+                        self._finish(job, JobStatus.EXISTS, "같은 기업·공고명 항목이 이미 있음")
+                        return
+                    ended = same_title
             if screening.dry_run:
-                self._finish(job, JobStatus.PREVIEW, "미리보기: 저장하지 않음")
+                self._finish(job, JobStatus.PREVIEW, "종료 항목 갱신 대상" if ended else "미리보기: 저장하지 않음")
+                return
+            if ended:
+                await self._update_ended(job, store, ended, posting, company_id)
                 return
 
         try:
@@ -261,10 +273,20 @@ class JobService:
             return existing
         return await store.create_posting(posting, company_id)
 
-    @staticmethod
-    def _closed_note(page: dict, screening: Screening | None) -> str:
-        """자동 경로에서 이미 있는 페이지가 종료 상태면 메시지에 붙일 표시."""
-        return " (종료)" if screening and is_closed(page) else ""
+    async def _update_ended(self, job: Job, store: Store, page: dict, posting: Posting, company_id: str | None) -> None:
+        """'종료' 항목을 새 공고로 갱신한다."""
+        job.notion_url = page_url(page)
+        try:
+            skipped = await store.update_posting(page["id"], posting, company_id)
+        except Exception as e:
+            self._finish(job, JobStatus.SAVE_FAILED, f"종료 항목 갱신 실패: {type(e).__name__}")
+            return
+        if skipped:
+            self._finish(job, JobStatus.EXISTS, f"종료 항목 갱신 건너뜀: {skipped}")
+            return
+        job.page_id = page["id"]
+        status = JobStatus.SAVED if posting.body_found else JobStatus.PARTIAL
+        self._finish(job, status, "종료 항목 갱신")
 
     @staticmethod
     def _finish(job: Job, status: JobStatus, message: str = "") -> None:
