@@ -14,12 +14,30 @@ _RANK = {None: 0, "신입": 0, "신입/경력": 0, "경력무관": 0, "1년 이�
 _YEARS_RE = re.compile(r"(\d{1,2})\s*(?:년\s*(?:차\s*)?(?:이상|↑)|(?:년\s*(?:차\s*)?)?[~\-–]\s*\d{1,2}\s*년)")
 
 
+# 채용 단계 표기. 직급은 "대리점"처럼 다른 낱말 속에 든 것을 세지 않는다
+_STAGES = tuple(re.compile(p, re.IGNORECASE) for p in (
+    r"주니어|junior", r"미들|middle\s*level", r"시니어|senior",
+    *(rf"(?<![가-힣]){rank}(?:급)?(?![가-힣])" for rank in ("사원", "대리", "과장", "차장", "부장"))))
+_STAGE_HEADING_LEN = 15  # 연차 없이 단계만 적은 소제목("[주니어]")으로 볼 길이
+
+
 def _body_years(posting: Posting) -> int:
-    """`자격 요건` 본문(우대 줄 제외)에 적힌 연차 중 최댓값. 없으면 0."""
-    return max(
-        (int(m.group(1)) for line in posting.sections.get("자격 요건", []) if "우대" not in line for m in _YEARS_RE.finditer(line)),
-        default=0,
-    )
+    """`자격 요건` 본문(우대 줄 제외)이 요구하는 연차. 없으면 0.
+
+    적힌 연차 중 최댓값이고, 여러 단계(주니어·시니어 등)를 함께 뽑는 공고면 가장 낮은 연차다.
+    """
+    years: list[int] = []
+    stages: set[int] = set()
+    for line in posting.sections.get("자격 요건", []):
+        if "우대" in line:
+            continue
+        found = [int(m.group(1)) for m in _YEARS_RE.finditer(line)]
+        years += found
+        if found or len(line) <= _STAGE_HEADING_LEN:
+            stages.update(i for i, stage in enumerate(_STAGES) if stage.search(line))
+    if not years:
+        return 0
+    return min(years) if len(stages) >= 2 else max(years)
 
 
 def with_body_career(posting: Posting) -> Posting:

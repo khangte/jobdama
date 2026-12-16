@@ -301,3 +301,15 @@ def test_military_open_to_everyone_passes(title):
 ])
 def test_military_only_is_excluded(title):
     assert evaluate(make(raw_title=title), TODAY, CollectConfig()).startswith("공고명 제외 단어")
+
+
+@pytest.mark.parametrize("requirements,years", [
+    (["주니어: 2년 이상 / 시니어: 5년 이상"], 2),
+    (["Junior 1년 이상", "Senior 7년 이상"], 1),
+    (["[사원]", "경력 2년 이상", "[대리]", "경력 4년 이상"], 2),
+    (["Python 백엔드 개발 경험 (3년 이상 또는 이에 준하는 역량)"], 3),
+    (["Java 2년 이상", "백엔드 5년 이상"], 5),
+    (["대리점 영업 관리 5년 이상", "사원 관리 시스템 1년 이상"], 5),
+])
+def test_multi_stage_years(requirements, years):
+    assert career_range(make(sections={"자격 요건": requirements}))[0] == years
