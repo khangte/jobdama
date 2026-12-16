@@ -262,10 +262,10 @@
     });
     document.querySelector('a[href="#settings-form"]').addEventListener("click", openSettingsPanel);
     const SELECTS = ["job", "region", "career_min", "career_max", "education", "employment", "salary", "sort"];
-    const WORDS = ["title_exclude_words", "body_signal_words", "my_skills"];
+    const WORDS = ["title_exclude_words", "body_signal_words", "body_exclude_words", "my_skills"];
     const GROUPS = ["synonyms", "job_labels"];  // 한 줄이 한 묶음이라 쉼표를 풀지 않는다
     const NUMBERS = ["fit_top_count", "fit_high_count", "fit_mid_count"];
-    const CHECKS = ["keyword_match"];
+    const CHECKS = ["keyword_match", "exclude_unless_required"];
     const summary = document.getElementById("settings-error");
     const note = document.getElementById("settings-status");
     const presetNote = document.getElementById("preset-status");

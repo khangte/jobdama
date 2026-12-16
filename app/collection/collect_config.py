@@ -134,8 +134,12 @@ class CollectConfig(BaseModel):
     sort: str = "latest"
     # 선별: 제목에 이 단어가 있으면 제외(소문자 비교)
     title_exclude_words: list[str] = Field(default_factory=lambda: list(DEFAULT_TITLE_EXCLUDE_WORDS), validate_default=True)
-    # 선별: 제목·본문에 이 단어가 하나도 없으면 제외, 목록이 비면 검사 안 함(소문자 비교)
+    # 선별: 공고명·주요 업무·자격 요건에 이 단어가 하나도 없으면 제외, 목록이 비면 검사 안 함(소문자 비교)
     body_signal_words: list[str] = Field(default_factory=lambda: list(DEFAULT_BODY_SIGNAL_WORDS), validate_default=True)
+    # 선별: 주요 업무·자격 요건에 있으면 제외
+    body_exclude_words: list[str] = Field(default_factory=list)
+    # 본문 제외 단어가 있어도 필수 단어가 함께 있으면 남긴다("Java, Python 중 하나" 같은 공고)
+    exclude_unless_required: bool = True
     # 선별: 그 공고를 찾은 검색어가 공고명·주요 업무·자격 요건에 없으면 제외
     keyword_match: bool = True
     # 같은 뜻 단어 묶음(한 줄 = 한 묶음). 받아 온 공고를 거를 때만 쓰고 사이트 검색어는 늘리지 않는다
@@ -168,7 +172,8 @@ class CollectConfig(BaseModel):
         return data
 
     @field_validator("sites", "keywords", "region_words", "title_exclude_words", "body_signal_words",
-                     "synonyms", "job_labels", "my_skills", mode="before")
+                     "synonyms", "job_labels", "my_skills",
+                     "body_exclude_words", mode="before")
     @classmethod
     def _str_list(cls, v: object, info) -> object:
         """문자열 목록이 아닌 값은 필드 이름의 오류로 막는다. region_words는 쉼표로 받은 문자열도 나눈다."""
@@ -252,7 +257,7 @@ class CollectConfig(BaseModel):
             raise _error(info.field_name, "목록에서 고르세요.")
         return v
 
-    @field_validator("title_exclude_words", "body_signal_words", "my_skills")
+    @field_validator("title_exclude_words", "body_signal_words", "body_exclude_words", "my_skills")
     @classmethod
     def _words(cls, v: list[str], info) -> list[str]:
         """한 항목을 한 줄로 보고 쉼표로 단어를 나눈다. 단어는 공백을 지우고 소문자로 바꾸며, 앞 줄에 나온 중복과 빈 줄을 버린 뒤 단어 길이·개수를 제한한다."""
@@ -331,6 +336,11 @@ class CollectConfig(BaseModel):
     def job_label_words(self) -> list[tuple[str, list[str]]]:
         """(직무 값, 판별 단어 목록)을 적힌 순서로."""
         return [(label, words.split(", ")) for label, _, words in (line.rpartition(": ") for line in self.job_labels)]
+
+    @property
+    def body_exclude(self) -> list[str]:
+        """본문 제외 단어를 펼친 목록."""
+        return split_words(self.body_exclude_words)
 
     @property
     def skill_words(self) -> list[str]:

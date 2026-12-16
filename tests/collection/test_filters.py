@@ -10,7 +10,17 @@ from app.collection.filters import screen as _screen
 from app.models import Posting
 
 TODAY = date(2026, 11, 8)
-CFG = CollectConfig()
+# 직무별 단어는 기본값에서 빠졌으므로 선별 규칙 검증에 쓸 값을 여기서 정한다(Python 백엔드 예시)
+CFG = CollectConfig(
+    title_exclude_words=[
+        "시니어, senior, 석사, 박사", "팀장, 팀리드, 테크리드, lead, leader, head, principal",
+        "프론트엔드, frontend, front-end, 웹퍼블리셔, 퍼블리셔, 풀스택", "디자이너, UI, UX", "ios, android, 안드로이드",
+        "로봇, robot, 제품 개발, 반도체, CAE", "QA, 검증, 검수, 품질, 품질보증, 공정", "강사, 강의",
+        "영업, 세일즈, sales, 기획", "인사담당, 인사팀, 총무, 법무, 사무", "재무, 회계, 펀드", "CS, 고객센터", "의학",
+        "산업기능요원, 산업기능, 병역특례, 병특, 전문연구요원"],
+    body_signal_words=["python, 파이썬", "django, fastapi, flask", "데이터 엔지니어, data engineer",
+                       "데이터 엔지니어링, data engineering", "etl, elt", "데이터 파이프라인, data pipeline"],
+)
 
 
 def evaluate(p, today, cfg=CFG):
@@ -99,7 +109,7 @@ def test_title_word_still_excluded():
 
 
 def test_no_body_signal():
-    assert evaluate(make(title="[A] 백엔드", sections={"주요 업무": ["Java Spring"]}), TODAY) == "본문에 필수 신호 단어 없음"
+    assert evaluate(make(title="[A] 백엔드", raw_title="백엔드", sections={"주요 업무": ["Java Spring"]}), TODAY) == "본문에 필수 신호 단어 없음"
 
 
 def test_unrelated_titles_excluded_when_body_missing():
@@ -125,11 +135,11 @@ def test_pipeline_signal():
 
 
 def test_signal_word_boundary():
-    assert evaluate(make(title="[A] 백엔드", sections={"주요 업무": ["settlement 시스템"]}), TODAY) is not None
+    assert evaluate(make(title="[A] 백엔드", raw_title="백엔드", sections={"주요 업무": ["settlement 시스템"]}), TODAY) is not None
 
 
 def test_signal_followed_by_korean_particle():
-    assert evaluate(make(title="[A] 백엔드", sections={"주요 업무": ["Python으로 API 개발"]}), TODAY) is None
+    assert evaluate(make(title="[A] 백엔드", raw_title="백엔드", sections={"주요 업무": ["Python으로 API 개발"]}), TODAY) is None
 
 
 def test_order_deadline_first(): assert evaluate(make(expired=True, location=None, career_select="3년 이상"), TODAY) == "마감됨"
@@ -184,17 +194,17 @@ def test_body_words_escaped():
 
 def test_body_words_ascii_boundary():
     c = cfg(body_signal_words=["python"])
-    assert evaluate(make(title="[A] 백엔드", sections={"주요 업무": ["Python으로 개발"]}), TODAY, c) is None
-    assert evaluate(make(title="[A] 백엔드", sections={"주요 업무": ["pythonic"]}), TODAY, c) is not None
+    assert evaluate(make(title="[A] 백엔드", raw_title="백엔드", sections={"주요 업무": ["Python으로 개발"]}), TODAY, c) is None
+    assert evaluate(make(title="[A] 백엔드", raw_title="백엔드", sections={"주요 업무": ["pythonic"]}), TODAY, c) is not None
 
 
 def test_body_words_space_flexible():
     c = cfg(body_signal_words=["데이터 파이프라인"])
-    assert evaluate(make(title="[A] 백엔드", sections={"주요 업무": ["데이터파이프라인 구축"]}), TODAY, c) is None
+    assert evaluate(make(title="[A] 백엔드", raw_title="백엔드", sections={"주요 업무": ["데이터파이프라인 구축"]}), TODAY, c) is None
 
 
 def test_body_words_empty_skips():
-    assert evaluate(make(title="[A] 백엔드", sections={"주요 업무": ["Java"]}), TODAY, cfg(body_signal_words=[])) is None
+    assert evaluate(make(title="[A] 백엔드", raw_title="백엔드", sections={"주요 업무": ["Java"]}), TODAY, cfg(body_signal_words=[])) is None
 
 
 @pytest.mark.parametrize("raw,rng", [("신입", (0, 0)), ("경력무관", (0, None)), (None, (0, None)),
@@ -256,3 +266,23 @@ def test_anywhere_location_passes_region_checks():
 ])
 def test_anywhere_keyword_with_province(loc, want):
     assert _evaluate(make(location=loc), TODAY, CollectConfig(region="seoul")) == want
+
+
+# ---------------------------------------------------------------- 탐색 범위·본문 제외·병역특례
+
+
+def test_preferred_only_word_does_not_pass():
+    p = make(raw_title="백엔드", sections={"주요 업무": ["Java"], "우대 사항": ["Python"], "전형 절차": ["Python 과제"]})
+    assert evaluate(p, TODAY) == "본문에 필수 신호 단어 없음"
+
+
+@pytest.mark.parametrize("sections,unless,expected", [
+    ({"자격 요건": ["Spring 경험"]}, True, "본문 제외 단어: spring"),
+    ({"자격 요건": ["Spring, Python 중 하나"]}, True, None),
+    ({"자격 요건": ["Spring, Python 중 하나"]}, False, "본문 제외 단어: spring"),
+    ({"주요 업무": ["API"], "우대 사항": ["Spring"]}, True, None),
+])
+def test_body_exclude_words(sections, unless, expected):
+    c = cfg(body_exclude_words=["spring"], exclude_unless_required=unless,
+            body_signal_words=["python"] if "Python" in str(sections) else [])
+    assert evaluate(make(raw_title="백엔드", sections=sections), TODAY, c) == expected

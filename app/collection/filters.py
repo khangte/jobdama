@@ -59,7 +59,9 @@ def _has_name(location: str, names: tuple[str, ...]) -> bool:
 
 
 def evaluate(posting: Posting, today: date, cfg: CollectConfig, keywords: tuple[str, ...] = ()) -> str | None:
-    """제외 사유를 돌려준다. 통과하면 None. 순서: 마감 → 근무지 → 경력 → 고용형태 → 공고명 → 검색어 → 본문 신호.
+    """제외 사유를 돌려준다. 통과하면 None. 순서: 마감 → 근무지 → 경력 → 고용형태 → 공고명 → 검색어 → 본문 단어.
+
+    검색어·필수 단어는 공고명·주요 업무·자격 요건에서만 찾는다(우대 사항만으로는 통과하지 않는다).
 
     keywords는 이 공고를 찾은 검색어들이다. 하나라도 맞으면 통과한다.
     """
@@ -94,16 +96,17 @@ def evaluate(posting: Posting, today: date, cfg: CollectConfig, keywords: tuple[
     # 기업명이 붙은 title이 아니라 공고명만 본다. 단어 경계로 찾아 "Linux"의 "ux"에 걸리지 않게 한다
     if m := find(posting.raw_title, cfg.title_words, synonyms):
         return f"공고명 제외 단어: {m.group().lower()}"
-    if cfg.keyword_match and keywords:
-        text = " ".join([posting.raw_title, *posting.sections.get("주요 업무", []), *posting.sections.get("자격 요건", [])])
-        if not any(matches_keyword(text, k, synonyms) for k in keywords):
-            return f"검색어 불일치: {', '.join(keywords)}"
-    if cfg.body_words:
+    body = [*posting.sections.get("주요 업무", []), *posting.sections.get("자격 요건", [])]
+    text = " ".join([posting.raw_title, *body])
+    if cfg.keyword_match and keywords and not any(matches_keyword(text, k, synonyms) for k in keywords):
+        return f"검색어 불일치: {', '.join(keywords)}"
+    required = find(text, cfg.body_words, synonyms)
+    if (m := find(" ".join(body), cfg.body_exclude, synonyms)) and not (cfg.exclude_unless_required and required):
+        return f"본문 제외 단어: {m.group().lower()}"
+    if cfg.body_words and not required:
         if not posting.body_found:
-            return None if find(posting.raw_title, cfg.body_words, synonyms) else "직무 확인 불가: 본문 미확인 및 공고명에 필수 신호 없음"
-        text = " ".join([posting.title, *(line for lines in posting.sections.values() for line in lines)])
-        if not find(text, cfg.body_words, synonyms):
-            return "본문에 필수 신호 단어 없음"
+            return "직무 확인 불가: 본문 미확인 및 공고명에 필수 신호 없음"
+        return "본문에 필수 신호 단어 없음"
     return None
 
 
