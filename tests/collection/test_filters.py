@@ -286,3 +286,18 @@ def test_body_exclude_words(sections, unless, expected):
     c = cfg(body_exclude_words=["spring"], exclude_unless_required=unless,
             body_signal_words=["python"] if "Python" in str(sections) else [])
     assert evaluate(make(raw_title="백엔드", sections=sections), TODAY, c) == expected
+
+
+@pytest.mark.parametrize("title", [
+    "Product Engineer (병역특례 전문연구요원 가능)", "백엔드 개발자 (전문연지원가능)", "서버 개발자 병역특례 지원 가능",
+    "AI 엔지니어 전문연구요원 가능", "개발자 (산업기능요원/병역특례 편입 가능)",
+])
+def test_military_open_to_everyone_passes(title):
+    assert evaluate(make(raw_title=title), TODAY) is None
+
+
+@pytest.mark.parametrize("title", [
+    "[병역특례] 백엔드 개발자", "산업기능요원 채용", "보충역 채용", "산업기능요원 편입 가능자 모집",
+])
+def test_military_only_is_excluded(title):
+    assert evaluate(make(raw_title=title), TODAY, CollectConfig()).startswith("공고명 제외 단어")

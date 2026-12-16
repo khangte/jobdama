@@ -23,9 +23,10 @@ def test_defaults():
     assert c.keywords == ["python"] and c.sites == list(SITE_KEYS[:6]) and c.max_per_site == 20
     assert c.job == "any" and c.region == "seoul_gyeonggi" and (c.career_min, c.career_max) == (0, 2) and c.region_words == []
     assert c.education == c.employment == c.salary == "any" and c.sort == "latest"
-    for words in (c.title_exclude_words, c.body_signal_words):
-        assert words and all(w == w.lower() for w in words)
-    assert {"ui", "qa", "펀드", "산업기능요원"} <= set(c.title_words)
+    assert c.title_exclude_words and all(w == w.lower() for w in c.title_exclude_words)
+    assert c.body_signal_words == c.body_exclude_words == [] and c.exclude_unless_required
+    assert {"시니어", "팀장", "강사", "영업", "산업기능요원", "보충역"} <= set(c.title_words)
+    assert not {"프론트엔드", "디자이너", "기획", "qa", "풀스택"} & set(c.title_words)
     assert "시니어, senior, 석사, 박사" in c.title_exclude_words
 
 

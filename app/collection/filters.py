@@ -50,6 +50,13 @@ def career_range(posting: Posting) -> tuple[int, int | None]:
     return max(lo, body), hi
 
 
+# 병역특례 대상자가 아니어도 지원할 수 있다는 표기("병역특례 전문연구요원 가능", "(전문연지원가능)").
+# "[병역특례] …", "산업기능요원 채용", "…가능자"는 대상자 전용이라 남긴다
+_MILITARY = r"(?:병역\s*특례|병특|전문\s*연구\s*요원|전문연|산업\s*기능\s*요원|산업\s*기능|보충역)"
+_MILITARY_OPEN = re.compile(
+    rf"{_MILITARY}(?:[\s/,·및()]*{_MILITARY})*[\s()]*(?:(?:지원|채용|편입|전직)\s*)?(?:도\s*)?(?:가능|우대|환영)(?!자)")
+
+
 ANYWHERE = re.compile(r"지역\s*무관|전국|재택|원격|remote", re.IGNORECASE)
 
 
@@ -94,7 +101,8 @@ def evaluate(posting: Posting, today: date, cfg: CollectConfig, keywords: tuple[
         return f"고용형태 제외: {et}"
     synonyms = cfg.synonym_groups
     # 기업명이 붙은 title이 아니라 공고명만 본다. 단어 경계로 찾아 "Linux"의 "ux"에 걸리지 않게 한다
-    if m := find(posting.raw_title, cfg.title_words, synonyms):
+    title = _MILITARY_OPEN.sub(" ", posting.raw_title)
+    if m := find(title, cfg.title_words, synonyms):
         return f"공고명 제외 단어: {m.group().lower()}"
     body = [*posting.sections.get("주요 업무", []), *posting.sections.get("자격 요건", [])]
     text = " ".join([posting.raw_title, *body])

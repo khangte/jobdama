@@ -52,32 +52,16 @@ MAX_WORD_LEN, MAX_WORDS, MAX_KEYWORD_LEN = 30, 100, 30
 # 검색어 최대 개수 / 세부 지역 단어의 최대 개수·글자 수
 MAX_KEYWORDS, MAX_REGION_WORDS, MAX_REGION_WORD_LEN = 5, 20, 10
 
-# 제목에 있으면 공고에서 뺄 단어 기본값(시니어·프론트엔드·비개발 직군 등). 한 항목이 한 줄, 비슷한 단어는 쉼표로 묶는다
+# 제목에 있으면 공고에서 뺄 단어 기본값. 직무와 무관한 것만 둔다(직무별 단어는 README 예시).
+# 한 항목이 한 줄, 비슷한 단어는 쉼표로 묶는다
 DEFAULT_TITLE_EXCLUDE_WORDS = (
     "시니어, senior, 석사, 박사",
     "팀장, 팀리드, 테크리드, lead, leader, head, principal",
-    "프론트엔드, frontend, front-end, 웹퍼블리셔, 퍼블리셔, 풀스택",
-    "디자이너, UI, UX",
-    "ios, android, 안드로이드",
-    "로봇, robot, 제품 개발, 반도체, CAE",
-    "QA, 검증, 검수, 품질, 품질보증, 공정",
     "강사, 강의",
-    "영업, 세일즈, sales, 기획",
-    "인사담당, 인사팀, 총무, 법무, 사무",
-    "재무, 회계, 펀드",
-    "CS, 고객센터",
-    "의학",
-    "산업기능요원, 산업기능, 병역특례, 병특, 전문연구요원",
+    "영업, 세일즈, sales",
+    "산업기능요원, 산업기능, 병역특례, 병특, 전문연구요원, 보충역",
 )
-# 본문에 하나도 없으면 공고에서 뺄 신호 단어 기본값
-DEFAULT_BODY_SIGNAL_WORDS = (
-    "python, 파이썬",
-    "django, fastapi, flask",
-    "데이터 엔지니어, data engineer",
-    "데이터 엔지니어링, data engineering",
-    "etl, elt",
-    "데이터 파이프라인, data pipeline",
-)
+
 # 같은 말의 한글·영문·띄어쓰기 표기 묶음. 직무와 무관하게 자주 쓰는 것만 둔다
 DEFAULT_SYNONYMS = (
     "데이터 엔지니어, data engineer, 데이터엔지니어",
@@ -135,7 +119,7 @@ class CollectConfig(BaseModel):
     # 선별: 제목에 이 단어가 있으면 제외(소문자 비교)
     title_exclude_words: list[str] = Field(default_factory=lambda: list(DEFAULT_TITLE_EXCLUDE_WORDS), validate_default=True)
     # 선별: 공고명·주요 업무·자격 요건에 이 단어가 하나도 없으면 제외, 목록이 비면 검사 안 함(소문자 비교)
-    body_signal_words: list[str] = Field(default_factory=lambda: list(DEFAULT_BODY_SIGNAL_WORDS), validate_default=True)
+    body_signal_words: list[str] = Field(default_factory=list)
     # 선별: 주요 업무·자격 요건에 있으면 제외
     body_exclude_words: list[str] = Field(default_factory=list)
     # 본문 제외 단어가 있어도 필수 단어가 함께 있으면 남긴다("Java, Python 중 하나" 같은 공고)
