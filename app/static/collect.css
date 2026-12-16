@@ -356,3 +356,8 @@
   .run-panel .run-controls { flex-wrap: wrap; }
   .run-history .history-table { overflow-wrap: anywhere; }
 }
+/* 새 선별 설정 칸은 태블릿 이상에서만 보인다(모바일 화면은 그대로 둔다) */
+@media (max-width: 480px) {
+  .words-grid .new-setting { display: none; }
+}
+.words-grid .field input[type=checkbox] { width: 18px; height: 18px; min-height: 0; margin: 0 8px 0 0; padding: 0; vertical-align: -4px; }
