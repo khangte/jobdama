@@ -8,7 +8,8 @@ from zoneinfo import ZoneInfo
 
 KST = ZoneInfo("Asia/Seoul")
 
-SECTION_KEYS = ("주요 업무", "자격 요건", "우대 사항", "전형 절차")
+SECTION_KEYS = ("주요 업무", "자격 요건", "우대 사항", "전형 절차")  # 하나라도 있으면 본문이 있는 공고
+EXTRA_SECTION_KEYS = ("기술 스택", "복지/기타")  # 저장 본문에만 쓰는 구간
 
 # 근무지 키 → 선별에서 주소에 있는지 볼 시·도 이름(별칭 포함). "충청" 같은 단독 별칭은 북·남을 못 가르므로 뺀다
 REGION_NAMES: dict[str, tuple[str, ...]] = {
@@ -145,6 +146,8 @@ class Posting:
     deadline_raw: str | None = None
     expired: bool = False
     sections: dict[str, list[str]] = field(default_factory=dict)
+    education: str | None = None  # 학력
+    salary: str | None = None  # 연봉/급여
     # 아래는 자동 담기 선별이 설정으로 채운다. 판단할 수 없으면 비운다
     job_label: str | None = None  # 직무
     fit: str | None = None  # 직무적합성 등급

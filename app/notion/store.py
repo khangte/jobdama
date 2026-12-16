@@ -28,6 +28,7 @@ log = logging.getLogger(__name__)
 
 STAGE_DEFAULT = "📌 시작 전"  # 옵션에 있으면 우선, 없으면 첫 옵션
 COMPANY_STATUS_DEFAULT = "⚪️ 리서치 중"
+MAX_CHILDREN = 100  # 노션이 한 번에 받는 블록 수
 
 _ID_RE = re.compile(r"(?<![0-9a-f])[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}(?![0-9a-f])")
 
@@ -218,11 +219,22 @@ class NotionStore:
 
     async def _create_posting(self, p: Posting, company_page_id: str | None) -> dict:
         """스키마에 맞는 속성으로 공고 페이지를 만든다(create_posting의 본체)."""
-        return await self.client.pages.create(
+        children = build_children(p)
+        page = await self.client.pages.create(
             parent={"type": "data_source_id", "data_source_id": self.s.job_data_source_id},
             properties=self._properties(p, company_page_id),
-            children=build_children(p),
+            children=children[:MAX_CHILDREN],
         )
+        if len(children) > MAX_CHILDREN:
+            try:
+                await self._append(page["id"], children[MAX_CHILDREN:])
+            except Exception as e:  # 페이지는 이미 있다. 실패로 올리면 다시 만들어 중복이 된다
+                log.warning("본문 뒷부분을 붙이지 못함 %s: %s", page["id"], e)
+        return page
+
+    async def _append(self, page_id: str, children: list[dict]) -> None:
+        for i in range(0, len(children), MAX_CHILDREN):
+            await self.client.blocks.children.append(block_id=page_id, children=children[i:i + MAX_CHILDREN])
 
     async def update_posting(self, page_id: str, p: Posting, company_page_id: str | None) -> str | None:
         """종료 항목을 새 공고로 갱신한다. 갱신하지 않았으면 그 이유를 돌려준다."""
@@ -234,9 +246,7 @@ class NotionStore:
         if await self._has_subpage(old):
             return "하위 페이지·데이터베이스가 있음"
         # 새 본문을 붙인 뒤 옛 블록을 지워, 중간에 끊겨도 내용이 사라지지 않게 한다. 지원 단계는 마지막에 되돌린다
-        children = build_children(p)
-        for i in range(0, len(children), 100):  # 노션은 한 번에 100블록까지 받는다
-            await self.client.blocks.children.append(block_id=page_id, children=children[i:i + 100])
+        await self._append(page_id, build_children(p))
         for block in old:
             await self.client.blocks.delete(block_id=block["id"])
         props = self._properties(p, company_page_id)

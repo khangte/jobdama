@@ -41,6 +41,10 @@ def parse_work24(html: str, target: NormalizedURL) -> Posting:
         updates["employment_type"] = cells["고용형태"]
     if cells.get("근무 예정지"):
         updates["location"] = cells["근무 예정지"]
+    if cells.get("학력"):
+        updates["education"] = cells["학력"]
+    if salary := cells.get("임금조건") or cells.get("임금"):
+        updates["salary"] = salary
     m = re.search(r"var date\s*=\s*'(\d{8})'", html)
     if m:
         d = m.group(1)

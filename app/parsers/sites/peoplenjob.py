@@ -48,6 +48,8 @@ def parse_peoplenjob(html: str, target: NormalizedURL) -> Posting:
         updates.update(career_raw=career, career_select=classify_career(career))
     if info.get("고용형태"):
         updates["employment_type"] = info["고용형태"]
+    if info.get("학력"):
+        updates["education"] = info["학력"]
     sections = {}
     for sec in tree.css(".jd-v2-section"):
         t = sec.css_first(".jd-v2-section-title")

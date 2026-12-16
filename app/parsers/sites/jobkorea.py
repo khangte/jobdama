@@ -28,6 +28,10 @@ def parse_jobkorea(html: str, body_html: str | None, target: NormalizedURL) -> P
         updates.update(career_raw=career, career_select=classify_career(career))
     if deadline_raw:  # '상시채용'이면 JSON-LD의 먼 미래 날짜 대신 비운다
         updates.update(deadline_raw=deadline_raw, deadline=parse_deadline(deadline_raw))
+    # 급여는 "3,000만원"처럼 쉼표가 들어가 다음 라벨 앞까지 읽는다
+    for name, label in (("education", "학력"), ("salary", "급여")):
+        if m := re.search(rf"{label}\s*[:：]\s*(.+?)(?=,\s*[가-힣 ]{{2,10}}\s*[:：]|<|$)", desc):
+            updates[name] = clean(m.group(1))
     return replace(p, **updates)
 
 

@@ -35,6 +35,8 @@ def parse_rallit(html: str, target: NormalizedURL) -> Posting:
         "주요 업무": itemize(html_to_lines(pos.get("responsibilities"))),
         "자격 요건": itemize(html_to_lines(pos.get("basicQualifications"))),
         "우대 사항": itemize(html_to_lines(pos.get("preferredQualifications"))),
+        "기술 스택": itemize([x for x in pos.get("jobSkillKeywords") or [] if isinstance(x, str)]),
+        "복지/기타": itemize(html_to_lines(pos.get("benefits"))),
     })
     location = clean(pos.get("addressMain")) or None
     return Posting(

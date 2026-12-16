@@ -29,6 +29,10 @@ def parse_catch(html: str, body_html: str | None, target: NormalizedURL) -> Post
     updates: dict = {"career_raw": career, "career_select": classify_career(career)}
     if info.get("고용형태"):
         updates["employment_type"] = info["고용형태"]
+    if info.get("학력"):
+        updates["education"] = info["학력"]
+    if salary := info.get("급여") or info.get("연봉"):
+        updates["salary"] = salary
     # 접수 기간: 'MM.DD(요일) ~ 채용시 마감' 또는 '~ MM.DD(요일) 24시'. og:title 꼬리 '(~채용시 마감)'도 같은 값
     og = meta_content(tree, "og:title")
     m = re.search(r"\(~\s*([^)]+)\)\s*\|\s*캐치\s*$", og)

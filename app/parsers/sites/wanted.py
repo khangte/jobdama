@@ -32,6 +32,7 @@ def parse_wanted(html: str, target: NormalizedURL) -> Posting:
         "자격 요건": itemize(job.get("requirements") or ""),
         "우대 사항": itemize(job.get("preferred_points") or ""),
         "전형 절차": itemize(job.get("hire_rounds") or ""),
+        "복지/기타": itemize(job.get("benefits") or ""),
     })
     return Posting(
         source=target.site.name,

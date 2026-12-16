@@ -5,10 +5,12 @@ from __future__ import annotations
 from datetime import datetime
 import re
 
-from app.models import KST, SECTION_KEYS, Posting
+from app.models import KST, Posting
 
 NOT_FOUND_TEXT = "공고에서 확인 불가"
 MAX_TEXT = 1900  # 노션 rich_text 한 덩어리 한도(2000자) 여유
+# 본문 구간 순서(예약 작업과 같은 목차)
+BODY_SECTIONS = ("주요 업무", "자격 요건", "우대 사항", "기술 스택", "전형 절차", "복지/기타")
 
 _REGION = re.compile(
     r"(?<![가-힣])(?:서울(?:특별시)?|부산(?:광역시)?|대구(?:광역시)?|인천(?:광역시)?|"
@@ -112,11 +114,13 @@ def build_children(p: Posting, collected_at: datetime | None = None) -> list[dic
         _labeled("근무지", p.location),
         _labeled("경력 조건", p.career_raw),
         _labeled("고용 형태", p.employment_type),
+        _labeled("학력", p.education),
+        _labeled("연봉/급여", p.salary),
         _labeled("마감일", deadline),
         _labeled("직무적합성 근거", p.fit_note or "상세 미확인으로 판단 보류"),
         _labeled("수집일", collected_at.date().isoformat()),
     ]
-    for key in SECTION_KEYS:
+    for key in BODY_SECTIONS:
         blocks.append(_heading(key))
         items = p.sections.get(key) or []
         blocks += [_bullet(i) for i in items] if items else [_bullet(NOT_FOUND_TEXT)]

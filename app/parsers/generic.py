@@ -9,8 +9,9 @@ import re
 
 from selectolax.lexbor import LexborHTMLParser
 
-from app.models import Posting
+from app.models import SECTION_KEYS, Posting
 from app.parsers.common import (
+    split_label,
     classify_career, clean, clean_page_title, employment_label, format_title, is_site_default_title, parse_deadline,
     parse_iso_deadline, pick_classifiable, today_kst,
 )
@@ -39,6 +40,16 @@ _CLOSED_RE = re.compile(
 def closed_marker(lines: list[str]) -> bool:
     """마감 문구가 있는지. 강조 태그로 문장이 나뉘는 경우가 있어 이어진 3줄까지 합쳐 본다."""
     return any(_CLOSED_RE.fullmatch(" ".join(lines[i:i + n])) for i in range(len(lines)) for n in (1, 2, 3))
+
+
+EDUCATION_LABELS = ("학력", "학력사항", "학력조건")
+SALARY_LABELS = ("급여", "연봉", "급여조건", "급여사항", "임금조건")
+
+
+def written_value(pairs: dict[str, str], lines: list[str], labels: tuple[str, ...]) -> str | None:
+    """dt/dd나 '라벨: 값' 한 줄로 적힌 값. 다음 줄을 값으로 짐작하지 않는다."""
+    return find_label(pairs, *labels) or next(
+        (value for label, value in map(split_label, lines) if label in labels and value), None)
 
 
 def content_lines(tree: LexborHTMLParser) -> list[str]:
@@ -114,7 +125,7 @@ def parse_generic(html: str, target: NormalizedURL, body_html: str | None = None
         extract_sections(html_to_lines(ld.get("description"))) if page_sections and ld and ld.get("description") else {},
     ))
 
-    if target.site is GENERIC and not ld and not sections and not _looks_like_job(target.url, raw_title):
+    if target.site is GENERIC and not ld and not any(sections.get(k) for k in SECTION_KEYS) and not _looks_like_job(target.url, raw_title):
         raise ParseError("채용공고 페이지로 보이지 않음 (JSON-LD·본문 구간·채용 관련 단어 없음)")
 
     return Posting(
@@ -131,6 +142,8 @@ def parse_generic(html: str, target: NormalizedURL, body_html: str | None = None
         deadline_raw=_short(deadline_raw),
         expired=closed_marker(page_lines),
         sections=sections,
+        education=_short(written_value(pairs, page_lines, EDUCATION_LABELS)),
+        salary=_short(written_value(pairs, page_lines, SALARY_LABELS)),
     )
 
 

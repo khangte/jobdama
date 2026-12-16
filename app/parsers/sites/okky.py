@@ -9,7 +9,7 @@ from dataclasses import replace
 
 from selectolax.lexbor import LexborHTMLParser
 
-from app.models import Posting
+from app.models import SECTION_KEYS, Posting
 from app.collection.urls import NormalizedURL
 from app.parsers.common import clean
 from app.parsers.generic import parse_generic
@@ -24,7 +24,9 @@ def parse_okky(html: str, target: NormalizedURL) -> Posting:
     for node in tree.css(".tiptap"):
         lines += node_lines(node)
     lines = list(dict.fromkeys(lines))  # 같은 소개 문단이 제목 아래 한 번 더 나온다
-    sections = extract_sections(lines) or ({"주요 업무": itemize(lines)} if lines else {})
+    sections = extract_sections(lines)
+    if lines and not any(sections.get(k) for k in SECTION_KEYS):
+        sections = {**sections, "주요 업무": itemize(lines)}
     updates: dict = {}
     for label in tree.css("div.font-medium"):
         if clean(label.text()) == "계약형태" and label.next is not None:

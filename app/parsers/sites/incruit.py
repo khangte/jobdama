@@ -29,4 +29,8 @@ def parse_incruit(html: str, body_html: str | None, target: NormalizedURL) -> Po
         updates["employment_type"] = info["고용형태"]
     if info.get("접수기간"):
         updates.update(deadline_raw=info["접수기간"], deadline=parse_deadline(info["접수기간"]) or p.deadline)
+    if info.get("학력"):
+        updates["education"] = info["학력"]
+    if info.get("급여"):
+        updates["salary"] = info["급여"]
     return replace(p, **updates)

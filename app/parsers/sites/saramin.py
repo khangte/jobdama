@@ -98,4 +98,6 @@ def parse(html: str, url: str, rec_idx: str) -> Posting:
         deadline_raw=deadline_raw,
         expired=expired,
         sections=sections,
+        education=summary.get("학력") or None,
+        salary=summary.get("급여") or None,
     )

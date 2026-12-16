@@ -20,12 +20,18 @@ SECTION_KEYWORDS: dict[str, tuple[str, ...]] = {
               "recruitmentprocess"),
 }
 
+# 저장 본문에만 쓰는 구간. "[실무 경험 및 기술 스택]" 같은 소제목을 가로채지 않게 종료 제목처럼 좁게 본다
+EXTRA_SECTION_KEYWORDS: dict[str, tuple[str, ...]] = {
+    "기술 스택": ("기술스택", "techstack"),
+    "복지/기타": ("복리후생", "복지", "혜택", "benefits", "perks"),
+}
+
 STOP_KEYWORDS: tuple[str, ...] = (
-    "근무조건", "근무환경", "근무형태", "근무지", "근무시간", "근무일시", "복리후생", "복지", "혜택",
+    "근무조건", "근무환경", "근무형태", "근무지", "근무시간", "근무일시",
     "접수기간", "접수방법", "지원방법", "제출서류", "회사소개", "회사정보", "팀소개", "포지션소개",
-    "모집부문", "모집분야", "모집부분", "모집인원", "기타사항", "유의사항", "참고사항", "기술스택",
+    "모집부문", "모집분야", "모집부분", "모집인원", "기타사항", "유의사항", "참고사항",
     "급여", "연봉", "문의", "채용조건", "우리가함께일하고싶은", "함께일하고싶은", "인재상",
-    "꼭읽어주세요", "기업문화", "관련기사", "지원해야하는이유", "benefits", "perks", "aboutus",
+    "꼭읽어주세요", "기업문화", "관련기사", "지원해야하는이유", "aboutus",
     "abouttheteam", "공유하기", "지원하기", "기업정보", "기업소개", "회사위치",
 )
 # 구간 제목은 '<개발자 주요 업무>'처럼 앞뒤 수식어를 넉넉히 허용하고,
@@ -59,6 +65,9 @@ def classify_heading(line: str) -> tuple[str, str] | None:
         if len(core) <= 16 and _match(core, kws, slack=_SECTION_SLACK):
             return key, clean(rest)
         if len(core) <= 30 and core.isascii() and _match(core, kws, slack=10):
+            return key, clean(rest)
+    for key, kws in EXTRA_SECTION_KEYWORDS.items():
+        if _match(core, kws, slack=_STOP_SLACK):
             return key, clean(rest)
     if _match(core, STOP_KEYWORDS, slack=_STOP_SLACK):
         return "STOP", ""
