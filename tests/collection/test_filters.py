@@ -8,6 +8,8 @@ from app.collection.collect_config import CollectConfig
 from app.collection.filters import career_range, evaluate as _evaluate
 from app.collection.filters import screen as _screen
 from app.models import Posting
+from app.notion.blocks import build_children, location_regions, workplace
+from app.parsers.html import jsonld_company_address
 
 TODAY = date(2026, 11, 8)
 # 직무별 단어는 기본값에서 빠졌으므로 선별 규칙 검증에 쓸 값을 여기서 정한다(Python 백엔드 예시)
@@ -253,7 +255,7 @@ def test_career_reason_with_max(): assert evaluate(make(career_raw="경력 3~5�
 
 
 def test_anywhere_location_passes_region_checks():
-    for loc in ("지역무관", "전국", "재택근무", "원격", "Remote"):
+    for loc in ("지역무관", "전국"):
         assert evaluate(make(location=loc), TODAY, cfg(region_words=["서울"])) is None
         assert evaluate(make(location=loc), TODAY, cfg(region="seoul")) is None
 
@@ -261,7 +263,7 @@ def test_anywhere_location_passes_region_checks():
 @pytest.mark.parametrize("loc,want", [
     ("서울 강남구 (재택 가능)", None),
     ("부산 해운대구 (재택 병행)", "근무지 제외: 부산 해운대구 (재택 병행)"),
-    ("재택근무", None),
+    ("재택근무", "근무지 확인 불가"),
     ("지역무관", None),
 ])
 def test_anywhere_keyword_with_province(loc, want):
@@ -313,3 +315,28 @@ def test_military_only_is_excluded(title):
 ])
 def test_multi_stage_years(requirements, years):
     assert career_range(make(sections={"자격 요건": requirements}))[0] == years
+
+
+@pytest.mark.parametrize("address,region,want", [
+    ("서울 성동구 성수이로 1", "seoul_gyeonggi", None),
+    ("부산 해운대구 1", "seoul_gyeonggi", "근무지 제외: 부산 해운대구 1"),
+    (None, "seoul_gyeonggi", "근무지 확인 불가"),
+    (None, "any", None),
+])
+def test_remote_only_uses_company_address(address, region, want):
+    for loc in ("재택근무", "원격", "Remote"):
+        assert evaluate(make(location=loc, company_address=address), TODAY, cfg(region=region)) == want
+
+
+def test_remote_only_saved_with_company_address():
+    p = make(location="재택근무", company_address="서울 성동구 성수이로 1")
+    assert location_regions(workplace(p)) == ["서울", "성동구"]
+    texts = ["".join(t["text"]["content"] for t in b["bulleted_list_item"]["rich_text"])
+             for b in build_children(p) if b["type"] == "bulleted_list_item"]
+    assert "근무지: 재택근무 (재택 근무)" in texts
+    assert workplace(make(location="서울 강남구 (재택 가능)")) == "서울 강남구 (재택 가능)"
+
+
+def test_jsonld_company_address():
+    ld = {"hiringOrganization": {"address": {"addressRegion": "경기", "addressLocality": "성남시"}}}
+    assert jsonld_company_address(ld) == "경기 성남시"

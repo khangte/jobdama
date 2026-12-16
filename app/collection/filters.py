@@ -9,6 +9,7 @@ from datetime import date
 from app.collection.collect_config import CHOICES, CollectConfig
 from app.collection.words import expand, find, matches_keyword
 from app.models import PROVINCE_NAMES, REGION_NAMES, Posting
+from app.notion.blocks import is_remote_only
 
 _RANK = {None: 0, "신입": 0, "신입/경력": 0, "경력무관": 0, "1년 이상": 1, "2년 이상": 2, "3년 이상": 3}
 _YEARS_RE = re.compile(r"(\d{1,2})\s*(?:년\s*(?:차\s*)?(?:이상|↑)|(?:년\s*(?:차\s*)?)?[~\-–]\s*\d{1,2}\s*년)")
@@ -75,7 +76,7 @@ _MILITARY_OPEN = re.compile(
     rf"{_MILITARY}(?:[\s/,·및()]*{_MILITARY})*[\s()]*(?:(?:지원|채용|편입|전직)\s*)?(?:도\s*)?(?:가능|우대|환영)(?!자)")
 
 
-ANYWHERE = re.compile(r"지역\s*무관|전국|재택|원격|remote", re.IGNORECASE)
+ANYWHERE = re.compile(r"지역\s*무관|전국|재택|원격|remote", re.IGNORECASE)  # 재택·원격만이면 아래에서 먼저 회사 주소로 바꾼다
 
 
 def _has_name(location: str, names: tuple[str, ...]) -> bool:
@@ -93,7 +94,11 @@ def evaluate(posting: Posting, today: date, cfg: CollectConfig, keywords: tuple[
     if posting.expired or (posting.deadline and posting.deadline < today):
         return "마감됨"
     loc = posting.location
-    if loc and ANYWHERE.search(loc) and not _has_name(loc, PROVINCE_NAMES):  # 시·도 없는 지역무관·재택 근무지는 어느 지역 조건에도 맞는다
+    if is_remote_only(loc):  # 재택·원격만이면 회사 주소가 그 지역이어야 한다
+        loc = posting.company_address
+        if cfg.region != "any" and not (loc and _has_name(loc, PROVINCE_NAMES)):
+            return "근무지 확인 불가"
+    if loc and ANYWHERE.search(loc) and not _has_name(loc, PROVINCE_NAMES):  # 시·도 없는 지역무관 근무지는 어느 지역 조건에도 맞는다
         loc = None
         region_ok = True
     else:

@@ -19,7 +19,7 @@ from notion_client.helpers import async_iterate_paginated_api
 from app.config import Settings
 from app.collection.urls import UnsupportedURL, normalize
 from app.models import NormalizedURL, Posting
-from app.notion.blocks import build_children, location_regions, prop_value
+from app.notion.blocks import build_children, location_regions, prop_value, workplace
 from app.notion.errors import NotionError, describe_error, is_schema_error
 from app.notion.pages import normalize_title, page_title, page_url
 from app.notion.schema import COMPANY_ROLES, JOB_ROLES, Found, Role, pick_option, resolve_props
@@ -231,7 +231,7 @@ class NotionStore:
             "stage": pick_option(found["stage"][1], STAGE_DEFAULT) if "stage" in found else None,
         }
         props = {found[role][0]: prop_value(types[role], v) for role, v in values.items() if v and role in found}
-        regions = location_regions(p.location)
+        regions = location_regions(workplace(p))
         if regions and "location" in found:
             name, info = found["location"]
             if info["type"] == "multi_select":

@@ -148,6 +148,7 @@ class Posting:
     sections: dict[str, list[str]] = field(default_factory=dict)
     education: str | None = None  # 학력
     salary: str | None = None  # 연봉/급여
+    company_address: str | None = None  # 사이트가 주는 회사 주소. 재택 근무 공고의 지역 판단에 쓴다
     # 아래는 자동 담기 선별이 설정으로 채운다. 판단할 수 없으면 비운다
     job_label: str | None = None  # 직무
     fit: str | None = None  # 직무적합성 등급

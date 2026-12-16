@@ -16,7 +16,7 @@ from app.parsers.common import (
     parse_iso_deadline, pick_classifiable, today_kst,
 )
 from app.parsers.html import (
-    dl_pairs, find_label, html_to_lines, jsonld_company, jsonld_experience, jsonld_jobposting, jsonld_location,
+    dl_pairs, find_label, html_to_lines, jsonld_company, jsonld_company_address, jsonld_experience, jsonld_jobposting, jsonld_location,
     label_in_lines, meta_content, node_lines,
 )
 from app.parsers.sections import extract_sections, merge_sections
@@ -42,6 +42,7 @@ def closed_marker(lines: list[str]) -> bool:
     return any(_CLOSED_RE.fullmatch(" ".join(lines[i:i + n])) for i in range(len(lines)) for n in (1, 2, 3))
 
 
+COMPANY_ADDRESS_LABELS = ("회사주소", "기업주소", "회사위치", "본사주소", "본사위치", "본사")
 EDUCATION_LABELS = ("학력", "학력사항", "학력조건")
 SALARY_LABELS = ("급여", "연봉", "급여조건", "급여사항", "임금조건")
 
@@ -144,6 +145,7 @@ def parse_generic(html: str, target: NormalizedURL, body_html: str | None = None
         sections=sections,
         education=_short(written_value(pairs, page_lines, EDUCATION_LABELS)),
         salary=_short(written_value(pairs, page_lines, SALARY_LABELS)),
+        company_address=_short(jsonld_company_address(ld) or written_value(pairs, page_lines, COMPANY_ADDRESS_LABELS)),
     )
 
 

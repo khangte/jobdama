@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 import re
 
-from app.models import KST, Posting
+from app.models import KST, PROVINCE_NAMES, Posting
 
 NOT_FOUND_TEXT = "공고에서 확인 불가"
 MAX_TEXT = 1900  # 노션 rich_text 한 덩어리 한도(2000자) 여유
@@ -37,6 +37,20 @@ def location_regions(value: str | None) -> list[str]:
     if bare_city:
         regions.append(bare_city.group(1))
     return list(dict.fromkeys(regions))
+
+
+_REMOTE = re.compile(r"재택|원격|remote", re.IGNORECASE)
+
+
+def is_remote_only(location: str | None) -> bool:
+    """근무지가 지역 없이 재택·원격만인지."""
+    return bool(location and _REMOTE.search(location) and not location_regions(location)
+                and not any(name in location for name in PROVINCE_NAMES))
+
+
+def workplace(p: Posting) -> str | None:
+    """근무지역 열에 넣을 주소. 재택·원격만 있으면 회사 주소다."""
+    return p.company_address if is_remote_only(p.location) else p.location
 
 
 def prop_value(ptype: str, value: str) -> dict:
@@ -111,7 +125,7 @@ def build_children(p: Posting, collected_at: datetime | None = None) -> list[dic
     blocks += [
         _labeled("기업", p.company),
         _labeled("출처", p.source),
-        _labeled("근무지", p.location),
+        _labeled("근무지", f"{p.location} (재택 근무)" if is_remote_only(p.location) else p.location),
         _labeled("경력 조건", p.career_raw),
         _labeled("고용 형태", p.employment_type),
         _labeled("학력", p.education),

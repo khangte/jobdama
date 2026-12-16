@@ -139,6 +139,21 @@ def jsonld_location(ld: dict | None) -> str | None:
     return None
 
 
+def jsonld_company_address(ld: dict | None) -> str | None:
+    """JSON-LD hiringOrganization의 주소."""
+    org = (ld or {}).get("hiringOrganization")
+    if isinstance(org, list):
+        org = org[0] if org else None
+    addr = org.get("address") if isinstance(org, dict) else None
+    if isinstance(addr, list):
+        addr = addr[0] if addr else None
+    if isinstance(addr, str):
+        return clean(addr) or None
+    if isinstance(addr, dict):
+        return join_address(addr.get("addressRegion"), addr.get("addressLocality"), addr.get("streetAddress"))
+    return None
+
+
 def _in_address(part: str, street: str) -> bool:
     """'경기'·'경기도', '서울'·'서울특별시'처럼 표기가 달라도 이미 들어 있으면 True."""
     if part in street:
