@@ -27,6 +27,7 @@ from app.parsers.common import today_kst
 log = logging.getLogger(__name__)
 
 MAX_JOBS_KEPT = 200
+NOTION_NOT_READY = "노션 설정 문제로 저장할 수 없음 (화면 상단 안내 확인)"
 
 
 class Store(Protocol):
@@ -70,6 +71,7 @@ class JobService:
         self.jobs: OrderedDict[str, Job] = OrderedDict()
         self._url_locks: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()  # 쓰는 작업이 없으면 저절로 지워진다
         self._tasks: set[asyncio.Task] = set()
+        self._screen_lock = asyncio.Lock()  # 자동 담기의 선별·중복 판정·저장을 한 번에 하나씩
         self._deadline_locks: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()  # 한 공고의 확인·고치기를 하나씩
 
     # ------------------------------------------------------------ 접수
@@ -169,7 +171,7 @@ class JobService:
     async def _run(self, job: Job, target: NormalizedURL, screening: Screening | None = None) -> None:
         try:
             if not self.notion_ready:
-                self._finish(job, JobStatus.SAVE_FAILED, "노션 설정 문제로 저장할 수 없음 (화면 상단 안내 확인)")
+                self._finish(job, JobStatus.SAVE_FAILED, NOTION_NOT_READY)
                 return
             lock = self._url_locks.setdefault(target.url, asyncio.Lock())
             async with lock:  # 같은 URL은 조회부터 생성까지 한 번에 하나씩
@@ -206,6 +208,18 @@ class JobService:
         job.title = posting.title
         job.company = posting.company
 
+        if not screening:
+            await self._save(job, store, target, posting)
+            return
+        async with self._screen_lock:  # 여러 사이트에 올라온 같은 공고가 동시에 중복 판정을 통과하지 않게 한다
+            if not self.notion_ready:  # 차례를 기다리는 동안 연결이 해제됐을 수 있다
+                self._finish(job, JobStatus.SAVE_FAILED, NOTION_NOT_READY)
+                return
+            await self._save(job, store, target, posting, screening, ended)
+
+    async def _save(self, job: Job, store: Store, target: NormalizedURL, posting: Posting,
+                    screening: Screening | None = None, ended: dict | None = None) -> None:
+        """수집한 공고를 선별·중복 판정(자동 담기만)한 뒤 저장한다. ended는 갱신할 '종료' 항목이다."""
         if screening:
             posting, reason = screening.screen(posting)
             if reason:

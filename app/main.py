@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.collect_runner import CollectRunner
+from app.collection.collect_config import SITE_KEYS
 from app.collection.collector import Collector
 from app.collection.fetcher import BrowserFetcher, HttpFetcher, Pacer
 from app.collection.urls import INCRUIT, LINKEDIN
@@ -49,7 +50,7 @@ async def lifespan(app: FastAPI):
     app.state.store = store
     app.state.service = service
     app.state.collect = CollectRunner(
-        service, HttpFetcher(http_client, concurrency=1, pacer=Pacer(1.0, 1.5, host_gaps=HOST_GAPS)), Path(settings.collect_result_path),
+        service, HttpFetcher(http_client, concurrency=len(SITE_KEYS), pacer=Pacer(1.0, 1.5, host_gaps=HOST_GAPS)), Path(settings.collect_result_path),
         Path(settings.collect_config_path))
     app.state.problems = problems
     try:

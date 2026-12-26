@@ -390,3 +390,36 @@ async def test_stored_urls_do_not_take_candidate_slots(tmp_path):
     assert [i["url"][len(base):] for i in run["items"]] == ["100", "101", "102"]
     assert run["items"][0]["status"] == "이미 있음" and run["items"][0]["title"] == "저장한 공고"
     assert run["sites"][0]["exists"] == 1 and run["sites"][0]["candidates"] == 3
+
+
+async def test_sites_overlap_but_saves_do_not(tmp_path):
+    """상세 요청은 사이트끼리 겹치고, 선별·저장은 겹치지 않는다. 결과는 사이트 순서로 모은다."""
+    active, peak = {"fetch": 0, "save": 0}, {"fetch": 0, "save": 0}
+
+    async def enter(kind):
+        active[kind] += 1
+        peak[kind] = max(peak[kind], active[kind])
+        await asyncio.sleep(0.02)
+        active[kind] -= 1
+
+    class CountingFetcher(MapFetcher):
+        async def fetch(self, url, site, **post):
+            await enter("fetch")
+            return await super().fetch(url, site, **post)
+
+    class CountingStore(FakeStore):
+        async def find_or_create_company(self, name):
+            await enter("save")
+            return await super().find_or_create_company(name)
+
+        async def create_posting(self, posting, company_id):
+            await enter("save")
+            return await super().create_posting(posting, company_id)
+
+    ids = (55434315, 55434316)
+    details = {f"https://www.saramin.co.kr/zf_user/jobs/view?rec_idx={i}": DETAILS[SA_URL] for i in ids}
+    runner, _, _ = make(tmp_path, store=CountingStore())
+    runner._fetcher = runner._collector.http = CountingFetcher({**DETAILS, **LISTS, **details, SA_LIST: saramin_list(*ids)})
+    run = await run_all(runner)
+    assert peak == {"fetch": 2, "save": 1}
+    assert [i["site"] for i in run["items"]] == ["saramin", "saramin", "jobkorea"]

@@ -1,6 +1,7 @@
 """자동 담기 실행기.
 
-사이트 목록 → 후보 링크 → 한 건씩 JobService.run_one(선별·중복 판정·저장) 순서로 돌리고,
+사이트 목록 → 후보 링크 → 한 건씩 JobService.run_one(선별·중복 판정·저장) 순서로 돌린다.
+목록은 사이트 순서대로 받고, 공고 상세는 사이트끼리 동시에(같은 사이트 안에서는 한 건씩) 처리한다.
 끝나면 결과를 JSON 파일에 원자적으로 써서 재시작 뒤에도 마지막 결과를 보여 준다.
 """
 
@@ -188,6 +189,7 @@ class CollectRunner:
     # ------------------------------------------------------------ 실행
     async def _run(self, run: dict, cfg: CollectConfig) -> None:
         """전체 사이트를 돌고 결과를 기록한다. 예상 못 한 오류는 실행 오류로 남기고 끝낸다."""
+        tasks: list[asyncio.Task] = []
         try:
             seen: set[str] = set()
             try:
@@ -199,13 +201,21 @@ class CollectRunner:
             for source in sources:
                 if self._stop:
                     break
-                await self._run_site(run, source, seen, stored, cfg)
+                site, urls = await self._list_site(run, source, seen, stored, cfg)
+                tasks.append(asyncio.create_task(self._process_site(run, site, urls, cfg)))
+            await asyncio.gather(*tasks)
         except asyncio.CancelledError:
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
             self._current = None
             raise
         except Exception as e:
             log.exception("수집 실행 오류")
             run["error"] = type(e).__name__
+            await asyncio.gather(*tasks, return_exceptions=True)  # 이미 시작한 사이트는 끝까지 처리한다
+        order = {site["key"]: i for i, site in enumerate(run["sites"])}
+        run["items"].sort(key=lambda item: order[item["site"]])  # 섞여 쌓인 결과를 사이트별로 모은다
         run["stopped"] = self._stop
         run["finished_at"] = _now()
         self._last, self._current = run, None
@@ -258,9 +268,9 @@ class CollectRunner:
         fresh = [(url, tuple(kws)) for url, kws in found.items() if url not in stored]
         return fresh[:cfg.max_per_site], [url for url in found if url in stored]
 
-    async def _run_site(self, run: dict, source: ListingSource, seen: set[str], stored: dict,
-                        cfg: CollectConfig) -> None:
-        """한 사이트의 후보를 한 건씩 처리한다. 차단·연속 실패면 남은 후보를 처리하지 않는다."""
+    async def _list_site(self, run: dict, source: ListingSource, seen: set[str], stored: dict,
+                         cfg: CollectConfig) -> tuple[dict, list[tuple[str, tuple[str, ...]]]]:
+        """한 사이트의 목록을 받아 이미 저장한 공고를 기록하고 (사이트 집계, 처리할 후보)를 돌려준다."""
         key = source.site.key
         site = {"key": key, "name": source.site.name, "candidates": 0, "saved": 0, "exists": 0,
                 "skipped": 0, "failed": 0, "error": None}
@@ -274,6 +284,12 @@ class CollectRunner:
             run["items"].append({
                 "site": key, "title": title or url, "company": None, "status": status.value, "css": status.css,
                 "group": status.group, "message": "같은 공고 URL의 항목이 이미 있음", "notion_url": notion_url, "url": url})
+        return site, urls
+
+    async def _process_site(self, run: dict, site: dict, urls: list[tuple[str, tuple[str, ...]]],
+                            cfg: CollectConfig) -> None:
+        """한 사이트의 후보를 한 건씩 처리한다. 차단·연속 실패면 남은 후보를 처리하지 않는다."""
+        key = site["key"]
         failures = 0
         for url, keywords in urls:
             if self._stop:
