@@ -2,6 +2,32 @@
 (function () {
   // 자동 담기 화면의 이벤트와 교체되는 화면 상태를 연결한다.
   let saveSettings = null;  // 조건 폼이 있는 화면에서 아래 설정 블록이 채운다
+  let hasUnsaved = () => false;
+  // 뒤로/앞으로 가기는 주소가 먼저 바뀌어, 새로 고침 경고를 취소하면 주소만 어긋난다. htmx보다 먼저 물어보고 취소하면 방문 기록을 되돌린다.
+  // shortcut: Navigation API가 없는 브라우저는 주소가 어긋난 채 남는다
+  let leaving = false;
+  if (window.navigation) {
+    let shownIndex = navigation.currentEntry.index;
+    let returning = false;
+    document.addEventListener("htmx:pushedIntoHistory", () => { shownIndex = navigation.currentEntry.index; });
+    window.addEventListener("popstate", (e) => {
+      if (returning) {
+        returning = false;
+        e.stopImmediatePropagation();
+      } else if (!e.state?.htmx) {
+        shownIndex = navigation.currentEntry.index;
+      } else if (hasUnsaved()) {
+        e.stopImmediatePropagation();
+        if (window.confirm("저장하지 않은 조건이 있어요. 저장하지 않고 이동할까요?")) {
+          leaving = true;
+          location.reload();
+          return;
+        }
+        returning = true;
+        history.go(shownIndex - navigation.currentEntry.index);
+      }
+    }, true);  // capture: htmx의 window.onpopstate보다 먼저 받는다
+  }
   let settingsDirty = () => false;
   // #collect는 htmx가 통째로 교체하므로, 폼에 직접 달지 않고 문서에서 받아 이벤트의 현재 폼을 쓴다
   const collectDesktop = window.matchMedia("(min-width: 1100px)");
@@ -63,6 +89,7 @@
     }
     const pages = Math.max(1, Math.ceil(items.length / 10));
     collectPage = Math.max(1, Math.min(collectPage, pages));
+    sessionStorage.setItem(pageKey, collectPage);
     const first = (collectPage - 1) * 10;
     items.forEach((item, index) => { item.hidden = index < first || index >= first + 10; });
     if (pages === 1) {
@@ -89,7 +116,6 @@
     }
     nav.append(collectPageButton("이전", collectPage - 1, "prev", collectPage === 1), numbers,
       collectPageButton("다음", collectPage + 1, "next", collectPage === pages));
-    sessionStorage.setItem(pageKey, collectPage);
     host.replaceChildren(info, nav);
     host.hidden = false;
     if (focused) focusCollectPage(host, focused);
@@ -176,6 +202,8 @@
       conditions.value = activePreset;
       conditions.disabled = select.disabled;
     }
+    // 이름이 길어 잘리면 마우스를 올려 전체를 본다
+    for (const box of [select, conditions]) if (box) box.title = box.selectedOptions[0]?.textContent || "";
     renderConditionSummary?.(activePreset);
   }
   function syncRunPresetOptions(select, names) {
@@ -208,8 +236,6 @@
     runButton.disabled = true;
     try {
       if (!preset && settingsDirty() && !(await saveSettings())) {
-    // 이름이 길어 잘리면 마우스를 올려 전체를 본다
-    for (const box of [select, conditions]) if (box) box.title = box.selectedOptions[0]?.textContent || "";
         errorMessage = "조건을 저장하지 못해 담기를 시작하지 않았어요.";
       } else {
         const res = await fetch("/api/v1/collect", {
@@ -785,11 +811,11 @@
       e.preventDefault();
       if (!e.repeat) cancelEditor();
     });
+    hasUnsaved = () => settingsDialog.open
+      ? JSON.stringify(payload()) !== loaded || JSON.stringify(editorSnapshot?.config) !== baseline
+      : settingsDirty();
     window.addEventListener("beforeunload", (e) => {
-      const unsaved = settingsDialog.open
-        ? JSON.stringify(payload()) !== loaded || JSON.stringify(editorSnapshot?.config) !== baseline
-        : settingsDirty();
-      if (unsaved) e.preventDefault();
+      if (!leaving && hasUnsaved()) e.preventDefault();
     });
     collectDesktop.addEventListener("change", syncSettingsEditor);
     restoreRunPreset(Object.keys(presets));
