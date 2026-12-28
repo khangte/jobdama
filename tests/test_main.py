@@ -640,6 +640,7 @@ EXPECTED_ROUTES = {
     ("GET", "/api/v1/collect/settings", 200), ("PUT", "/api/v1/collect/settings", 200),
     ("POST", "/api/v1/jobs/{job_id}/deadline-check", 200), ("POST", "/api/v1/jobs/{job_id}/deadline", 200),
     ("GET", "/api/v1/collect/presets", 200), ("PUT", "/api/v1/collect/presets", 200), ("DELETE", "/api/v1/collect/presets/{name}", 200),
+    ("POST", "/api/v1/deadlines/check", 202), ("GET", "/deadlines", 200),
 }
 
 
@@ -818,6 +819,81 @@ async def test_collect_page_new_settings_ui(collect_client):
     for key in ("jasoseol", "rallit", "work24", "remember", "linkedin", "peoplenjob", "okky"):
         assert f'name="sites" value="{key}"' in html
     assert sites.status_code == 200 and "랠릿" in sites.text and "OKKY" in sites.text
+
+
+# ------------------------------------------------------------ 진행 중 공고 마감 일괄 확인
+
+
+def sweep_app(monkeypatch, urls):
+    """마감 일괄 확인 실행기를 붙인 앱. 서비스 수집기는 항상 실패해 sweep 수집기를 쓰는지 드러난다."""
+    from app.deadline_sweep import DeadlineSweepRunner
+    from tests.test_deadline_sweep import LATER, SweepStore, UrlCollector
+    from tests.test_service import PostingCollector
+
+    store = SweepStore(urls)
+    store.current = "2026-12-01"
+    service = JobService(PostingCollector(error="HTTP 503"), store, notion_ready=True)
+    sweeper = DeadlineSweepRunner(service, None)
+    sweeper.collector = UrlCollector()
+    st = main_mod.app.state
+    monkeypatch.setattr(st, "service", service, raising=False)
+    monkeypatch.setattr(st, "store", store, raising=False)
+    monkeypatch.setattr(st, "deadlines", sweeper, raising=False)
+    monkeypatch.setattr(st, "settings", Settings(_env_file=None), raising=False)
+    monkeypatch.setattr(st, "problems", [], raising=False)
+    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=main_mod.app), base_url="http://localhost")
+    return client, sweeper, service, store, LATER.isoformat()
+
+
+async def test_deadline_sweep_start_responses(monkeypatch):
+    from tests.test_deadline_sweep import sa
+
+    client, sweeper, service, _, _ = sweep_app(monkeypatch, [sa(1)])
+    path = "/api/v1/deadlines/check"
+    async with client:
+        assert (await client.post(path, headers={"origin": "https://evil.example"})).status_code == 403
+        assert sweeper.sweep is None
+        res = await client.post(path)
+        assert res.status_code == 202 and res.json() == {"running": True}
+        first = sweeper.sweep
+        assert (await client.post(path)).status_code == 409 and sweeper.sweep is first
+        await sweeper.wait()
+        service.notion_ready = False
+        assert (await client.post(path)).status_code == 503
+
+
+async def test_deadlines_partial_idle_running_finished(monkeypatch):
+    from tests.test_deadline_sweep import sa
+
+    client, sweeper, _, _, _ = sweep_app(monkeypatch, [sa(1), "https://www.jobkorea.co.kr/Search/?stext=python"])
+    async with client:
+        idle = (await client.get("/deadlines")).text
+        assert "모두 확인" in idle and "data-running" not in idle
+        assert 'id="deadlines-check"' in (await client.get("/")).text
+        sweeper.start()
+        running = (await client.get("/deadlines")).text
+        assert "data-running" in running and "확인하는 중" in running and "disabled" in running
+        await sweeper.wait()
+        done = (await client.get("/deadlines")).text
+    assert "data-running" not in done and "1/1건 확인" in done and "마감일 바뀜 1건" in done
+    assert "지원하지 않는 링크 1건" in done and "공고 0" in done and f'data-job-id="{sweeper.sweep.jobs[0].id}"' in done
+
+
+async def test_sweep_job_deadline_check_and_fix(monkeypatch):
+    """일괄 확인한 공고를 sweep 수집기로 다시 확인하고, 고치기를 눌렀을 때만 쓴다."""
+    from tests.test_deadline_sweep import sa
+
+    client, sweeper, _, store, later = sweep_app(monkeypatch, [sa(1)])
+    async with client:
+        sweeper.start()
+        await sweeper.wait()
+        base = f"/api/v1/jobs/{sweeper.sweep.jobs[0].id}"
+        check = (await client.post(base + "/deadline-check")).json()
+        assert check["changed"] and check["fetch_error"] is None and len(sweeper.collector.urls) == 2 and store.writes == []
+        done = await client.post(base + "/deadline", json={"deadline": later})
+        assert done.status_code == 200 and store.writes == [("page-0", later)]
+        page = (await client.get("/deadlines")).text
+    assert "고치기" not in page and "공고 0" in page  # 고친 공고도 결과 목록에 남는다
 
 
 async def test_collect_results_show_remembered_count(collect_client):

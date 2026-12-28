@@ -624,3 +624,24 @@ async def test_stored_urls_normalized_and_skip_ended():
     urls = await make_store(handler).stored_urls()
     assert list(urls) == ["https://www.saramin.co.kr/zf_user/jobs/view?rec_idx=1"]
     assert urls[next(iter(urls))] == ("공고", "https://www.notion.so/p1")
+
+
+async def test_active_postings_reads_all_pages_without_writing():
+    """종료와 URL 없는 페이지를 빼고 모든 쪽을 읽으며, 조회 요청만 보낸다. URL은 저장된 그대로다."""
+    calls = []
+    raw = "https://www.saramin.co.kr/zf_user/jobs/relay/view?rec_idx=1&utm=x"
+    ended = job_page("p2", "끝난 공고", "https://www.saramin.co.kr/zf_user/jobs/view?rec_idx=2")
+    ended["properties"]["지원 단계"] = {"type": "status", "status": {"name": "⏹️ 종료"}}
+    pages = {None: [job_page("p1", "공고", raw), ended, job_page("p3", "URL 없음", None)],
+             "c2": [job_page("p4", "둘째 쪽", "https://example.com/jobs/4")]}
+
+    def handler(req: httpx.Request):
+        calls.append((req.method, req.url.path))
+        cursor = json.loads(req.content).get("start_cursor")
+        return httpx.Response(200, json={"object": "list", "results": pages[cursor],
+                                         "has_more": cursor is None, "next_cursor": None if cursor else "c2"})
+
+    assert await make_store(handler).active_postings() == [
+        ("p1", raw, "공고", "https://www.notion.so/p1"),
+        ("p4", "https://example.com/jobs/4", "둘째 쪽", "https://www.notion.so/p4")]
+    assert calls == [("POST", f"/v1/data_sources/{JOB_DS}/query")] * 2

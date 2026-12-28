@@ -16,6 +16,7 @@ from app.collection.collector import Collector
 from app.collection.fetcher import BrowserFetcher, HttpFetcher, Pacer
 from app.collection.urls import CATCH, INCRUIT, LINKEDIN
 from app.config import get_settings
+from app.deadline_sweep import DeadlineSweepRunner
 from app.notion.store import NotionStore
 from app.routes import collect, jobs, notion
 from app.routes.notion import closing
@@ -51,14 +52,17 @@ async def lifespan(app: FastAPI):
     app.state.settings = settings
     app.state.store = store
     app.state.service = service
+    # 자동 담기와 마감 일괄 확인이 함께 써서, 동시에 돌아도 같은 호스트 간격을 지킨다
+    paced = HttpFetcher(http_client, concurrency=len(SITE_KEYS), pacer=Pacer(1.0, 1.5, host_gaps=HOST_GAPS))
     app.state.collect = CollectRunner(
-        service, HttpFetcher(http_client, concurrency=len(SITE_KEYS), pacer=Pacer(1.0, 1.5, host_gaps=HOST_GAPS)), Path(settings.collect_result_path),
-        Path(settings.collect_config_path))
+        service, paced, Path(settings.collect_result_path), Path(settings.collect_config_path))
+    app.state.deadlines = DeadlineSweepRunner(service, paced)
     app.state.problems = problems
     try:
         yield
     finally:
         await app.state.collect.aclose()  # 실행 중인 수집을 먼저 취소해야 service가 한가해진다
+        await app.state.deadlines.aclose()
         await service.wait_idle()
         await asyncio.gather(*closing)
         if browser is not None:

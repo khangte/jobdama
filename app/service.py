@@ -17,7 +17,7 @@ from datetime import date, datetime
 from typing import Protocol
 
 from app.collection.collector import Collector
-from app.collection.fetcher import FetchError
+from app.collection.fetcher import FetchError, PostingGone
 from app.collection.urls import NormalizedURL, UnsupportedURL, normalize
 from app.models import KST, Job, JobStatus, Posting
 from app.notion.errors import is_uncertain_write_error
@@ -34,6 +34,7 @@ class Store(Protocol):
     async def find_by_url(self, target: NormalizedURL) -> dict | None: ...
     def is_ended(self, page: dict) -> bool: ...
     async def stored_urls(self) -> dict[str, tuple[str | None, str]]: ...
+    async def active_postings(self) -> list[tuple[str, str, str | None, str]]: ...
     async def update_posting(self, page_id: str, p: Posting, company_page_id: str | None) -> str | None: ...
     async def find_or_create_company(self, name: str) -> str | None: ...
     async def create_posting(self, p: Posting, company_page_id: str | None) -> dict: ...
@@ -88,8 +89,7 @@ class JobService:
         job.normalized_url = target.url
         job.site = target.site.name
         task = asyncio.create_task(self._run(job, target))
-        self._tasks.add(task)
-        task.add_done_callback(self._tasks.discard)
+        self.track(task)
         return job
 
     async def run_one(self, raw_url: str, screening: Screening) -> Job:
@@ -103,25 +103,35 @@ class JobService:
         job.normalized_url = target.url
         job.site = target.site.name
         task = asyncio.create_task(self._run(job, target, screening))
-        self._tasks.add(task)  # 연결 교체 때 wait_idle이 이 작업도 기다리게
-        task.add_done_callback(self._tasks.discard)
+        self.track(task)
         await task
         return job
 
-    async def check_deadline(self, job: Job) -> dict:
-        """저장한 공고 원문을 다시 받아 마감 상태를 확인하고 노션 마감일과 비교한다. 노션에는 쓰지 않는다."""
-        async with self._deadline_locks.setdefault(job.id, asyncio.Lock()):
-            return await self._check_deadline(job, self.store)
+    def track(self, task: asyncio.Task) -> None:
+        """연결을 바꾸거나 서버를 끌 때 wait_idle이 이 작업도 기다리게 한다."""
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
 
-    async def _check_deadline(self, job: Job, store: Store) -> dict:
+    async def check_deadline(self, job: Job, collector: Collector | None = None) -> dict:
+        """저장한 공고 원문을 다시 받아 마감 상태를 확인하고 노션 마감일과 비교한다. 노션에는 쓰지 않는다.
+
+        collector를 주면 기본 수집기 대신 쓴다. 원문을 받지 못했으면 결과의 fetch_error가 그 사유고,
+        그중 원문이 없어진 공고는 gone이 True다(마감됐다는 근거는 아니라 state는 unknown).
+        """
+        async with self._deadline_locks.setdefault(job.id, asyncio.Lock()):
+            return await self._check_deadline(job, self.store, collector or self.collector)
+
+    async def _check_deadline(self, job: Job, store: Store, collector: Collector) -> dict:
         """check_deadline의 본체. 확인에 쓴 연결(store)을 결과와 함께 남긴다."""
         job.deadline_store = store
         check = {"state": "unknown", "checked_at": datetime.now(KST).isoformat(timespec="seconds"), "deadline": None,
-                 "deadline_raw": None, "prop": None, "notion_deadline": None, "changed": False, "note": ""}
+                 "deadline_raw": None, "prop": None, "notion_deadline": None, "changed": False, "note": "", "fetch_error": None, "gone": False}
         try:
-            posting = await self.collector.collect(normalize(job.normalized_url))
+            posting = await collector.collect(normalize(job.normalized_url))
         except Exception as e:  # 수집 실패는 확인 불가로 남긴다
-            check["note"] = f"원문을 가져오지 못함: {e if isinstance(e, FetchError) else type(e).__name__}"
+            check["fetch_error"] = str(e) if isinstance(e, FetchError) else type(e).__name__
+            check["gone"] = isinstance(e, PostingGone)
+            check["note"] = f"원문을 가져오지 못함: {check['fetch_error']}"
             job.deadline_check = check
             return check
         check["state"] = deadline_state(posting, today_kst())

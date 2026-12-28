@@ -1,0 +1,4 @@
+<div class="job-links">
+  {% if job.notion_url %}<a class="notion-link" href="{{ job.notion_url }}" target="_blank" rel="noopener noreferrer" aria-label="{{ job.title or '공고' }} Notion 열기 (새 창)">Notion 열기 <span aria-hidden="true">↗</span></a>{% endif %}
+  {% if job.normalized_url %}<a href="{{ job.normalized_url }}" target="_blank" rel="noopener noreferrer" aria-label="{{ job.title or '공고' }} 원문 (새 창)">원문 <span aria-hidden="true">↗</span></a>{% endif %}
+</div>

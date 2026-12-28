@@ -100,6 +100,47 @@
     else lastJobsHTML = html;
   });
 
+  // 진행 중 공고 일괄 마감 확인: 결과는 서버가 그린다
+  let sweepFocus = false;
+  function refreshDeadlines() {
+    if (window.htmx) htmx.trigger(document.body, "deadlines-changed");
+  }
+  document.addEventListener("click", async (e) => {
+    const button = e.target.closest("#deadlines-check");
+    if (!button || button.disabled) return;
+    const error = document.getElementById("deadlines-error");
+    button.disabled = true;
+    error.hidden = true;
+    try {
+      const res = await fetch("/api/v1/deadlines/check", { method: "POST" });
+      if (res.ok || res.status === 409) {  // 409: 다른 창에서 이미 시작했으니 그 진행 상황을 보여 준다
+        sweepFocus = true;
+        return refreshDeadlines();
+      }
+      const data = await res.json().catch(() => null);
+      error.textContent = data?.problems?.[0] || "요청 실패: 서버 응답 " + res.status;
+    } catch {
+      error.textContent = "서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.";
+    }
+    error.hidden = false;
+    button.disabled = false;
+    button.focus({ preventScroll: true });
+  });
+  // 실행 중 폴링은 진행 글자만 바꿔 포커스와 role="status" 요소를 그대로 둔다
+  document.addEventListener("htmx:beforeSwap", (e) => {
+    if (e.detail.target.id !== "deadlines" || e.detail.xhr.status !== 200) return;
+    const now = document.querySelector("#deadlines [data-running]");
+    const next = new DOMParser().parseFromString(e.detail.xhr.responseText, "text/html").querySelector("[data-running]");
+    if (!now || !next) return;
+    e.detail.shouldSwap = false;
+    if (now.textContent !== next.textContent) now.textContent = next.textContent;
+  });
+  document.addEventListener("htmx:afterSwap", (e) => {
+    if (e.detail.target.id !== "deadlines" || !sweepFocus) return;
+    document.getElementById("deadlines-status").focus({ preventScroll: true });
+    sweepFocus = false;
+  });
+
   // 저장한 공고의 마감 확인과 Notion 마감일 고치기. 결과는 서버가 카드에 그리므로 목록을 다시 받는다
   let deadlineFocus = null;
   document.addEventListener("click", async (e) => {
@@ -120,6 +161,7 @@
       });
       if (res.ok) {
         deadlineFocus = card.dataset.jobId;
+        if (card.closest("#deadlines")) return refreshDeadlines();
         lastJobsHTML = null;  // 같은 HTML이어도 다시 그려 버튼 상태를 되돌린다
         return refresh();
       }
@@ -133,8 +175,11 @@
     button.textContent = label;
   });
   document.addEventListener("htmx:afterSwap", (e) => {
-    if (e.detail.target.id !== "jobs" || !deadlineFocus) return;
-    document.querySelector(`[data-job-id="${deadlineFocus}"] .deadline-result`)?.focus({ preventScroll: true });
+    if (!["jobs", "deadlines"].includes(e.detail.target.id) || !deadlineFocus) return;
+    // 다른 목록이 먼저 다시 그려졌으면 그 공고가 있는 목록을 기다린다
+    const result = e.detail.target.querySelector(`[data-job-id="${deadlineFocus}"] .deadline-result`);
+    if (!result) return;
+    result.focus({ preventScroll: true });
     deadlineFocus = null;
   });
 

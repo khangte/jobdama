@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import httpx
 
-from app.collection.fetcher import BlockedTarget, FetchError
+from app.collection.fetcher import BlockedTarget, FetchError, PostingGone
 from dataclasses import replace
 
 from app.models import JobStatus
@@ -626,3 +626,24 @@ async def test_update_deadline_rejects_stale_connection_or_value():
     with pytest.raises(DeadlineMismatch, match="연결이 바뀜"):
         await svc.update_deadline(job, later)
     assert store.writes == [] and svc.store.writes == []
+
+
+@pytest.mark.parametrize("http,browser", [
+    (FakeFetcher(error="HTTP 404"), None),
+    (FakeFetcher(error="HTTP 404"), FakeFetcher(error="HTTP 410", name="playwright")),
+    (FakeFetcher(LIVE, final_url="https://www.saramin.co.kr/zf_user/jobs/view?rec_idx=43403012"), None),
+])
+async def test_collector_reports_gone_posting(http, browser):
+    """모든 수집기가 원문이 없다고 답하면 PostingGone이고 메시지는 그대로다."""
+    with pytest.raises(PostingGone) as caught:
+        await Collector(http, browser).collect(normalize(CANON))
+    reason = "요청한 공고와 다른 공고로 이동됨" if http.final_url else http.error
+    assert str(caught.value) == " / ".join([f"httpx: {reason}"] + ([f"playwright: {browser.error}"] if browser else []))
+
+
+@pytest.mark.parametrize("first,second", [("HTTP 404", "HTTP 403"), ("HTTP 404", "시간 초과"), ("HTTP 500", None)])
+async def test_collector_mixed_failure_is_not_gone(first, second):
+    browser = FakeFetcher(error=second, name="playwright") if second else None
+    with pytest.raises(FetchError) as caught:
+        await Collector(FakeFetcher(error=first), browser).collect(normalize(CANON))
+    assert type(caught.value) is FetchError

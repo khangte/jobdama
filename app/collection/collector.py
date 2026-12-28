@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Protocol
 
-from app.collection.fetcher import BlockedTarget, FetchError
+from app.collection.fetcher import BlockedTarget, FetchError, PostingGone
 from app.collection.urls import NormalizedURL, Site, same_posting
 from app.models import Posting
 from app.parsers.dispatch import parse_pages
@@ -49,6 +49,7 @@ class Collector:
 
     async def collect(self, target: NormalizedURL) -> Posting:
         reasons: list[str] = []
+        gone = 0  # 원문이 없다고 답한 수집기 수
         first: Posting | None = None
         fetchers = [f for f in (self.http, self.browser) if f is not None]
         for i, fetcher in enumerate(fetchers):
@@ -60,6 +61,7 @@ class Collector:
                 break
             except (FetchError, ParseError) as e:
                 reasons.append(f"{fetcher.name}: {e}")
+                gone += isinstance(e, PostingMismatch) or str(e) in ("HTTP 404", "HTTP 410")
                 log.info("수집 실패 %s %s: %s", fetcher.name, target.url, e)
                 continue
             except Exception as e:  # Playwright Error 등 예상 못 한 오류도 다음 수집기·부분 저장으로 넘긴다
@@ -75,4 +77,6 @@ class Collector:
                 break
         if first is not None:
             return first  # 제목은 확인, 본문 미확보 → 부분 저장
-        raise FetchError(" / ".join(reasons) or "수집기 없음")
+        # 차단이나 시간 초과가 하나라도 섞였으면 원문이 없다고 단정하지 않는다
+        error = PostingGone if reasons and gone == len(reasons) else FetchError
+        raise error(" / ".join(reasons) or "수집기 없음")

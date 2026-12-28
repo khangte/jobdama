@@ -8,9 +8,10 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel
 
+from app.collect_runner import AlreadyRunning, NotionNotReady
 from app.notion.errors import describe_error
 from app.routes.career_site_directory import CAREER_SITES
-from app.routes.deps import ServiceDep, StateDep, foreign_origin, templates
+from app.routes.deps import ServiceDep, StateDep, SweeperDep, foreign_origin, templates
 from app.service import DeadlineMismatch
 
 pages = APIRouter()  # 화면(/, /jobs)과 /health. API 접두사는 main에서 붙인다
@@ -29,12 +30,13 @@ class SubmitIn(BaseModel):
 
 
 @pages.get("/", response_class=HTMLResponse)
-async def index(request: Request, s: StateDep):
+async def index(request: Request, s: StateDep, sweeper: SweeperDep):
     """메인 화면."""
     return templates.TemplateResponse(request, "index.html", {
         "problems": s.problems,
         "warnings": getattr(s.store, "warnings", []),  # 연결 전에는 store가 점검 전 상태일 수 있다
         "jobs": s.service.recent(s.settings.max_jobs_shown),
+        "sweeper": sweeper, "notion_ready": s.service.notion_ready,
     })
 
 
@@ -57,9 +59,9 @@ class DeadlineIn(BaseModel):
     deadline: date
 
 
-def _saved_job(service, job_id: str):
-    """마감 확인 대상 작업, 아니면 오류 응답."""
-    job = service.jobs.get(job_id)
+def _saved_job(service, sweeper, job_id: str):
+    """마감 확인 대상 작업(접수한 공고나 일괄 확인한 공고), 아니면 오류 응답."""
+    job = service.jobs.get(job_id) or (sweeper and sweeper.find(job_id))
     if not job:
         return None, JSONResponse({"problems": ["공고를 찾지 못함: 서버를 다시 시작하면 목록이 비워짐"]}, status_code=404)
     if not (job.page_id and job.normalized_url):
@@ -70,20 +72,21 @@ def _saved_job(service, job_id: str):
 
 
 @api.post("/jobs/{job_id}/deadline-check")
-async def check_deadline(request: Request, job_id: str, service: ServiceDep):
+async def check_deadline(request: Request, job_id: str, service: ServiceDep, sweeper: SweeperDep):
     """저장한 공고 원문을 다시 받아 마감 상태를 확인한다. 노션에는 쓰지 않는다."""
     if denied := foreign_origin(request):
         return denied
-    job, error = _saved_job(service, job_id)
-    return error or await service.check_deadline(job)
+    job, error = _saved_job(service, sweeper, job_id)
+    # 일괄 확인한 공고는 다시 확인할 때도 같은 호스트 간격을 지킨다
+    return error or await service.check_deadline(job, None if job_id in service.jobs else sweeper.collector)
 
 
 @api.post("/jobs/{job_id}/deadline")
-async def update_deadline(request: Request, job_id: str, body: DeadlineIn, service: ServiceDep):
+async def update_deadline(request: Request, job_id: str, body: DeadlineIn, service: ServiceDep, sweeper: SweeperDep):
     """마지막 확인에서 바뀐 마감일을 노션 마감일 열에만 쓴다."""
     if denied := foreign_origin(request):
         return denied
-    job, error = _saved_job(service, job_id)
+    job, error = _saved_job(service, sweeper, job_id)
     if error:
         return error
     try:
@@ -92,6 +95,26 @@ async def update_deadline(request: Request, job_id: str, body: DeadlineIn, servi
         return JSONResponse({"problems": [str(e)]}, status_code=409)
     except Exception as e:
         return JSONResponse({"problems": [f"Notion 마감일을 고치지 못함 ({describe_error(e)})"]}, status_code=502)
+
+
+@api.post("/deadlines/check", status_code=202)
+async def start_deadline_sweep(request: Request, sweeper: SweeperDep):
+    """Notion에 저장한 진행 중 공고 전체의 마감 확인을 백그라운드로 시작한다. 노션에는 쓰지 않는다."""
+    if denied := foreign_origin(request):
+        return denied
+    try:
+        sweeper.start()
+    except AlreadyRunning:
+        return JSONResponse({"problems": ["이미 마감 확인이 실행 중"]}, status_code=409)
+    except NotionNotReady:
+        return JSONResponse({"problems": ["노션 미연결: 먼저 노션을 연결"]}, status_code=503)
+    return {"running": True}
+
+
+@pages.get("/deadlines", response_class=HTMLResponse)
+async def deadlines_partial(request: Request, service: ServiceDep, sweeper: SweeperDep):
+    """진행 중 공고 마감 확인 화면 조각."""
+    return templates.TemplateResponse(request, "_deadlines.html", {"sweeper": sweeper, "notion_ready": service.notion_ready})
 
 
 @pages.get("/jobs", response_class=HTMLResponse)

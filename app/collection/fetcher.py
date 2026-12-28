@@ -49,6 +49,10 @@ class BlockedTarget(FetchError):
     """허용되지 않은 주소. 다른 수집기로 다시 시도하지 않는다."""
 
 
+class PostingGone(FetchError):
+    """사이트는 응답했지만 그 공고의 원문이 없다(HTTP 404나 410, 다른 공고로 이동)."""
+
+
 def decode_html(content: bytes, header_charset: str | None = None) -> str:
     charset = header_charset
     if not charset:

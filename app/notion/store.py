@@ -11,6 +11,7 @@ import asyncio
 import logging
 import re
 import weakref
+from collections.abc import AsyncIterator
 
 from notion_client import AsyncClient
 from notion_client.errors import HTTPResponseError
@@ -163,21 +164,33 @@ class NotionStore:
 
     async def _stored_urls(self) -> dict[str, tuple[str | None, str]]:
         """DB 전체를 한 번 읽는다(stored_urls의 본체)."""
-        name, info = self.job_props["url"]
         out: dict[str, tuple[str | None, str]] = {}
-        pages = async_iterate_paginated_api(
-            self.client.data_sources.query, data_source_id=self.s.job_data_source_id, page_size=100)
-        async for page in pages:
-            value = page.get("properties", {}).get(name, {}).get(info["type"])
-            url = value if isinstance(value, str) else "".join(t.get("plain_text", "") for t in value or [])
-            if not url or self.is_ended(page):
-                continue
+        async for page, url in self._active_pages():
             try:
                 url = normalize(url).url
             except UnsupportedURL:
                 pass
             out[url] = (page_title(page), page_url(page))
         return out
+
+    async def active_postings(self) -> list[tuple[str, str, str | None, str]]:
+        """종료가 아니고 공고 URL이 있는 페이지의 (페이지 ID, 저장된 URL, 공고명, 노션 링크). 쓰지 않는다."""
+        return await self._retry_on_schema_change(self._active_postings)
+
+    async def _active_postings(self) -> list[tuple[str, str, str | None, str]]:
+        """DB 전체를 한 번 읽는다(active_postings의 본체)."""
+        return [(page["id"], url, page_title(page), page_url(page)) async for page, url in self._active_pages()]
+
+    async def _active_pages(self) -> AsyncIterator[tuple[dict, str]]:
+        """DB 전체를 읽으며 종료가 아니고 공고 URL이 있는 (페이지, 저장된 URL)을 차례로 준다."""
+        name, info = self.job_props["url"]
+        pages = async_iterate_paginated_api(
+            self.client.data_sources.query, data_source_id=self.s.job_data_source_id, page_size=100)
+        async for page in pages:
+            value = page.get("properties", {}).get(name, {}).get(info["type"])
+            url = value if isinstance(value, str) else "".join(t.get("plain_text", "") for t in value or [])
+            if url and not self.is_ended(page):
+                yield page, url
 
     async def find_by_title(self, p: Posting, company_page_id: str | None) -> dict | None:
         """같은 기업의 공고 중 정규화한 공고명이 같은 첫 페이지. 다른 사이트·다른 URL로 올라온 같은 공고를 찾는다."""

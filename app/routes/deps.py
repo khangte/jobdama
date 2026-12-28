@@ -12,6 +12,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.datastructures import State
 
 from app.collect_runner import CollectRunner
+from app.deadline_sweep import DeadlineSweepRunner
 from app.service import JobService
 
 templates = Jinja2Templates(directory=Path(__file__).parent.parent / "templates")
@@ -26,7 +27,7 @@ def foreign_origin(request: Request) -> JSONResponse | None:
 
 
 def get_state(request: Request) -> State:
-    """앱 상태(app.state)를 돌려준다. 테스트는 dependency_overrides로 통째로 바꿔 끼운다."""
+    """앱 상태(app.state)를 돌려준다."""
     return request.app.state
 
 
@@ -43,5 +44,11 @@ def get_runner(s: StateDep) -> CollectRunner:
     return s.collect
 
 
+def get_sweeper(s: StateDep) -> DeadlineSweepRunner | None:
+    """마감 일괄 확인 실행기. 서비스만 바꿔 끼운 테스트의 앱 상태에는 없을 수 있다."""
+    return getattr(s, "deadlines", None)
+
+
 ServiceDep = Annotated[JobService, Depends(get_service)]
 RunnerDep = Annotated[CollectRunner, Depends(get_runner)]
+SweeperDep = Annotated[DeadlineSweepRunner | None, Depends(get_sweeper)]
