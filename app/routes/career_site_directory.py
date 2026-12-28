@@ -24,19 +24,12 @@ CAREER_SITES = (
         ("OKKY", "https://okky.kr/jobs", "okky-kr.png"),
         ("Wellfound", "https://wellfound.com/jobs", "wellfound-com.ico"),
     )),
-    ("의료 / 병원", (
-        ("널스잡", "https://www.nursejob.co.kr/", "nursejob.png"),
-        ("메디잡", "https://www.medijob.cc/", "medijob-cc.png"),
-        ("병원잡", "https://www.byeongwonjob.com/", "byeongwonjob.ico"),
-        ("닥터커리어", "https://www.drcareer.co.kr/", "drcareer.ico"),
-    )),
-    ("건설", (
-        ("건설워커", "https://www.worker.co.kr/", "worker.ico"),
-        ("콘잡", "https://www.conjob.co.kr/", "conjob.ico"),
-    )),
-    ("연구 / 교수", (
-        ("하이브레인넷", "https://www.hibrain.net/", "hibrain-net.png"),
-        ("알앤디잡", "https://www.rndjob.or.kr/", "rndjob-or-kr.ico"),
+    ("공공기관 / 취업 지원", (
+        ("고용24", "https://www.work24.go.kr/", "work24.png"),
+        ("잡알리오", "https://job.alio.go.kr/", "alio.ico"),
+        ("클린아이 잡플러스", "https://job.cleaneye.go.kr/", "cleaneye.ico"),
+        ("대한상공회의소 인력개발원", "https://www.korchamhrd.net/", "korchamhrd.ico"),
+        ("경찰전직지원센터", "https://www.polsenior.co.kr/index.jsp", "polsenior.jpg"),
     )),
     ("디자인 / 미디어 / 광고", (
         ("디자이너잡", "https://www.designerjob.co.kr/", "designerjob.ico"),
@@ -49,12 +42,19 @@ CAREER_SITES = (
         ("항공일자리포털", "https://airportal.go.kr/work/employment/workList.do", "airportal-go-kr.ico"),
         ("농식품 일자리포털", "https://www.agriwork.kr/front/agrijob/worknet.do", "agriwork-kr.svg"),
     )),
-    ("공공기관 / 취업 지원", (
-        ("고용24", "https://www.work24.go.kr/", "work24.png"),
-        ("잡알리오", "https://job.alio.go.kr/", "alio.ico"),
-        ("클린아이 잡플러스", "https://job.cleaneye.go.kr/", "cleaneye.ico"),
-        ("대한상공회의소 인력개발원", "https://www.korchamhrd.net/", "korchamhrd.ico"),
-        ("경찰전직지원센터", "https://www.polsenior.co.kr/index.jsp", "polsenior.jpg"),
+    ("건설", (
+        ("건설워커", "https://www.worker.co.kr/", "worker.ico"),
+        ("콘잡", "https://www.conjob.co.kr/", "conjob.ico"),
+    )),
+    ("연구 / 교수", (
+        ("하이브레인넷", "https://www.hibrain.net/", "hibrain-net.png"),
+        ("알앤디잡", "https://www.rndjob.or.kr/", "rndjob-or-kr.ico"),
+    )),
+    ("의료 / 병원", (
+        ("널스잡", "https://www.nursejob.co.kr/", "nursejob.png"),
+        ("메디잡", "https://www.medijob.cc/", "medijob-cc.png"),
+        ("병원잡", "https://www.byeongwonjob.com/", "byeongwonjob.ico"),
+        ("닥터커리어", "https://www.drcareer.co.kr/", "drcareer.ico"),
     )),
     ("외국계 / 해외취업", (
         ("피플앤잡", "https://www.peoplenjob.com/", "peoplenjob-com.png"),
@@ -66,13 +66,6 @@ CAREER_SITES = (
         ("KOICA 개발협력 좋은일자리", "https://koica.go.kr/koica_kr/984/subview.do", "koica-go-kr.ico"),
         ("KCOC 회원단체 채용", "https://www.ngokcoc.or.kr/bbs/board.php?bo_table=news07", "ngokcoc-or-kr.png"),
     )),
-    ("아르바이트 / 프리랜서", (
-        ("알바몬", "https://www.albamon.com/", "albamon.png"),
-        ("알바천국", "https://www.alba.co.kr/", "alba-co-kr.ico"),
-        ("벼룩시장", "https://www.findjob.co.kr/", "findjob.ico"),
-        ("위시켓", "https://www.wishket.com/", "wishket.ico"),
-        ("Upwork", "https://www.upwork.com/", "upwork-com.ico"),
-    )),
     ("기업정보 / 커리어 콘텐츠", (
         ("잡플래닛", "https://www.jobplanet.co.kr/", "jobplanet.ico"),
         ("글래스도어", "https://www.glassdoor.com/", "glassdoor-com.png"),
@@ -81,5 +74,12 @@ CAREER_SITES = (
         ("커리어리", "https://careerly.co.kr/", "careerly.png"),
         ("서핏", "https://www.surfit.io/", "surfit.png"),
         ("오픈애즈", "https://www.openads.co.kr/home", "openads.png"),
+    )),
+    ("아르바이트 / 프리랜서", (
+        ("알바몬", "https://www.albamon.com/", "albamon.png"),
+        ("알바천국", "https://www.alba.co.kr/", "alba-co-kr.ico"),
+        ("벼룩시장", "https://www.findjob.co.kr/", "findjob.ico"),
+        ("위시켓", "https://www.wishket.com/", "wishket.ico"),
+        ("Upwork", "https://www.upwork.com/", "upwork-com.ico"),
     )),
 )
