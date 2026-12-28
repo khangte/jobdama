@@ -2,15 +2,18 @@
 
 import asyncio
 import json
-from datetime import date
+from datetime import date, datetime, timedelta
 
 import pytest
 
-from app.collect_runner import INCRUIT_HTTP_520_ERROR, AlreadyRunning, CollectRunner, NotionNotReady, load_history, load_last
+import app.collect_runner as runner_mod
+from app.collect_runner import (INCRUIT_HTTP_520_ERROR, AlreadyRunning, CollectRunner, NotionNotReady, load_history, load_last,
+                                load_skipped)
 from app.collection.collect_config import CONFIG_PROBLEM, CollectConfig, save_config
 from app.collection.fetcher import FetchError
 from app.collection.listing import ListingRequest, ListingSource
 from app.collection.urls import INCRUIT, JOBKOREA, SARAMIN
+from app.models import KST
 from app.service import JobService
 from tests.helpers import load
 from tests.test_service import FakeStore
@@ -73,10 +76,10 @@ async def test_run_saves_and_persists(tmp_path):
     runner, _, service = make(tmp_path)
     run = await run_all(runner)
     assert [i["status"] for i in run["items"]] == ["저장 완료", "저장 완료"]
+    assert all(i["company"] for i in run["items"])  # 화면 마크용 회사명
     saved = json.loads((tmp_path / "data" / "last.json").read_text(encoding="utf-8"))
     assert saved["sites"][0]["saved"] == 1 and saved["finished_at"] and saved["items"] == run["items"]
     assert not list((tmp_path / "data").glob("*.tmp")) and not service.jobs
-    assert all(i["company"] for i in run["items"])  # 화면 마크용 회사명
 
 
 async def test_skip_reason_recorded(tmp_path):
@@ -265,7 +268,6 @@ def test_corrupt_config_problem(tmp_path):
 
 async def test_run_history_keeps_recent_summaries(tmp_path):
     """실행마다 공고 목록 없는 요약을 최신 먼저 남기고, 새 실행기도 파일에서 읽으며, 최대 개수를 넘으면 오래된 것부터 버린다."""
-    import app.collect_runner as runner_mod
     runner, _, _ = make(tmp_path, sources=())
     assert runner.history == []
     await run_all(runner, dry_run=True)
@@ -397,3 +399,194 @@ async def test_sites_overlap_but_saves_do_not(tmp_path):
     run = await run_all(runner)
     assert peak == {"fetch": 2, "save": 1}
     assert [i["site"] for i in run["items"]] == ["saramin", "saramin", "jobkorea"]
+
+
+# ------------------------------------------------------------ 선별에서 제외한 공고 기억
+
+VIEW = "https://www.saramin.co.kr/zf_user/jobs/view?rec_idx="
+SKIP_REASON = "근무지 제외: 부산"
+
+
+def skip_all(p, reason=SKIP_REASON):
+    return p, reason
+
+
+def memory_make(tmp_path, ids=(100,), screen=skip_all, sources=SOURCES[:1], mapping=None, **kw):
+    """사람인 목록 하나에 ids 공고가 있는 실행기."""
+    details = {f"{VIEW}{i}": DETAILS[SA_URL].replace("55434315", str(i)) for i in range(100, 110)}
+    return make(tmp_path, {**details, SA_LIST: saramin_list(*ids), **(mapping or {})}, sources=sources, screen=screen, **kw)
+
+
+def memory_file(tmp_path):
+    return tmp_path / "data" / "collect_skipped.json"
+
+
+def remembered_urls(tmp_path):
+    return {url for entries in json.loads(memory_file(tmp_path).read_text(encoding="utf-8")).values() for url in entries}
+
+
+async def test_skipped_posting_not_fetched_again(tmp_path):
+    """제외한 공고는 다음 실행에서 받지 않고 remembered로만 센다. 새 실행기도 파일에서 읽는다."""
+    runner, _, _ = memory_make(tmp_path)
+    first = await run_all(runner)
+    assert first["sites"][0]["remembered"] == 0 and remembered_urls(tmp_path) == {VIEW + "100"}
+    for again in (runner, memory_make(tmp_path)[0]):
+        again._fetcher.urls.clear()
+        run = await run_all(again)
+        site = run["sites"][0]
+        assert (site["remembered"], site["candidates"], site["skipped"], site["error"]) == (1, 0, 0, None)
+        assert run["items"] == [] and again._fetcher.urls == [SA_LIST]
+
+
+async def test_changed_condition_rechecks_and_both_are_kept(tmp_path):
+    """선별 조건이 바뀌면 다시 보고, 두 조건을 번갈아 써도 각자의 기억이 남는다."""
+    runner, _, _ = memory_make(tmp_path)
+    a, b = CollectConfig(), CollectConfig(region="busan")
+    seen = []
+    for cfg in (a, b, a, b):
+        runner.update_config(cfg)
+        seen.append((await run_all(runner))["sites"][0]["remembered"])
+    assert seen == [0, 0, 1, 1]
+
+
+async def test_non_screening_change_keeps_memory(tmp_path):
+    runner, _, _ = memory_make(tmp_path)
+    await run_all(runner)
+    runner.update_config(CollectConfig(sites=["saramin", "wanted"], max_per_site=7, sort="relevance", my_skills=["python"],
+                                       fit_top_count=9, fit_high_count=5, fit_mid_count=3))
+    assert (await run_all(runner))["sites"][0]["remembered"] == 1
+
+
+async def test_undecidable_reason_not_remembered(tmp_path):
+    runner, _, _ = memory_make(tmp_path, screen=lambda p: skip_all(p, "근무지 확인 불가"))
+    await run_all(runner)
+    run = await run_all(runner)
+    assert run["sites"][0]["skipped"] == 1 and run["sites"][0]["remembered"] == 0
+
+
+async def test_failed_and_saved_postings_not_remembered(tmp_path):
+    runner, _, _ = memory_make(tmp_path, ids=(100, 101), screen=lambda p: (p, None), mapping={VIEW + "101": None})
+    run = await run_all(runner)
+    assert [i["group"] for i in run["items"]] == ["saved", "failed"]
+    assert json.loads(memory_file(tmp_path).read_text(encoding="utf-8")) == {}
+
+
+async def test_new_keyword_rechecks(tmp_path):
+    """그때 없던 검색어로 찾으면 다시 보고, 이후에는 그 검색어도 기억한다."""
+    def sources(*keywords):
+        return (ListingSource(SARAMIN, tuple(ListingRequest(SA_LIST, keyword=k) for k in keywords)),)
+
+    await run_all(memory_make(tmp_path, sources=sources("a"))[0])
+    run = await run_all(memory_make(tmp_path, sources=sources("a", "b"))[0])
+    assert run["sites"][0]["remembered"] == 0 and run["sites"][0]["skipped"] == 1
+    run = await run_all(memory_make(tmp_path, sources=sources("b"))[0])
+    assert run["sites"][0]["remembered"] == 1
+
+
+@pytest.mark.parametrize("age,remembered", [(timedelta(days=31), 0), (timedelta(days=30, minutes=-5), 1)])
+async def test_memory_expires_after_30_days(tmp_path, age, remembered):
+    await run_all(memory_make(tmp_path)[0])
+    data = json.loads(memory_file(tmp_path).read_text(encoding="utf-8"))
+    at = (datetime.now(KST) - age).isoformat()
+    for entries in data.values():
+        entries[VIEW + "100"]["at"] = at
+    data["other"] = {"https://old.example/expired": {"at": (datetime.now(KST) - timedelta(days=31)).isoformat(),
+                                                   "reason": "x", "keywords": []}}
+    memory_file(tmp_path).write_text(json.dumps(data), encoding="utf-8")
+    run = await run_all(memory_make(tmp_path)[0])
+    assert run["sites"][0]["remembered"] == remembered
+    after = json.loads(memory_file(tmp_path).read_text(encoding="utf-8"))
+    assert remembered_urls(tmp_path) == {VIEW + "100"}  # 만료 항목은 지운다
+    stamp = next(iter(after.values()))[VIEW + "100"]["at"]
+    assert (stamp == at) is bool(remembered)  # 다시 본 공고는 새 시각으로 남는다
+
+
+async def test_dry_run_reads_but_never_writes_memory(tmp_path):
+    runner, _, _ = memory_make(tmp_path, ids=(100, 101), cfg=CollectConfig(max_per_site=1))
+    await run_all(runner, dry_run=True)
+    assert not memory_file(tmp_path).exists()
+    await run_all(runner)
+    before = memory_file(tmp_path).read_text(encoding="utf-8")
+    run = await run_all(runner, dry_run=True)
+    assert run["sites"][0]["remembered"] == 1 and [i["url"] for i in run["items"]] == [VIEW + "101"]
+    assert memory_file(tmp_path).read_text(encoding="utf-8") == before
+    assert (await run_all(runner))["sites"][0]["remembered"] == 1  # 미리보기에서 본 101은 메모리에도 남기지 않는다
+
+
+async def test_stopped_run_persists_memory(tmp_path):
+    holder = {}
+
+    def screen(p):
+        holder["runner"].stop()
+        return skip_all(p)
+
+    runner, _, _ = memory_make(tmp_path, ids=(100, 101), screen=screen)
+    holder["runner"] = runner
+    run = await run_all(runner)
+    assert run["stopped"] and remembered_urls(tmp_path) == {VIEW + "100"}
+
+
+async def test_cancelled_run_keeps_no_memory(tmp_path):
+    """취소된 실행에서 제외한 공고는 파일에도 메모리에도 남지 않는다."""
+    hanging = asyncio.Event()
+
+    class HangingFetcher(MapFetcher):
+        async def fetch(self, url, site, **post):
+            if url == VIEW + "101":
+                hanging.set()
+                await asyncio.Event().wait()
+            return await super().fetch(url, site, **post)
+
+    runner, _, _ = memory_make(tmp_path, ids=(100, 101))
+    plain = runner._fetcher
+    runner._fetcher = runner._collector.http = HangingFetcher(plain.mapping)
+    runner.start("screen", False)
+    await asyncio.wait_for(hanging.wait(), 2)
+    await runner.aclose()
+    assert not memory_file(tmp_path).exists()
+    runner._fetcher = runner._collector.http = plain
+    assert (await run_all(runner))["sites"][0]["remembered"] == 0
+
+
+async def test_memory_write_failure_keeps_run_result(tmp_path, monkeypatch):
+    real = runner_mod.write_json
+
+    def fail_memory(path, data):
+        if path.name == "collect_skipped.json":
+            raise OSError("disk full")
+        real(path, data)
+
+    monkeypatch.setattr(runner_mod, "write_json", fail_memory)
+    runner, _, _ = memory_make(tmp_path)
+    run = await run_all(runner)
+    assert run["error"] is None and run["finished_at"] and run["sites"][0]["skipped"] == 1
+    assert load_last(tmp_path / "data" / "last.json")["items"] == run["items"] and runner.history
+    assert (await run_all(runner))["sites"][0]["remembered"] == 1  # 메모리에는 남는다
+
+
+GOOD_SKIP = {"at": "2026-12-20T09:00:00+09:00", "reason": "x", "keywords": ["a"]}
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("{깨짐", {}), ("[]", {}), ('"x"', {}), ('{"k": []}', {}),
+    (json.dumps({"k": {"u": GOOD_SKIP, "a": None, "b": {}, "c": {**GOOD_SKIP, "at": "어제"},
+                       "d": {**GOOD_SKIP, "at": "2026-12-20T09:00:00"}, "e": {**GOOD_SKIP, "at": 1},
+                       "f": {**GOOD_SKIP, "keywords": "a"}, "g": {**GOOD_SKIP, "keywords": [1]},
+                       "h": {**GOOD_SKIP, "reason": None}}}), {"k": {"u": GOOD_SKIP}}),
+])
+def test_load_skipped_tolerates_bad_file(tmp_path, text, expected):
+    path = tmp_path / "s.json"
+    path.write_text(text, encoding="utf-8")
+    assert load_skipped(path) == expected
+
+
+async def test_stored_url_beats_memory(tmp_path):
+    """제외했던 공고를 Notion에 직접 저장하면 '이미 있음'으로 보고한다."""
+    store = FakeStore()
+    runner, _, _ = memory_make(tmp_path, store=store)
+    await run_all(runner)
+    store.pages.append({"id": "a", "url": "https://notion.so/a", "url_prop": VIEW + "100", "title": "직접 저장"})
+    run = await run_all(runner)
+    site = run["sites"][0]
+    assert (site["exists"], site["remembered"], site["candidates"]) == (1, 0, 1)
+    assert [i["status"] for i in run["items"]] == ["이미 있음"]

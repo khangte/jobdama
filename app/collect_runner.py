@@ -9,11 +9,12 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import hashlib
 import json
 import logging
 import os
 from itertools import zip_longest
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from app.collection import filters
@@ -31,6 +32,10 @@ log = logging.getLogger(__name__)
 BLOCK_MARKERS = ("봇 확인", "HTTP 403", "HTTP 429")  # 상세 실패 메시지에 있으면 그 사이트를 바로 중단
 MAX_CONSECUTIVE_FETCH_FAILURES = 3
 HISTORY_KEPT = 30  # 실행 기록에 남길 최근 실행 수
+SKIPPED_KEPT_DAYS = 30  # 선별에서 제외한 공고를 다시 받지 않는 기간
+# 선별 결과를 바꾸지 않는 설정. 여기 없는 항목은 새로 생긴 것까지 조건 구분에 들어간다
+_NOT_SCREENING = {"sites", "max_per_site", "sort", "job_labels", "my_skills",
+                  "fit_top_count", "fit_high_count", "fit_mid_count"}
 INCRUIT_HTTP_520_ERROR = "인크루트 공고를 가져오지 못해 이 사이트의 수집을 중단했어요 (HTTP 520)."
 _LEGACY_INCRUIT_ERROR = "인크루트 접속 인증 필요: 브라우저로 인크루트 공고를 열어 휴대폰 인증을 한 뒤 다시 담기를 실행하세요."
 
@@ -82,6 +87,44 @@ def load_history(path: Path) -> list[dict]:
     return history
 
 
+def condition_key(cfg: CollectConfig) -> str:
+    """선별 결과에 영향을 주는 설정의 해시. 제외 기억을 조건별로 나눈다."""
+    text = json.dumps(cfg.model_dump(exclude=_NOT_SCREENING), sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+
+
+def _unexpired(entry: dict) -> bool:
+    """제외 기억 항목이 아직 유효한지."""
+    return datetime.fromisoformat(entry["at"]) > datetime.now(KST) - timedelta(days=SKIPPED_KEPT_DAYS)
+
+
+def _valid_skip(entry: object) -> bool:
+    """제외 기억 항목의 형식이 맞는지."""
+    if not (isinstance(entry, dict) and isinstance(entry.get("at"), str) and isinstance(entry.get("reason"), str)
+            and isinstance(entry.get("keywords"), list) and all(isinstance(k, str) for k in entry["keywords"])):
+        return False
+    try:
+        return datetime.fromisoformat(entry["at"]).tzinfo is not None
+    except ValueError:
+        return False
+
+
+def load_skipped(path: Path) -> dict[str, dict[str, dict]]:
+    """제외 기억 파일({조건 키: {URL: 항목}})을 읽는다. 없거나 깨졌으면 빈 dict, 형식이 틀린 항목은 버린다."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as e:
+        log.warning("제외 기억 파일을 읽지 못함 %s: %s", path, e)
+        return {}
+    if not isinstance(data, dict):
+        log.warning("제외 기억 파일 형식이 맞지 않음 %s", path)
+        return {}
+    return {key: {url: e for url, e in entries.items() if _valid_skip(e)}
+            for key, entries in data.items() if isinstance(entries, dict)}
+
+
 def run_summary(run: dict) -> dict:
     """실행 결과에서 공고 목록을 뺀 요약. 실행 기록에 남긴다."""
     keep = ("name", "candidates", "saved", "exists", "skipped", "failed", "error")
@@ -114,6 +157,8 @@ class CollectRunner:
         self._history_path = result_path.with_name("collect_history.json")
         # 기록 파일이 생기기 전의 마지막 결과도 첫 기록으로 보여 준다
         self.history = load_history(self._history_path) or ([run_summary(self._last)] if self._last else [])
+        self._skipped_path = result_path.with_name("collect_skipped.json")
+        self._skipped = load_skipped(self._skipped_path)
         self._current: dict | None = None
         self._task: asyncio.Task | None = None
         self._stop = False
@@ -190,6 +235,9 @@ class CollectRunner:
     async def _run(self, run: dict, cfg: CollectConfig) -> None:
         """전체 사이트를 돌고 결과를 기록한다. 예상 못 한 오류는 실행 오류로 남기고 끝낸다."""
         tasks: list[asyncio.Task] = []
+        key = condition_key(cfg)
+        known_skips = self._skipped.get(key, {})
+        new_skips: dict[str, dict] = {}  # 취소된 실행의 것이 남지 않도록 끝날 때 합친다
         try:
             seen: set[str] = set()
             try:
@@ -201,8 +249,8 @@ class CollectRunner:
             for source in sources:
                 if self._stop:
                     break
-                site, urls = await self._list_site(run, source, seen, stored, cfg)
-                tasks.append(asyncio.create_task(self._process_site(run, site, urls, cfg)))
+                site, urls = await self._list_site(run, source, seen, stored, cfg, known_skips)
+                tasks.append(asyncio.create_task(self._process_site(run, site, urls, cfg, new_skips)))
             await asyncio.gather(*tasks)
         except asyncio.CancelledError:
             for task in tasks:
@@ -228,6 +276,18 @@ class CollectRunner:
             write_json(self._history_path, self.history)
         except OSError:
             log.exception("실행 기록 파일 쓰기 실패")
+        if not run["dry_run"]:
+            self._save_skipped(key, new_skips)
+
+    def _save_skipped(self, key: str, new_skips: dict[str, dict]) -> None:
+        """이번에 제외한 공고를 합치고, 모든 조건에서 만료된 항목을 지운 뒤 저장한다."""
+        merged = {**self._skipped, key: {**self._skipped.get(key, {}), **new_skips}}
+        pruned = {k: {url: e for url, e in entries.items() if _unexpired(e)} for k, entries in merged.items()}
+        self._skipped = {k: entries for k, entries in pruned.items() if entries}
+        try:
+            write_json(self._skipped_path, self._skipped)
+        except OSError:
+            log.exception("제외 기억 파일 쓰기 실패")
 
     def _screening(self, run: dict, cfg: CollectConfig, keywords: tuple[str, ...]) -> Screening:
         """공고 한 건의 선별 설정. keywords는 그 공고를 찾은 검색어들이다."""
@@ -235,9 +295,9 @@ class CollectRunner:
         return Screening(screen, self._collector, run["dry_run"])
 
     async def _candidates(self, source: ListingSource, site: dict, seen: set[str], stored: dict,
-                          cfg: CollectConfig) -> tuple[list[tuple[str, tuple[str, ...]]], list[str]]:
+                          cfg: CollectConfig, skips: dict) -> tuple[list[tuple[str, tuple[str, ...]]], list[str]]:
         """목록 페이지를 받아 (새 후보, 이미 저장한 URL)을 돌려준다. 새 후보는 (URL, 그 공고를 찾은 검색어들)이고
-        저장한 것을 뺀 뒤 앞에서 상한까지다. 실패하면 site['error']를 채우고, 일부 페이지만 실패했으면 받은 링크는 유지한다."""
+        저장한 것과 이전에 제외한 것을 뺀 뒤 앞에서 상한까지다(이전에 제외한 수는 site['remembered']). 실패하면 site['error']를 채우고, 일부 페이지만 실패했으면 받은 링크는 유지한다."""
         by_keyword: dict[str, list[str]] = {}  # 검색어별 링크(같은 검색어의 여러 페이지는 이어 붙인다)
         for page in source.pages:
             try:
@@ -265,17 +325,26 @@ class CollectRunner:
                 # 자소설닷컴은 요청 하나에 검색어 전체를 "\n"으로 이어 담는다
                 found.setdefault(url, {}).update(dict.fromkeys(k for k in keyword.split("\n") if k))
         seen.update(found)
-        fresh = [(url, tuple(kws)) for url, kws in found.items() if url not in stored]
+        fresh = []
+        for url, kws in found.items():
+            if url in stored:
+                continue
+            skip = skips.get(url)
+            # 그때 없던 검색어로 찾았으면 이번에는 통과할 수 있어 다시 본다
+            if skip and _unexpired(skip) and set(kws) <= set(skip["keywords"]):
+                site["remembered"] += 1
+            else:
+                fresh.append((url, tuple(kws)))
         return fresh[:cfg.max_per_site], [url for url in found if url in stored]
 
     async def _list_site(self, run: dict, source: ListingSource, seen: set[str], stored: dict,
-                         cfg: CollectConfig) -> tuple[dict, list[tuple[str, tuple[str, ...]]]]:
+                         cfg: CollectConfig, skips: dict) -> tuple[dict, list[tuple[str, tuple[str, ...]]]]:
         """한 사이트의 목록을 받아 이미 저장한 공고를 기록하고 (사이트 집계, 처리할 후보)를 돌려준다."""
         key = source.site.key
         site = {"key": key, "name": source.site.name, "candidates": 0, "saved": 0, "exists": 0,
-                "skipped": 0, "failed": 0, "error": None}
+                "skipped": 0, "failed": 0, "remembered": 0, "error": None}
         run["sites"].append(site)
-        urls, known = await self._candidates(source, site, seen, stored, cfg)
+        urls, known = await self._candidates(source, site, seen, stored, cfg, skips)
         site["candidates"] = len(urls) + len(known)
         site["exists"] = len(known)
         status = JobStatus.EXISTS
@@ -287,7 +356,7 @@ class CollectRunner:
         return site, urls
 
     async def _process_site(self, run: dict, site: dict, urls: list[tuple[str, tuple[str, ...]]],
-                            cfg: CollectConfig) -> None:
+                            cfg: CollectConfig, new_skips: dict[str, dict]) -> None:
         """한 사이트의 후보를 한 건씩 처리한다. 차단·연속 실패면 남은 후보를 처리하지 않는다."""
         key = site["key"]
         failures = 0
@@ -296,6 +365,9 @@ class CollectRunner:
                 return
             job = await self._service.run_one(url, self._screening(run, cfg, keywords))
             site[job.status.group] += 1
+            # "확인 불가"는 다음에 판단할 수 있을지 몰라 기억하지 않는다
+            if job.status is JobStatus.SKIPPED and "확인 불가" not in job.message:
+                new_skips[url] = {"at": _now(), "reason": job.message, "keywords": list(keywords)}
             run["items"].append({
                 "site": key, "title": job.title or job.normalized_url or job.input_url, "company": job.company, "status": job.status.value,
                 "css": job.status.css, "group": job.status.group, "message": job.message,

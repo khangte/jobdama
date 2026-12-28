@@ -818,3 +818,27 @@ async def test_collect_page_new_settings_ui(collect_client):
     for key in ("jasoseol", "rallit", "work24", "remember", "linkedin", "peoplenjob", "okky"):
         assert f'name="sites" value="{key}"' in html
     assert sites.status_code == 200 and "랠릿" in sites.text and "OKKY" in sites.text
+
+
+async def test_collect_results_show_remembered_count(collect_client):
+    """이전에 제외한 공고가 있을 때만 건수를 보인다."""
+    client, runner, _ = collect_client(screen=lambda p: (p, "근무지 제외: 부산"))
+    async with client:
+        runner.start("screen", False)
+        await runner.wait()
+        assert "이전에 제외" not in (await client.get("/collect/results")).text
+        runner.start("screen", False)
+        await runner.wait()
+        assert "이전에 제외 1건" in (await client.get("/collect/results")).text
+
+
+async def test_collect_results_tolerate_old_result_without_remembered(collect_client, tmp_path):
+    (tmp_path / "data").mkdir()
+    site = {"key": "saramin", "name": "사람인", "candidates": 1, "saved": 0, "exists": 0, "skipped": 0, "failed": 0, "error": None}
+    (tmp_path / "data" / "last.json").write_text(json.dumps(
+        {"started_at": "2026-12-20T09:00:00+09:00", "finished_at": "2026-12-20T09:01:00+09:00", "trigger": "screen",
+         "dry_run": False, "error": None, "stopped": False, "sites": [site], "items": []}), encoding="utf-8")
+    client, _, _ = collect_client(sources=())
+    async with client:
+        res = await client.get("/collect/results")
+    assert res.status_code == 200 and "사람인 후보 1건" in res.text and "이전에 제외" not in res.text
