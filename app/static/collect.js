@@ -81,7 +81,11 @@
     const next = Number(button.dataset.collectPage);
     if (next === collectPage) return;
     collectPage = next;
+    // 페이지마다 목록 높이가 달라도 누른 페이지네이션은 화면의 같은 자리에 둔다
+    const host = button.closest("[data-collect-pagination]");
+    const top = host.getBoundingClientRect().top;
     renderCollectPagination();
+    window.scrollBy({ top: host.getBoundingClientRect().top - top, behavior: "instant" });
   });
   let historyOpen = false;
   // 사유를 고르거나 풀면 바뀐 목록이 화면 밖에 있으므로, 교체 뒤 목록 쪽으로 옮기고 포커스도 그리로 보낸다
