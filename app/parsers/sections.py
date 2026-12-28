@@ -39,15 +39,15 @@ STOP_KEYWORDS: tuple[str, ...] = (
 _SECTION_SLACK = 6
 _STOP_SLACK = 3
 
-MAX_ITEMS_PER_SECTION = 15
+MAX_ITEMS_PER_SECTION = 100
 MAX_ITEM_LEN = 300
 
 _BULLET_RE = re.compile(r"^\s*(?:[-–—•·ㆍ*▪▶▷○●■□◆◇✔✓☑➤►✅▸]+|\d{1,2}[.)](?!\d)|[①-⑳])\s*")
 _SUBHEADING_RE = re.compile(r"^[\[【<].{1,40}[\]】>]$")
 
 
-def _match(core: str, keywords: tuple[str, ...], slack: int) -> bool:
-    return any(core == kw or core.startswith(kw) or (kw in core and len(core) <= len(kw) + slack) for kw in keywords)
+def _match(core: str, keywords: tuple[str, ...], slack: int, prefix: bool = True) -> bool:
+    return any((prefix and core.startswith(kw)) or (kw in core and len(core) <= len(kw) + slack) for kw in keywords)
 
 
 def classify_heading(line: str) -> tuple[str, str] | None:
@@ -67,9 +67,9 @@ def classify_heading(line: str) -> tuple[str, str] | None:
         if len(core) <= 30 and core.isascii() and _match(core, kws, slack=10):
             return key, clean(rest)
     for key, kws in EXTRA_SECTION_KEYWORDS.items():
-        if _match(core, kws, slack=_STOP_SLACK):
+        if _match(core, kws, slack=_STOP_SLACK, prefix=False):
             return key, clean(rest)
-    if _match(core, STOP_KEYWORDS, slack=_STOP_SLACK):
+    if _match(core, STOP_KEYWORDS, slack=_STOP_SLACK, prefix=False):
         return "STOP", ""
     return None
 

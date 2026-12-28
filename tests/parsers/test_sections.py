@@ -1,6 +1,6 @@
 """본문 구간 발췌."""
 
-from app.parsers.sections import extract_sections
+from app.parsers.sections import classify_heading, extract_sections
 
 
 def test_extract_sections_patterns():
@@ -27,3 +27,19 @@ def test_extract_sections_patterns():
     assert s["자격 요건"] == ["Python 기반 백엔드 개발 역량"]
     assert s["우대 사항"] == ["[실무 경험 및 기술 스택]", "Airflow 경험", "Kafka 경험"]
     assert s["전형 절차"] == ["서류 → 면접"]
+
+
+def test_content_starting_with_stop_word_is_not_heading():
+    s = extract_sections(["주요 업무", "급여 시스템 백엔드 개발", "복지 플랫폼 백엔드 개발",
+                          "자격 요건", "문의 응대 챗봇 개발 경험"])
+    assert s == {"주요 업무": ["급여 시스템 백엔드 개발", "복지 플랫폼 백엔드 개발"],
+                 "자격 요건": ["문의 응대 챗봇 개발 경험"]}
+    for heading in ("급여", "근무조건 및 환경", "복리후생"):
+        assert classify_heading(heading), heading
+
+
+def test_long_section_keeps_later_items():
+    lines = ["자격 요건"] + [f"- 항목 {i}" for i in range(20)] + ["- Python 필수"]
+    assert extract_sections(lines)["자격 요건"][-1] == "Python 필수"
+    many = ["자격 요건"] + [f"- 항목 {i}" for i in range(150)]
+    assert len(extract_sections(many)["자격 요건"]) == 100

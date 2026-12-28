@@ -100,3 +100,27 @@ def test_iso_far_future_deadline_is_open_ended():
     """JSON-LD validThrough 2999-12-31(상시채용 표시)은 마감일로 쓰지 않는다."""
     assert parse_iso_deadline("2999-12-31T23:59:59") is None
     assert parse_iso_deadline("2999-12-31") is None
+
+
+@pytest.mark.parametrize("raw,expected", [
+    ("26.12.31", date(2026, 12, 31)),
+    ("~ 26.12.31(목)", date(2026, 12, 31)),
+    ("'26.12.01 ~ '26.12.31", date(2026, 12, 31)),
+    ("26/01/05 ~ 26/01/31", date(2026, 1, 31)),
+    ("12.01.31", date(2012, 1, 31)),
+    ("26. 12. 31. 18:00", date(2026, 12, 31)),
+    ("26.12.01-26.12.31", date(2026, 12, 31)),
+    ("26.12.10 ~ 12.24", date(2026, 12, 24)),
+    ("2026.12.01 ~ 26.12.31", date(2026, 12, 31)),
+    ("2026. 10. 12. 18:00", date(2026, 10, 12)),
+    ("2026. 10. 12. 18시까지", date(2026, 10, 12)),
+    ("26.02.30", None),
+])
+def test_parse_deadline_two_digit_year(raw, expected):
+    assert parse_deadline(raw) == expected
+    assert parse_deadline(raw, today=date(2026, 12, 28)) == expected
+
+
+def test_time_after_month_day_is_not_year():
+    assert parse_deadline("12.24. 18:00", today=date(2026, 12, 1)) == date(2026, 12, 24)
+    assert parse_deadline("10. 12. 18:00", today=date(2026, 10, 1)) == date(2026, 10, 12)

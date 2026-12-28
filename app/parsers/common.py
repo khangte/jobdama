@@ -105,6 +105,9 @@ def classify_career(raw: str | None) -> str | None:
 # ---------------------------------------------------------------- 날짜
 
 _DATE_RE = re.compile(r"(20\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})")
+# 'YY.MM.DD'. 4자리 연도 안쪽('2026. 10. 12. 18:00'의 '10. 12. 18')과 날짜 뒤 시각은 잡지 않는다
+_SHORT_YEAR_RE = re.compile(
+    r"(?<!\d)(?<!\d\.)(?<!\d\. )(\d{2})\s*([.\-/])\s*(0?[1-9]|1[0-2])\s*\2\s*(\d{1,2})(?!\d|\s*(?::\d|시(?!작)))")
 _OPEN_ENDED = ("채용시", "채용 시", "상시", "수시")
 _FAR_FUTURE_RE = re.compile(r"\b(?:2999|9999)\s*[.\-/년]")  # 인크루트 등이 상시채용 종료일로 쓰는 값
 
@@ -121,6 +124,7 @@ def parse_deadline(raw: str | None, today: date | None = None) -> date | None:
     s = clean(raw)
     if not s or any(k in s for k in _OPEN_ENDED) or _FAR_FUTURE_RE.search(s):
         return None
+    s = _SHORT_YEAR_RE.sub(r"20\1.\3.\4", s)
     found = _DATE_RE.findall(s)
     if not found:
         if today is None:
