@@ -9,7 +9,7 @@ from datetime import date
 from app.collection.collect_config import CHOICES, CollectConfig
 from app.collection.words import expand, find, matches_keyword
 from app.models import PROVINCE_NAMES, REGION_NAMES, Posting
-from app.notion.blocks import is_remote_only
+from app.notion.blocks import is_remote_only, split_jeonnam_gwangju
 
 _RANK = {None: 0, "신입": 0, "신입/경력": 0, "경력무관": 0, "1년 이상": 1, "2년 이상": 2, "3년 이상": 3}
 _YEARS_RE = re.compile(r"(\d{1,2})\s*(?:년\s*(?:차\s*)?(?:이상|↑)|(?:년\s*(?:차\s*)?)?[~\-–]\s*\d{1,2}\s*년)")
@@ -107,11 +107,13 @@ def evaluate(posting: Posting, today: date, cfg: CollectConfig, keywords: tuple[
         if not loc:
             return "근무지 확인 불가"
         # 시·도 없이 구 이름만 있는 주소(서초구 …)는 통과시킨다
-        if not _has_name(loc, REGION_NAMES[cfg.region]) and _has_name(loc, PROVINCE_NAMES):
+        area = re.sub(r"(경기(?:도)?)\s+광주시?", r"\1", split_jeonnam_gwangju(loc))  # 경기 광주시는 광주광역시가 아니다
+        if not _has_name(area, REGION_NAMES[cfg.region]) and _has_name(area, PROVINCE_NAMES):
             return f"근무지 제외: {loc}"
-    if cfg.region_words and loc and not any(re.search(rf"(?<![가-힣]){re.escape(w)}", loc) for w in cfg.region_words):
+    area = split_jeonnam_gwangju(loc or "")
+    if cfg.region_words and loc and not any(re.search(rf"(?<![가-힣]){re.escape(w)}", area) for w in cfg.region_words):
         # 시·도 이름을 지우고 한글이 남지 않으면 시·도만 적힌 근무지다
-        if not re.search(r"[가-힣]", re.sub("|".join(map(re.escape, PROVINCE_NAMES)), "", loc)):
+        if not re.search(r"[가-힣]", re.sub("|".join(map(re.escape, PROVINCE_NAMES)), "", area)):
             return "세부 지역 확인 불가"
         return f"근무지 제외: {loc}"
     pmin, pmax = career_range(posting)

@@ -29,6 +29,9 @@ def test_location_regions():
     assert location_regions("서울특별시 금천구 가산디지털1로 100") == ["서울", "금천구"]
     assert location_regions("경기 성남") == ["경기", "성남"]
     assert location_regions("경기도 성남시 분당구 판교역로") == ["경기", "성남시", "분당구"]
+    assert location_regions("전남광주 북구") == ["광주"]
+    assert location_regions("전남광주 순천시 조례동") == ["전남", "순천시"]
+    assert location_regions("전남광주전체") == ["전남", "광주"]
     assert location_regions("서울 강남구, 서울 송파구") == ["서울", "강남구", "송파구"]
 RELATION = {"type": "relation", "relation": {"data_source_id": COMPANY_DS, "type": "dual_property"}}
 STAGE = {"type": "status", "status": {

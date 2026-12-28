@@ -208,6 +208,24 @@ def test_newcomer_or_experienced_passes_for_newcomer():
 def test_unknown_career_passes(): assert evaluate(make(career_raw=None), TODAY, cfg(career_min=3, career_max=5)) is None
 
 
+@pytest.mark.parametrize("location,region,ok", [
+    ("전남광주 북구", "gwangju", True), ("전남광주 북구", "jeonnam", False),
+    ("전남광주 순천시", "gwangju", False), ("전남광주 순천시", "jeonnam", True),
+    ("전남광주", "gwangju", True), ("전남광주전체", "jeonnam", True), ("전남광주 전체", "gwangju", True),
+    ("전남광주통합특별시 광산구 첨단로 1", "gwangju", True),
+    ("광주 북구", "gwangju", True), ("광주시 북구", "gwangju", True),
+    ("경기 광주시 오포읍", "gwangju", False), ("경기도 광주시", "gyeonggi", True),
+    ("경기 광주시, 광주 서구", "gwangju", True),
+])
+def test_region_jeonnam_gwangju(location, region, ok):
+    """채용 사이트가 전남과 광주를 합쳐 적은 주소는 구 이름으로 나누고, 경기 광주시와 섞지 않는다."""
+    assert evaluate(make(location=location), TODAY, cfg(region=region)) == (None if ok else f"근무지 제외: {location}")
+
+
+def test_region_words_jeonnam_gwangju():
+    assert evaluate(make(location="전남광주 북구"), TODAY, cfg(region="gwangju", region_words=["광주"])) is None
+
+
 def test_region_words_city_match():
     assert evaluate(make(location="경기 광명시 일직동"), TODAY, cfg(region_words=["서울", "광명"])) is None
 

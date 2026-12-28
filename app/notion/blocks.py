@@ -28,10 +28,25 @@ _PROVINCES = {
 }
 
 
+_JEONNAM_GWANGJU = re.compile(r"(?<![가-힣])전남광주(?:통합특별시|특별시)?(?:\s*전체)?(?:\s*([가-힣]+[시군구])(?![가-힣]))?")
+_GWANGJU_DISTRICTS = ("동구", "서구", "남구", "북구", "광산구")
+
+
+def split_jeonnam_gwangju(location: str) -> str:
+    """전남과 광주를 합쳐 적은 '전남광주 북구'를 '광주 북구'처럼 나눈다. 시군구가 없으면 둘 다로 본다."""
+    def split(m: re.Match) -> str:
+        district = m.group(1)
+        if district is None:
+            return "전남, 광주"
+        return f"{'광주' if district in _GWANGJU_DISTRICTS else '전남'} {district}"
+    return _JEONNAM_GWANGJU.sub(split, location)
+
+
 def location_regions(value: str | None) -> list[str]:
     """주소에서 시·도와 시·군·구만 순서대로 추출한다."""
     if not value:
         return []
+    value = split_jeonnam_gwangju(value)
     regions = [_PROVINCES.get(match.group(), match.group()) for match in _REGION.finditer(value)]
     bare_city = re.search(r"(?<![가-힣])경기(?:도)?\s+(성남|수원|용인|고양|부천|안양|안산|화성|평택|의정부|남양주|광명|시흥|파주|김포|하남|군포|오산|이천|양주|구리|포천|의왕|안성|여주|양평|동두천|과천)(?=$|[^가-힣])", value)
     if bare_city:
