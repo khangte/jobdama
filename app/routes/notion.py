@@ -20,8 +20,10 @@ api = APIRouter()
 
 
 @api.post("/recheck")
-async def recheck(s: StateDep):
+async def recheck(request: Request, s: StateDep):
     """노션 스키마를 다시 점검한다."""
+    if denied := foreign_origin(request):
+        return denied
     store = s.store
     problems = await store.check_schema()
     if s.store is store:  # 점검하는 사이 설정 입력으로 store가 바뀌었으면 옛 결과는 버린다

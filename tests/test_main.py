@@ -6,6 +6,7 @@ import re
 
 import httpx
 import pytest
+from fastapi import Request
 from fastapi.testclient import TestClient
 
 import app.main as main_mod
@@ -268,8 +269,26 @@ async def test_recheck_ignores_result_from_replaced_store(monkeypatch):
     monkeypatch.setattr(st, "store", SlowStore(), raising=False)
     monkeypatch.setattr(st, "problems", [], raising=False)
     monkeypatch.setattr(st, "service", service, raising=False)
-    await notion_routes.recheck(st)
+    await notion_routes.recheck(Request({"type": "http", "headers": []}), st)
     assert service.notion_ready and st.problems == []
+
+
+@pytest.mark.parametrize("headers, status, checked", [
+    ({"Origin": "https://evil.example.com"}, 403, False),
+    ({}, 303, True),
+    ({"Origin": "http://localhost:8000"}, 303, True),
+])
+def test_recheck_origin_check(setup_client, monkeypatch, headers, status, checked):
+    client, _, old, _ = setup_client
+    calls = []
+
+    async def check_schema():
+        calls.append(1)
+        return []
+
+    monkeypatch.setattr(old, "check_schema", check_schema, raising=False)
+    res = client.post("/api/v1/recheck", headers=headers, follow_redirects=False)
+    assert res.status_code == status and bool(calls) is checked
 
 
 def test_manual_api_not_screened(setup_client, monkeypatch):
