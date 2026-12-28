@@ -98,7 +98,10 @@
 
   input.addEventListener("paste", (e) => {
     const text = (e.clipboardData || window.clipboardData).getData("text");
-    if (submitText(text) !== false) e.preventDefault();  // 링크가 아니면 입력칸에 그대로 붙인다
+    if (submitText(text) !== false) return e.preventDefault();
+    // 링크가 아니면 입력칸에 그대로 붙인다. 다만 남아 있는 링크에 글이 붙어 깨지지 않게 안내만 한다
+    const kept = input.value.slice(0, input.selectionStart) + input.value.slice(input.selectionEnd);
+    if (kept.split(/\s+/).some(isLink)) e.preventDefault();
   });
 
   form.addEventListener("submit", (e) => {
@@ -242,6 +245,19 @@
     if (status) status.textContent = text;
     return status;
   }
+  let locked = [];
+  function lockDeadlineButtons() {
+    const open = [...document.querySelectorAll("#deadlines-check, #deadlines-end-all, .deadline-actions button")].filter((b) => !b.disabled);
+    open.forEach((b) => { b.disabled = true; });
+    locked.push(...open);
+  }
+  // 처리 중에 다시 그려진 #jobs 버튼도 잠근다
+  document.addEventListener("htmx:afterSwap", (e) => {
+    if (e.detail.target.id === "jobs" && bulkRunning) lockDeadlineButtons();
+  });
+  window.addEventListener("beforeunload", (e) => {
+    if (bulkRunning) e.preventDefault();  // 떠나면 남은 종료 처리가 멈춘다
+  });
   document.addEventListener("click", async (e) => {
     const button = e.target.closest("#deadlines-end-all");
     if (!button || button.disabled || bulkRunning) return;
@@ -254,8 +270,7 @@
       return;
     }
     bulkRunning = true;
-    const locked = [...document.querySelectorAll("#deadlines-check, #deadlines-end-all, .deadline-actions button")].filter((b) => !b.disabled);
-    locked.forEach((b) => { b.disabled = true; });
+    lockDeadlineButtons();
     let done = 0, failed = 0, reason = "", disconnected = false;
     for (const id of ids) {
       const status = showBulk(`${done + failed + 1}/${ids.length}건 처리 중`);
@@ -278,6 +293,7 @@
     }
     bulkRunning = false;
     locked.forEach((b) => { b.disabled = false; });
+    locked = [];
     const left = ids.length - done - failed;
     bulkResult = `종료 처리 성공 ${done}건, 실패 ${failed}건` +
       (left ? `. Notion 연결이 끊겨 남은 ${left}건은 처리하지 않았어요.` : "") + (reason ? ` (${reason})` : "");
