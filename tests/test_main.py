@@ -1050,5 +1050,5 @@ def test_plain_error_keeps_code_and_passes_plain_text():
                 "원티드 목록 형식 오류: KeyError", "Expecting value: line 1 column 1 (char 0)"):
         shown = plain_error(raw)
         assert shown.endswith("요.") and not any(c.isascii() and c.isalpha() for c in shown), shown
-    for text in ("", "공고 링크 0건", "같은 공고 URL의 항목이 이미 있음", "노션 조회 실패: TimeoutError", INCRUIT_HTTP_520_ERROR):
+    for text in ("", "공고 링크 0건", "같은 공고 URL의 항목이 이미 있음", "노션 조회 실패: Notion 응답 없음", INCRUIT_HTTP_520_ERROR):
         assert plain_error(text) == text

@@ -140,7 +140,7 @@ async def test_host_sequential_and_hosts_concurrent():
 async def test_listing_failure_finishes_with_error():
     runner, _, _, collector = make([sa(1)], listing_error=RuntimeError("boom"))
     sweep = await sweep_all(runner)
-    assert "RuntimeError" in sweep.error and sweep.finished_at and sweep.total is None and not runner.running
+    assert "알 수 없는 오류" in sweep.error and "RuntimeError" not in sweep.error and sweep.finished_at and sweep.total is None and not runner.running
     assert collector.urls == [] and sweep.listed == []
 
 

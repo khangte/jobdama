@@ -20,7 +20,7 @@ from app.collection.collector import Collector
 from app.collection.fetcher import FetchError, PostingGone
 from app.collection.urls import NormalizedURL, UnsupportedURL, normalize, with_scheme
 from app.models import KST, Job, JobStatus, Posting
-from app.notion.errors import is_uncertain_write_error
+from app.notion.errors import describe_error, is_uncertain_write_error
 from app.notion.pages import page_title, page_url
 from app.parsers.common import today_kst
 
@@ -145,7 +145,7 @@ class JobService:
         try:
             found = await store.read_deadline(job.page_id)
         except Exception as e:
-            notes.append(f"Notion 마감일을 읽지 못함: {type(e).__name__}")
+            notes.append(f"Notion 마감일을 읽지 못함: {describe_error(e)}")
         else:
             if found is None:
                 notes.append("Notion 마감일 열을 정하지 못해 비교·수정 불가")
@@ -217,16 +217,16 @@ class JobService:
             lock = self._url_locks.setdefault(target.url, asyncio.Lock())
             async with lock:  # 같은 URL은 조회부터 생성까지 한 번에 하나씩
                 await self._process(job, target, screening)
-        except Exception as e:  # 예상 못 한 오류도 화면에 남긴다
+        except Exception:  # 예상 못 한 오류도 화면에 남긴다
             log.exception("작업 처리 오류")
-            self._finish(job, JobStatus.SAVE_FAILED, f"처리 중 오류: {type(e).__name__}")
+            self._finish(job, JobStatus.SAVE_FAILED, "처리 중 알 수 없는 오류가 났어요.")
 
     async def _process(self, job: Job, target: NormalizedURL, screening: Screening | None = None) -> None:
         store = self.store  # 연결이 바뀌어도 한 작업은 처음 잡은 store만 쓴다
         try:
             existing = await store.find_by_url(target)
         except Exception as e:
-            self._finish(job, JobStatus.SAVE_FAILED, f"노션 조회 실패: {type(e).__name__}")
+            self._finish(job, JobStatus.SAVE_FAILED, f"노션 조회 실패: {describe_error(e)}")
             return
         ended = None  # 자동 담기에서 갱신할 '종료' 항목
         if existing:
@@ -273,7 +273,7 @@ class JobService:
             else:
                 company_id = await store.find_or_create_company(posting.company) if posting.company else None
         except Exception as e:
-            self._finish(job, JobStatus.SAVE_FAILED, f"기업 조회·생성 실패: {type(e).__name__}")
+            self._finish(job, JobStatus.SAVE_FAILED, f"기업 조회/생성 실패: {describe_error(e)}")
             return
 
         if screening:
@@ -281,7 +281,7 @@ class JobService:
                 try:
                     same_title = await store.find_by_title(posting, company_id)
                 except Exception as e:
-                    self._finish(job, JobStatus.SAVE_FAILED, f"공고명 중복 조회 실패: {type(e).__name__}")
+                    self._finish(job, JobStatus.SAVE_FAILED, f"공고명 중복 조회 실패: {describe_error(e)}")
                     return
                 if same_title:
                     job.notion_url = page_url(same_title)  # 공고명만 같은 다른·예전 공고일 수 있어 page_id(마감 고치기 대상)는 남기지 않는다
@@ -299,7 +299,7 @@ class JobService:
         try:
             page = await self._create_with_recheck(store, posting, company_id, target)
         except Exception as e:
-            self._finish(job, JobStatus.SAVE_FAILED, f"공고 페이지 생성 실패: {type(e).__name__}")
+            self._finish(job, JobStatus.SAVE_FAILED, f"공고 페이지 생성 실패: {describe_error(e)}")
             return
 
         job.notion_url, job.page_id = page_url(page), page.get("id")
@@ -336,7 +336,7 @@ class JobService:
         try:
             skipped = await store.update_posting(page["id"], posting, company_id)
         except Exception as e:
-            self._finish(job, JobStatus.SAVE_FAILED, f"종료 항목 갱신 실패: {type(e).__name__}")
+            self._finish(job, JobStatus.SAVE_FAILED, f"종료 항목 갱신 실패: {describe_error(e)}")
             return
         if skipped:
             self._finish(job, JobStatus.EXISTS, f"종료 항목 갱신 건너뜀: {skipped}")

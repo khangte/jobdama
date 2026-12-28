@@ -749,3 +749,21 @@ async def test_submit_accepts_schemeless_link_and_keeps_input():
     job = service.submit(CANON.removeprefix("https://www."))
     await service.wait_idle()
     assert job.normalized_url == CANON and job.input_url == CANON.removeprefix("https://www.")
+
+
+@pytest.mark.parametrize("error, shown", [
+    (httpx.ConnectTimeout("boom"), "노션 조회 실패: Notion 응답 없음"),
+    (KeyError("boom"), "노션 조회 실패: 알 수 없는 오류"),
+])
+async def test_save_failure_hides_exception_name_but_logs_it(error, shown, caplog):
+    store = FakeStore()
+
+    async def fail(target):
+        raise error
+
+    store.find_by_url = fail
+    svc = make(FakeFetcher(LIVE), store)
+    job = svc.submit(URL)
+    await svc.wait_idle()
+    assert job.status is JobStatus.SAVE_FAILED and job.message == shown
+    assert type(error).__name__ in caplog.text
