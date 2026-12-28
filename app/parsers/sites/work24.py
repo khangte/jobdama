@@ -1,6 +1,6 @@
 """고용24 공고 파서.
 
-확인한 구조 (2026-12 기준, tests/fixtures 참고): 서버 렌더링 HTML. strong.title(공고명), p.corp_info(회사), table.box_table의 th/td(경력, 고용형태, 근무 예정지), 스크립트의 마감일 변수 date = 'YYYYMMDD'(99991231이면 상시).
+확인한 구조 (2026-12 기준, tests/fixtures 참고): 서버 렌더링 HTML. strong.title(공고명), .corp_info(회사, 워크넷 연계 공고는 p가 아니라 div), table.box_table의 th/td(경력, 고용형태, 근무 예정지), 스크립트의 마감일 변수 date = 'YYYYMMDD'(99991231이면 상시).
   워크넷 연계 공고(infoTypeCd=VALIDATION)의 고용형태와 임금은 .emp_detail의 em.tit(항목명) + p(값)에 있다
 """
 
@@ -37,7 +37,7 @@ def parse_work24(html: str, target: NormalizedURL) -> Posting:
     if title_node is None:  # 상세가 아닌 화면은 범용 결과를 그대로 둔다
         return p
     raw_title = clean(title_node.text(separator=" "))
-    corp = tree.css_first("p.corp_info strong")
+    corp = tree.css_first(".corp_info strong")
     company = clean(corp.text(separator=" ")) if corp is not None else None
     cells: dict[str, str] = {}
     # th 다음 노드가 공백 텍스트일 수 있어 td를 찾을 때까지 넘어간다

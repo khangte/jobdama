@@ -197,7 +197,8 @@ def test_work24_worknet_layout_employment(live, expected):
            "&infoTypeCd=VALIDATION&infoTypeGroup=tb_workinfoworknet")
     html = rd("work24_validation_K131522612280016.html").replace("정함이 있는", f"정함이 {live}")
     p = parse_pages(normalize(url), {"main": html})
-    assert p.employment_type == expected and p.title.endswith("전기, 전자 제품 개발 연구원 채용")
+    assert p.employment_type == expected and p.company == "에너비스 주식회사"
+    assert p.title == "[에너비스 주식회사] 전기, 전자 제품 개발 연구원 채용"
     assert p.salary == "연봉 4,000만원 이상" and p.location == "경상남도 거제시 연초면 오비2길 46"
 
 
