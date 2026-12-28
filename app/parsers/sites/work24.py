@@ -1,6 +1,7 @@
 """고용24 공고 파서.
 
-확인한 구조 (2026-12 기준, tests/fixtures 참고): 서버 렌더링 HTML. strong.title(공고명), p.corp_info(회사), table.box_table의 th/td(경력, 고용형태, 근무 예정지), 스크립트의 마감일 변수 date = 'YYYYMMDD'(99991231이면 상시)
+확인한 구조 (2026-12 기준, tests/fixtures 참고): 서버 렌더링 HTML. strong.title(공고명), p.corp_info(회사), table.box_table의 th/td(경력, 고용형태, 근무 예정지), 스크립트의 마감일 변수 date = 'YYYYMMDD'(99991231이면 상시).
+  워크넷 연계 공고(infoTypeCd=VALIDATION)의 고용형태는 표가 아니라 .emp_detail의 em.tit(항목명) + p(값)에 있다
 """
 
 from __future__ import annotations
@@ -15,6 +16,18 @@ from app.models import Posting
 from app.collection.urls import NormalizedURL
 from app.parsers.common import classify_career, clean, format_title
 from app.parsers.generic import parse_generic
+
+
+_CONTRACT_RE = re.compile(r"기간의 정함이 (있는|없는) 근로계약")
+
+
+def _summary_value(tree: LexborHTMLParser, label: str) -> str | None:
+    """요약 영역의 '항목명, 값' 목록에서 label의 값을 찾는다."""
+    for li in tree.css(".emp_detail li"):
+        name, value = li.css_first("em.tit"), li.css_first("p")
+        if name is not None and value is not None and clean(name.text()) == label:
+            return clean(value.text(separator=" ")) or None
+    return None
 
 
 def parse_work24(html: str, target: NormalizedURL) -> Posting:
@@ -37,8 +50,10 @@ def parse_work24(html: str, target: NormalizedURL) -> Posting:
     updates: dict = {}
     if career:
         updates.update(career_raw=career, career_select=classify_career(career))
-    if cells.get("고용형태"):
-        updates["employment_type"] = cells["고용형태"]
+    employment = cells.get("고용형태") or _summary_value(tree, "고용형태")
+    if employment:
+        updates["employment_type"] = _CONTRACT_RE.sub(
+            lambda m: "정규직" if m.group(1) == "없는" else "계약직", employment)
     if cells.get("근무 예정지"):
         updates["location"] = cells["근무 예정지"]
     if cells.get("학력"):

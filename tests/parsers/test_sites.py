@@ -190,6 +190,16 @@ def test_parse_work24_fixture():
     assert p.deadline is None and p.deadline_raw == "상시채용"  # 스크립트의 마감일 99991231
 
 
+@pytest.mark.parametrize("live,expected", [("있는", "계약직"), ("없는", "정규직")])
+def test_work24_worknet_layout_employment(live, expected):
+    """워크넷 연계 공고는 표 대신 em.tit + p 목록이다. 구역 제목 '고용형태'를 값으로 읽지 않는다."""
+    url = ("https://www.work24.go.kr/wk/a/b/1500/empDetailAuthView.do?wantedAuthNo=K131522612280016"
+           "&infoTypeCd=VALIDATION&infoTypeGroup=tb_workinfoworknet")
+    html = rd("work24_validation_K131522612280016.html").replace("정함이 있는", f"정함이 {live}")
+    p = parse_pages(normalize(url), {"main": html})
+    assert p.employment_type == expected and p.title.endswith("전기, 전자 제품 개발 연구원 채용")
+
+
 def test_parse_remember_fixture():
     p = parse_pages(normalize("https://career.rememberapp.co.kr/job/posting/339144"),
                     {"main": rd("remember_339144.html")})
