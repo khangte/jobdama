@@ -305,11 +305,16 @@
       setRetry(url, "다시 시도 (서버 연결 실패)");
     }
   });
-  // 폴링이 실패하면 알린다. 다음에 성공하면 조각이 통째로 바뀌어 문구도 사라진다
+  // #collect 요청(폴링, 필터)이 실패하면 알린다. 다음에 성공하면 조각이 통째로 바뀌어 문구도 사라진다
   function onCollectLost(e) {
-    const root = e.detail.elt;
-    if (root.id !== "collect" || !window.matchMedia("(min-width: 481px)").matches) return;
+    const root = document.getElementById("collect");
+    if (e.detail.target?.id !== "collect" || !window.matchMedia("(min-width: 481px)").matches) return;
     const error = document.getElementById("collect-error");
+    if (e.detail.elt !== root) {  // 필터, 제외 사유: 자동으로 다시 시도하지 않는다
+      error.textContent = "서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.";
+      error.hidden = false;
+      return;
+    }
     if (error.hidden) {  // 이미 떠 있는 다른 오류 문구는 그대로 둔다
       error.textContent = "서버와 연결이 끊겼어요. 다시 연결하고 있어요.";
       error.hidden = false;
