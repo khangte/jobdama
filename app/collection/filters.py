@@ -51,6 +51,8 @@ def with_body_career(posting: Posting) -> Posting:
 
 _RANGE_RE = re.compile(r"(\d{1,2})\s*(?:년\s*)?[~\-–]\s*(\d{1,2})\s*년")
 _MIN_RE = re.compile(r"(\d{1,2})\s*년\s*(?:차\s*)?(?:이상|↑)")
+_MAX_ONLY_RE = re.compile(r"\d\s*년?\s*(?:차\s*)?(?:이하|미만|↓)|[~\-–]\s*\d")
+_PLAIN_RE = re.compile(r"(?<!\d)(\d{1,2})\s*년(?!제)")  # '경력 5년', '5년~'. '2026년', '4년제'는 연차가 아니다
 
 
 def career_range(posting: Posting) -> tuple[int, int | None]:
@@ -61,6 +63,8 @@ def career_range(posting: Posting) -> tuple[int, int | None]:
         lo, hi = int(m.group(1)), int(m.group(2))
     elif (m := _MIN_RE.search(raw)):
         lo = int(m.group(1))
+    elif "무관" not in raw and not _MAX_ONLY_RE.search(raw) and (m := _PLAIN_RE.search(raw)):
+        lo = int(m.group(1))  # 연차만 적으면 최소 연차로 본다(classify_career와 같은 기준)
     elif raw.strip() == "신입":
         hi = 0
     if "신입" in raw or "졸업예정" in raw:

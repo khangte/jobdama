@@ -187,6 +187,10 @@ def test_body_words_space_flexible():
 
 @pytest.mark.parametrize("raw,rng", [("신입", (0, 0)), ("경력무관", (0, None)), (None, (0, None)),
                                      ("경력 3년 이상", (3, None)), ("3~5년", (3, 5)), ("신입/경력", (0, None)),
+                                     ("경력 5년", (5, None)), ("경력(5년)", (5, None)), ("5년~", (5, None)),
+                                     ("경력 5년차", (5, None)), ("최소 5년", (5, None)), ("신입/경력 5년", (0, None)),
+                                     ("경력 5년 이하", (0, None)), ("경력 5년 미만", (0, None)), ("~5년", (0, None)),
+                                     ("경력무관 (3년 우대)", (0, None)), ("2026년 졸업예정", (0, None)), ("대졸(4년제)", (0, None)),
                                      ("신입·경력 1년↑", (0, None)), ("신입/경력(2년 이상)", (0, None))])
 def test_career_range(raw, rng): assert career_range(make(career_raw=raw)) == rng
 
