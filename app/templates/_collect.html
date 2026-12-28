@@ -14,7 +14,7 @@
       <div class="run-heading"><h2>담기 실행</h2><p><span class="copy-narrow">위 조건으로</span><span class="copy-desktop">설정한 조건으로</span> 지금 공고를 확인해요.</p></div>
       <div class="run-status" aria-label="담기 상태">
         {# 점 span은 hx-preserve로 2초 폴링 교체에도 살아남아 애니메이션이 끊기지 않는다 #}
-        {% if running %}<p class="run-title">{{ '중지하는 중이에요' if stopping else '공고 정보를 가져오고 있어요' }}<span id="collect-dots" class="loading-dots" hx-preserve aria-hidden="true"></span></p><p>{{ '지금 확인 중인 공고까지만 처리하고 멈춰요.' if stopping else '잠시만 기다려 주세요.' }}</p>
+        {% if running %}<p class="run-title">{{ '중지하는 중이에요' if stopping else '공고 정보를 가져오고 있어요' }}<span id="collect-dots" class="loading-dots" hx-preserve aria-hidden="true"></span></p><p>{% set found = run.sites|sum(attribute='candidates') if run else 0 %}{% if stopping %}지금 확인 중인 공고까지만 처리하고 멈춰요.{% elif found %}후보 {{ found }}건 중 {{ counts.all }}건을 확인했어요.{% else %}사이트에서 공고 목록을 받고 있어요.{% endif %}</p>
         {% elif run %}<p class="run-title">마지막 실행 {{ run.started_at[:16].replace('T', ' ') }}</p><p>{{ '화면' if run.trigger == 'screen' else '스케줄' }}에서 {% if run.preset %}'{{ run.preset }}' 조건으로 {% endif %}{{ '실행했다가 중지했어요.' if run.stopped else '실행했어요.' }}{% if run.error %} 실행 오류: {{ run.error }}{% endif %}</p>
         {% else %}<p class="run-title">아직 실행 기록이 없어요</p><p>설정한 조건으로 지금 공고를 확인해요.</p>{% endif %}
         {% if run and run.dry_run %}<span class="state-chip preview">미리보기</span>{% endif %}
@@ -73,7 +73,7 @@
       </div>
       <div class="sieve-foot">
         <dl class="sieve-legend">{% for key, label in sieve_keys %}<div class="{{ key }}"><dt>{{ '통과' if key == 'saved' and run.dry_run else label }}</dt><dd>{{ counts[key] }}</dd></div>{% endfor %}</dl>
-        <ul class="sieve-sites">{% for site in run.sites %}<li>{{ site.name }} 후보 {{ site.candidates }}건, {{ '통과' if run.dry_run else '저장' }} {{ site.saved }}건{% if site.remembered %}, 이전에 제외 {{ site.remembered }}건{% endif %}{% if site.error %}<span class="site-error">{{ site.error }}</span>{% endif %}</li>{% endfor %}</ul>
+        <ul class="sieve-sites">{% for site in run.sites %}<li>{{ site.name }} 후보 {{ site.candidates }}건, {{ '통과' if run.dry_run else '저장' }} {{ site.saved }}건{% if site.remembered %}, 이전에 제외 {{ site.remembered }}건{% endif %}{% if site.error %}<span class="site-error">{{ site.error|plain_error }}</span>{% endif %}</li>{% endfor %}</ul>
       </div>
       {# 사유를 누르면 해당 공고를, 고른 사유를 다시 누르면 제외 공고 전체를 보여 준다. #}
       {% if skip_reasons %}<ul class="skip-reasons" aria-label="제외 사유">{% for name, n in skip_reasons %}{% set q = 'status=skipped' ~ ('' if name == reason else '&reason=' ~ name|urlencode) %}<li><a href="/collect?{{ q }}" hx-get="/collect/results?{{ q }}" hx-target="#collect" hx-swap="outerHTML" hx-push-url="/collect?{{ q }}"{% if name == reason %} aria-current="true"{% endif %}>{{ name }} <strong>{{ n }}</strong></a></li>{% endfor %}</ul>{% endif %}
@@ -85,13 +85,13 @@
     <table class="summary-table"><thead><tr><th scope="col">사이트</th><th scope="col">후보</th><th scope="col">{% if run.dry_run %}<span class="collect-narrow">저장</span><span class="collect-wide">통과</span>{% else %}저장{% endif %}</th><th scope="col">이미 있음</th><th scope="col">제외</th><th scope="col">실패</th></tr></thead><tbody>
       {% for site in run.sites %}
       <tr><td>{{ site.name }}{% if site.remembered %}<span class="summary-remembered collect-wide">이전에 제외 {{ site.remembered }}건</span>{% endif %}</td><td>{{ site.candidates }}</td><td>{{ site.saved }}</td><td>{{ site.exists }}</td><td>{{ site.skipped }}</td><td>{{ site.failed }}</td></tr>
-      {% if site.error %}<tr><td colspan="6" class="site-error">{{ site.name }}, {{ site.error }}</td></tr>{% endif %}
+      {% if site.error %}<tr><td colspan="6" class="site-error">{{ site.name }}, {{ site.error|plain_error }}</td></tr>{% endif %}
       {% endfor %}
       <tr class="total"><td>합계</td>{% for key in ('candidates', 'saved', 'exists', 'skipped', 'failed') %}<td>{{ run.sites|sum(attribute=key) }}</td>{% endfor %}</tr>
     </tbody></table>
     <div class="summary-cards">
       {% for site in run.sites %}
-      <div class="summary-card"><strong>{{ site.name }}</strong><dl><div><dt>후보</dt><dd>{{ site.candidates }}</dd></div><div><dt>저장</dt><dd>{{ site.saved }}</dd></div><div><dt>이미 있음</dt><dd>{{ site.exists }}</dd></div><div><dt>제외</dt><dd>{{ site.skipped }}</dd></div><div><dt>실패</dt><dd>{{ site.failed }}</dd></div></dl>{% if site.error %}<p class="site-error">{{ site.error }}</p>{% endif %}</div>
+      <div class="summary-card"><strong>{{ site.name }}</strong><dl><div><dt>후보</dt><dd>{{ site.candidates }}</dd></div><div><dt>저장</dt><dd>{{ site.saved }}</dd></div><div><dt>이미 있음</dt><dd>{{ site.exists }}</dd></div><div><dt>제외</dt><dd>{{ site.skipped }}</dd></div><div><dt>실패</dt><dd>{{ site.failed }}</dd></div></dl>{% if site.error %}<p class="site-error">{{ site.error|plain_error }}</p>{% endif %}</div>
       {% endfor %}
     </div>
   </section>
@@ -101,7 +101,7 @@
   <section class="run-results" aria-label="공고별 결과">
     <div class="results-heading"><h2>공고별 결과 {% if run %}<span class="count">{{ counts.all }}</span>{% endif %}</h2></div>
     {% if not run and not running %}
-    <div class="panel empty-collect"><h3>아직 실행 기록이 없어요.</h3><p>담기 실행을 누르거나 스케줄을 등록하세요.</p></div>
+    <div class="panel empty-collect"><h3>아직 실행 기록이 없어요.</h3><p><span class="mobile-text">담기 실행을 누르거나 스케줄을 등록하세요.</span><span class="wide-text">담기 실행을 누르면 결과를 여기에 보여 드려요.</span></p></div>
     {% else %}
     <nav class="filter-list" aria-label="결과 필터">
       {% for key, label in filters %}<a href="/collect?status={{ key }}" hx-get="/collect/results?status={{ key }}" hx-target="#collect" hx-swap="outerHTML" hx-push-url="/collect?status={{ key }}"{% if key == status %} class="selected" aria-current="page"{% endif %}>{{ label }} {{ counts[key] }}</a>{% endfor %}
@@ -112,10 +112,10 @@
       <li class="card job {{ item.css }}" data-collect-item>
         <div class="job-body">
           <div class="job-heading"><h3 class="job-title">{% if item.url %}<a href="{{ item.url }}" target="_blank" rel="noopener noreferrer" aria-label="{{ item.title }} 원문 (새 창)">{{ item.title }}</a>{% else %}{{ item.title }}{% endif %}</h3><span class="badge {{ item.css }}">{{ item.status }}</span></div>
-          <p class="job-message">{% if item.message %}{{ item.message }}{% elif item.css == 'preview' %}미리보기에서 선별 조건을 통과했어요. Notion에는 저장하지 않았어요.{% endif %}</p>
+          <p class="job-message">{% if item.message %}{{ item.message|plain_error }}{% elif item.css == 'preview' %}미리보기에서 선별 조건을 통과했어요. Notion에는 저장하지 않았어요.{% endif %}</p>
           <div class="job-meta"><span class="site-label">{{ site_names.get(item.site, item.site) }}</span>
             <div class="job-links">
-              {% if item.group in ('skipped', 'failed') and item.url %}<button type="button" class="retry-link" data-retry-url="{{ item.url }}"><span aria-hidden="true">🛒</span> <span data-retry-label>그래도 담기</span></button>{% endif %}
+              {% if item.group in ('skipped', 'failed') and item.url %}<button type="button" class="retry-link" data-retry-url="{{ item.url }}"><span aria-hidden="true">🛒</span> <span data-retry-label>{{ '다시 시도' if item.group == 'failed' else '그래도 담기' }}</span></button>{% endif %}
               {% if item.notion_url %}<a class="notion-link" href="{{ item.notion_url }}" target="_blank" rel="noopener noreferrer" aria-label="{{ item.title }} Notion 열기 (새 창)">Notion 열기 <span aria-hidden="true">↗</span></a>{% endif %}
             </div>
           </div>

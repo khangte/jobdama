@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from app.collect_runner import AlreadyRunning, NotionNotReady
 from app.notion.errors import NotionError, describe_error
 from app.routes.career_site_directory import CAREER_SITES
-from app.routes.deps import ServiceDep, StateDep, SweeperDep, foreign_origin, templates
+from app.routes.deps import ServiceDep, StateDep, SweeperDep, foreign_origin, templates, plain_error
 from app.service import DeadlineMismatch
 
 pages = APIRouter()  # 화면(/, /jobs)과 /health. API 접두사는 main에서 붙인다
@@ -51,7 +51,8 @@ async def submit(body: SubmitIn, service: ServiceDep):
 @api.get("/jobs")
 async def list_jobs(s: StateDep):
     """최근 공고 처리 목록."""
-    return [j.to_dict() for j in s.service.recent(s.settings.max_jobs_shown)]
+    # display_message는 화면용(자동 담기의 다시 시도 결과). message는 원문 그대로 둔다
+    return [{**j.to_dict(), "display_message": plain_error(j.message)} for j in s.service.recent(s.settings.max_jobs_shown)]
 
 
 class DeadlineIn(BaseModel):

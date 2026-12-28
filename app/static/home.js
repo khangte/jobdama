@@ -111,6 +111,17 @@
     if (e.key === "Enter" && e.isComposing) e.preventDefault();
   });
 
+  // 실패한 공고 다시 보내기(481px 이상). 목록이 그대로인 접수 실패에는 버튼을 되살린다
+  document.addEventListener("click", (e) => {
+    const button = e.target.closest(".job-retry");
+    if (!button || button.disabled) return;
+    button.disabled = true;
+    input.focus({ preventScroll: true });  // 목록이 다시 그려져도 포커스를 잃지 않게
+    showHint("접수됨");
+    setPhase("fetching");
+    submitOne(button.dataset.url).then(() => { button.disabled = false; });
+  });
+
   // 같은 결과로 목록을 다시 그려 키보드 포커스를 잃지 않도록 한다.
   let lastJobsHTML = null;
   document.addEventListener("htmx:beforeSwap", (e) => {

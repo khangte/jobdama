@@ -34,6 +34,7 @@ SKIPPED_KEPT_DAYS = 30  # 선별에서 제외한 공고를 다시 받지 않는 
 # 선별 결과를 바꾸지 않는 설정. 여기 없는 항목은 새로 생긴 것까지 조건 구분에 들어간다
 _NOT_SCREENING = {"sites", "max_per_site", "sort", "job_labels", "my_skills",
                   "fit_top_count", "fit_high_count", "fit_mid_count"}
+STOPPED_PREFIX = "차단·연속 실패로 중단: "
 INCRUIT_HTTP_520_ERROR = "인크루트 공고를 가져오지 못해 이 사이트의 수집을 중단했어요 (HTTP 520)."
 
 
@@ -331,5 +332,5 @@ class CollectRunner:
                 return
             if job.status is JobStatus.FETCH_FAILED and (
                     any(m in job.message for m in BLOCK_MARKERS) or failures >= MAX_CONSECUTIVE_FETCH_FAILURES):
-                site["error"] = f"차단·연속 실패로 중단: {job.message}"
+                site["error"] = f"{STOPPED_PREFIX}{job.message}"
                 return

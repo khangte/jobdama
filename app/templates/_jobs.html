@@ -17,10 +17,12 @@
         <h3 class="job-title">{% if job.title %}{{ job.title }}{% elif job.status.css == 'processing' %}공고 정보를 가져오고 있어요{% else %}{{ job.normalized_url or job.input_url }}{% endif %}</h3>
         <span class="badge {{ job.status.css }}">{{ job.status.value }}</span>
       </div>
-      <p class="job-message">{% if job.message %}{{ job.message }}{% elif job.status.css == 'processing' %}공고 내용을 확인하는 중이에요. 잠시만 기다려 주세요.{% elif job.status.css == 'saved' %}주요 업무, 자격 요건 등 공고 본문을 함께 저장했어요.{% endif %}</p>
+      <p class="job-message">{% if job.message %}{{ job.message|plain_error }}{% elif job.status.css == 'processing' %}공고 내용을 확인하는 중이에요. 잠시만 기다려 주세요.{% elif job.status.css == 'saved' %}주요 업무, 자격 요건 등 공고 본문을 함께 저장했어요.{% endif %}</p>
       <div class="job-meta">
         {% if job.site %}<span class="site-label">{{ job.site }}</span>{% endif %}
         <time datetime="{{ job.created_at.isoformat() }}">{{ job.created_at.strftime('%H:%M:%S') }}</time>
+        {# 입력 오류(INVALID)는 다시 보내도 같아 뺀다. 저장 실패는 접수 때 같은 URL을 먼저 조회해 중복 저장하지 않는다 #}
+        {% if job.status.name in ('FETCH_FAILED', 'SAVE_FAILED') %}<button type="button" class="retry-link job-retry" data-url="{{ job.normalized_url }}">다시 시도</button>{% endif %}
         {% include "_job_links.html" %}
       </div>
       {% if job.page_id and job.normalized_url %}

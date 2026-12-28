@@ -3,7 +3,7 @@
 <div class="deadline">
   {% if c %}
   <p class="deadline-result {{ c.state }}" tabindex="-1"><strong>{{ '원문 없음' if c.gone else {'open': '모집 중', 'closed': '마감됨', 'unknown': '모집 여부 확인 불가'}[c.state] }}</strong>{% if c.deadline %} 마감 {{ c.deadline }}{% elif c.deadline_raw %} {{ c.deadline_raw }}{% endif %} <time class="deadline-time" datetime="{{ c.checked_at }}">{{ c.checked_at[5:16].replace('T', ' ') }} 확인</time></p>
-  {% if c.note %}<p class="deadline-note">{{ c.note }}</p>{% endif %}
+  {% if c.note %}<p class="deadline-note">{% if c.fetch_error %}원문을 가져오지 못함: {{ c.fetch_error|plain_error }}{% else %}{{ c.note }}{% endif %}</p>{% endif %}
   {% if c.changed %}<p class="deadline-change">Notion '{{ c.prop }}' {{ c.notion_deadline or '비어 있음' }}, 원문 {{ c.deadline }}</p>{% endif %}
   {% endif %}
   {% if c and c.done %}<p class="deadline-done">{{ c.done }}</p>{% else %}

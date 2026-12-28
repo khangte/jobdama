@@ -643,7 +643,7 @@ async def test_collect_settings_redirects(collect_client):
 async def test_collect_page_shows_empty_boxes_before_first_run(collect_client):
     """실행 전에는 최근 실행, 사이트별 집계, 공고별 결과가 모두 빈 상자로 보이고, 실행하면 사라진다."""
     client, runner, _ = collect_client()
-    empty = ("최근 실행이 없어요.", "사이트별 집계가 없어요.", "담기 실행을 누르거나 스케줄을 등록하세요.</p></div>")
+    empty = ("최근 실행이 없어요.", "사이트별 집계가 없어요.", "담기 실행을 누르면 결과를 여기에 보여 드려요.</span></p></div>")
     async with client:
         before = (await client.get("/collect")).text
         runner.start("screen", True)
@@ -967,3 +967,19 @@ async def test_collect_results_show_remembered_count(collect_client):
         runner.start("screen", False)
         await runner.wait()
         assert "이전에 제외 1건" in (await client.get("/collect/results")).text
+
+
+def test_plain_error_keeps_code_and_passes_plain_text():
+    """수집 오류는 쉬운 말과 원래 코드로 보이고, 연속 실패를 차단이라고 하지 않는다."""
+    from app.collect_runner import INCRUIT_HTTP_520_ERROR, STOPPED_PREFIX
+    from app.routes.deps import plain_error
+
+    blocked = "사이트가 요청을 막았어요. 잠시 뒤 다시 시도해 주세요. (HTTP 403)"
+    assert plain_error("HTTP 403") == blocked
+    assert plain_error("httpx: 본문 구간 없음 / playwright: HTTP 403") == blocked
+    assert plain_error(STOPPED_PREFIX + "httpx: HTTP 403") == "이 사이트는 수집을 중단했어요. " + blocked
+    failed = plain_error(STOPPED_PREFIX + "httpx: 연결 실패: ConnectError")
+    assert failed.startswith("이 사이트는 수집을 중단했어요. 여러 번") and "막았" not in failed
+    assert failed.endswith("(연결 실패: ConnectError)")
+    for text in ("", "공고 링크 0건", "같은 공고 URL의 항목이 이미 있음", "노션 조회 실패: TimeoutError", INCRUIT_HTTP_520_ERROR):
+        assert plain_error(text) == text

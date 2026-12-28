@@ -13,3 +13,5 @@
 .deadline-check:disabled,.deadline-update:disabled{opacity:.55;cursor:wait}.deadline-end,.deadline-trash{display:none}}
 /* 진행 중 공고 일괄 마감 확인은 태블릿과 데스크톱 전용(theme.css) */
 @media(max-width:480px){.deadline-sweep{display:none}}
+/* 다시 시도 버튼은 태블릿부터. theme.css의 .retry-link가 481px 이상에서 다시 보인다 */
+.job-retry{display:none}

@@ -16,7 +16,7 @@
 {% if sweep and not running %}
 {% if sweep.stopped or sweep.skipped %}
 <ul class="deadlines-notes">
-  {% for stop in sweep.stopped %}<li>{{ stop.site }} 확인 중단: {{ stop.reason }}{% if stop.unchecked %} (남은 {{ stop.unchecked }}건 확인 못 함){% endif %}</li>{% endfor %}
+  {% for stop in sweep.stopped %}<li>{{ stop.site }} 확인 중단: {{ stop.reason|plain_error }}{% if stop.unchecked %} (남은 {{ stop.unchecked }}건 확인 못 함){% endif %}</li>{% endfor %}
   {% if sweep.skipped %}<li>지원하지 않는 링크 {{ sweep.skipped }}건은 확인하지 않았어요.</li>{% endif %}
 </ul>
 {% endif %}

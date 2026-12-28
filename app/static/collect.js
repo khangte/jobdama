@@ -5,6 +5,7 @@
   let settingsDirty = () => false;
   // #collect는 htmx가 통째로 교체하므로, 폼에 직접 달지 않고 문서에서 받아 이벤트의 현재 폼을 쓴다
   const collectDesktop = window.matchMedia("(min-width: 1100px)");
+  const collectPaged = window.matchMedia("(min-width: 481px)");  // 결과 페이지 나누기는 태블릿부터
   let collectPage = 1;
   let collectScope = null;
   let collectPageFocus = null;
@@ -49,7 +50,7 @@
     const host = root.querySelector("[data-collect-pagination]");
     if (!host) return;
     const focused = host.contains(document.activeElement) ? document.activeElement.dataset.collectFocus : null;
-    if (!collectDesktop.matches) {
+    if (!collectPaged.matches) {
       items.forEach((item) => { item.hidden = false; });
       host.hidden = true;
       host.replaceChildren();
@@ -90,7 +91,7 @@
 
   document.addEventListener("click", (event) => {
     const button = event.target.closest("[data-collect-page]");
-    if (!button || button.disabled || !collectDesktop.matches) return;
+    if (!button || button.disabled || !collectPaged.matches) return;
     const next = Number(button.dataset.collectPage);
     if (next === collectPage) return;
     collectPage = next;
@@ -132,7 +133,7 @@
     }
     collectPageFocus = null;
   });
-  collectDesktop.addEventListener("change", renderCollectPagination);
+  collectPaged.addEventListener("change", renderCollectPagination);
   renderCollectPagination();
 
   // 실행 조건: 보관한 조건으로 이번 실행만 돌린다. 2초 폴링 교체에도 고른 값을 유지한다
@@ -268,7 +269,8 @@
     }
     if (!job) return setRetry(url, "결과를 확인하지 못했어요. 공고 담기에서 확인해 주세요.");
     if (["저장 완료", "부분 저장", "이미 있음"].includes(job.status)) return setRetry(url, job.status, true);
-    setRetry(url, `다시 담기 (${job.status}${job.message ? ": " + job.message : ""})`);
+    const message = job.display_message || job.message;
+    setRetry(url, `다시 시도 (${job.status}${message ? ": " + message : ""})`);
   }
   document.addEventListener("click", async (e) => {
     const button = e.target.closest("[data-retry-url]");
