@@ -108,9 +108,10 @@ dialog::backdrop{background:rgba(18,26,51,.36);backdrop-filter:none}
 .url-input::placeholder{color:#9aa1ad}
 .composer{margin-bottom:20px}
 .hint{font-size:13px;margin-top:10px}
-.empty{padding:56px 32px;border-style:dashed;background:none}
+.empty{padding:32px 24px;border-style:dashed;background:none}
 .empty h3{font-size:18px;font-weight:700}
-.empty p{font-size:14px}
+.empty p{font-size:14px;margin-top:6px;line-height:1.7}
+.empty .flow{margin-top:14px}
 .flow{background:var(--sheet);color:var(--pencil);font-size:12px;border-radius:14px;border:1px solid var(--rule)}
 .destination-panel{padding:24px}
 .destination-panel h2{font-size:15px;font-weight:700;margin-bottom:16px}
