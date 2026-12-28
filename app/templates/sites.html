@@ -1,7 +1,6 @@
 {% set page = "sites" %}
 {% extends "base.html" %}
 {% block title %}잡담아 · 채용 사이트{% endblock %}
-{% block page_script %}{% endblock %}
 {% block status %}{% include "_notion_status.html" %}{% endblock %}
 {% block main %}
 <main class="workspace sites-workspace">
@@ -14,6 +13,13 @@
       <a class="primary" href="/">공고 담기로 이동</a>
     </aside>
     <div class="career-groups">
+    <div class="career-filters" role="group" aria-label="분류 선택">
+      <button type="button" data-group="" aria-pressed="true">전체</button>
+      {% for title, group in sites %}
+      <button type="button" data-group="career-group-{{ loop.index }}" aria-pressed="false">{{ title }}</button>
+      {% if loop.index == 7 %}<span class="career-filter-break" aria-hidden="true"></span>{% endif %}
+      {% endfor %}
+    </div>
     {% for title, group in sites %}
       <section aria-labelledby="career-group-{{ loop.index }}">
         <h2 class="section-title" id="career-group-{{ loop.index }}">{{ title }}</h2>
