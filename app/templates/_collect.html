@@ -24,7 +24,6 @@
     <form id="collect-form" class="run-controls">
       {# 보관한 조건을 골라 이번 실행에만 쓴다. 현재 설정·설정 폼은 바꾸지 않는다 #}
       <label class="run-preset">실행 조건<select name="preset" id="run-preset"{% if running %} disabled{% endif %}><option value="">현재 설정</option>{% for name in presets %}<option value="{{ name }}"{% if running and run and run.preset == name %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
-      <button class="run-cron" type="button" id="run-cron" hidden>cron 복사</button>
       <label class="preview-check"><input type="checkbox" name="dry_run"{% if running %} disabled{% if run and run.dry_run %} checked{% endif %}{% endif %}>미리보기 (Notion에 저장하지 않음)</label>
       {% if running %}<button class="danger" type="button" id="collect-stop"{% if stopping %} disabled{% endif %}><span class="button-label" data-alt="{{ '중지' if stopping else '중지하는 중' }}">{{ '중지하는 중' if stopping else '중지' }}</span></button>{% endif %}
       <button class="primary" type="submit" id="collect-run"{% if running or not notion_ready %} disabled{% endif %}><span class="button-label" data-alt="{{ '담기 실행' if running else '담는 중' }}">{{ '담는 중' if running else '담기 실행' }}</span></button>

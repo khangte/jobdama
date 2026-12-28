@@ -118,11 +118,6 @@
 
   // 실행 조건: 보관한 조건으로 이번 실행만 돌린다. 2초 폴링 교체에도 고른 값을 유지한다
   let runPreset = "";
-  function cronLine() {
-    // cron은 %를 줄바꿈으로 읽어 \%로, 셸 작은따옴표 안의 '는 '\''로 바꾼다
-    const body = JSON.stringify({ preset: runPreset }).replace(/'/g, "'\\''").replace(/%/g, "\\%");
-    return `30 9 * * * curl -fsS -X POST ${location.origin}/api/v1/collect -H 'Content-Type: application/json' -d '${body}'`;
-  }
   function restoreRunPreset(names) {
     // names를 주면 목록을 다시 그린다. 실행 중(잠김)에는 서버가 그린 값을 그대로 둔다
     const select = document.getElementById("run-preset");
@@ -130,26 +125,12 @@
     if (names) select.replaceChildren(new Option("현재 설정", ""), ...names.map((name) => new Option(name, name)));
     select.value = [...select.options].some((o) => o.value === runPreset) ? runPreset : "";
     runPreset = select.value;
-    const cron = document.getElementById("run-cron");
-    cron.hidden = !runPreset;
-    cron.title = runPreset ? cronLine() : "";
   }
   restoreRunPreset();
   document.addEventListener("change", (e) => {
     if (e.target.id !== "run-preset") return;
     runPreset = e.target.value;
     restoreRunPreset();
-  });
-  document.addEventListener("click", async (e) => {
-    const button = e.target.closest("#run-cron");
-    if (!button) return;
-    try {
-      await navigator.clipboard.writeText(cronLine());
-      button.textContent = "복사했어요";
-    } catch {
-      button.textContent = "복사 실패";
-    }
-    setTimeout(() => { button.textContent = "cron 복사"; }, 2000);
   });
 
   let collectPending = false;
