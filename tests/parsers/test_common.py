@@ -77,6 +77,10 @@ def test_format_title(raw, company, expected):
     ("1.15", date(2026, 11, 3), date(2027, 1, 15)),
     ("2026.12.01", date(2026, 11, 3), date(2026, 12, 1)),
     ("상시채용", date(2026, 11, 3), None),
+    ("~ 12.31(목) 24시", date(2027, 1, 3), date(2026, 12, 31)),  # 연초에 본 지난 12월은 작년이다
+    ("12.20 ~ 12.31", date(2027, 1, 3), date(2026, 12, 31)),
+    ("10.30", date(2027, 1, 3), date(2027, 10, 30)),  # 300일 안쪽이면 올해
+    ("2.29", date(2028, 12, 1), None),  # 다음 해에 없는 날짜
 ])
 def test_deadline_without_year(raw, today, expected):
     assert parse_deadline(raw, today=today) == expected

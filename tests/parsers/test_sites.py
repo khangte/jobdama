@@ -135,6 +135,18 @@ def test_catch():
     assert not p.sections  # 요약 영역을 본문으로 넣지 않음(본문은 별도 페이지)
 
 
+@pytest.mark.parametrize("tail,expected", [
+    ("~12/31", date(2025, 12, 31)),  # 제목에는 연도가 없어 JSON-LD 날짜를 쓴다
+    ("~채용시 마감", None),  # 채용시 마감이면 JSON-LD에 날짜가 있어도 마감일을 두지 않는다
+])
+def test_catch_deadline_uses_jsonld_year(tail, expected):
+    html = rd("catch_578555.html").replace("~채용시 마감", tail).replace(
+        '"datePosted":', '"validThrough":"2025-12-31T18:00:00+09:00","datePosted":', 1)
+    assert '"validThrough"' in html and tail in html
+    p = parse_pages(normalize("https://www.catch.co.kr/NCS/RecruitInfoDetails/578555"), {"main": html})
+    assert p.deadline == expected and p.deadline_raw == tail.lstrip("~")
+
+
 def test_catch_rendered_fallback_keeps_company():
     t = normalize("https://www.catch.co.kr/NCS/RecruitInfoDetails/578555")
     p = parse_pages(t, {"main": rd("catch_578555_rendered.html")})

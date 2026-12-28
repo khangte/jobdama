@@ -14,7 +14,8 @@ from selectolax.lexbor import LexborHTMLParser
 from app.models import Posting
 from app.collection.urls import NormalizedURL
 from app.parsers.common import (
-    classify_career, clean, format_title, parse_deadline, pick_classifiable, split_label, today_kst,
+    classify_career, clean, format_title, parse_deadline, parse_iso_deadline, pick_classifiable,
+    split_label, today_kst,
 )
 from app.parsers.generic import parse_generic
 from app.parsers.html import jsonld_jobposting, meta_content
@@ -38,7 +39,10 @@ def parse_catch(html: str, body_html: str | None, target: NormalizedURL) -> Post
     m = re.search(r"\(~\s*([^)]+)\)\s*\|\s*캐치\s*$", og)
     if m:
         raw = clean(m.group(1))
-        updates.update(deadline_raw=raw, deadline=parse_deadline(raw, today=today_kst()))
+        deadline = parse_deadline(raw, today=today_kst())
+        if deadline:  # 제목에는 연도가 없어 JSON-LD 날짜를 우선한다. '채용시 마감'이면 JSON-LD 날짜도 쓰지 않는다
+            deadline = parse_iso_deadline(ld.get("validThrough")) or deadline
+        updates.update(deadline_raw=raw, deadline=deadline)
     if not p.company:  # og:description: '<기업> 채용ㅣ모집부문, ...'
         desc = meta_content(tree, "og:description")
         cm = re.match(r"\s*(.+?)\s*채용\s*[ㅣ|]", desc)

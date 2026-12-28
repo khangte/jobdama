@@ -115,7 +115,8 @@ _MD_RE = re.compile(r"(?<![\d.])(\d{1,2})\s*[./월]\s*(\d{1,2})(?!\d)")
 def parse_deadline(raw: str | None, today: date | None = None) -> date | None:
     """마감일 문자열 → 날짜. 기간이면 끝 날짜.
 
-    today를 주면 '~11/30', '11.30(일)'처럼 연도 없는 날짜도 읽는다(지난 날짜면 다음 해로 본다).
+    today를 주면 '~11/30', '11.30(일)'처럼 연도 없는 날짜도 읽는다.
+    60일 넘게 지난 날짜면 다음 해, 300일 넘게 남은 날짜면 지난해로 본다(연초에 본 '12.31'은 작년 마감).
     """
     s = clean(raw)
     if not s or any(k in s for k in _OPEN_ENDED) or _FAR_FUTURE_RE.search(s):
@@ -130,10 +131,12 @@ def parse_deadline(raw: str | None, today: date | None = None) -> date | None:
         mo, d = (int(x) for x in md[-1])
         try:
             guess = date(today.year, mo, d)
-        except ValueError:
+            if (today - guess).days > 60:
+                guess = guess.replace(year=today.year + 1)
+            elif (guess - today).days > 300:
+                guess = guess.replace(year=today.year - 1)
+        except ValueError:  # 없는 날짜(해를 옮긴 2월 29일 포함)
             return None
-        if (today - guess).days > 60:
-            guess = date(today.year + 1, mo, d)
         return guess
     y, mo, d = found[-1]  # '2026.10.22 ~ 2026.11.05' 같은 기간이면 끝 날짜
     # '2026.12.10 ~ 12.24'처럼 끝 날짜에 연도가 없으면 시작 연도로 읽는다(시작보다 이르면 다음 해)
