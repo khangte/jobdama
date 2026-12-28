@@ -44,6 +44,7 @@ class FakeStore:
         self.fail_create_once = fail_create_once
         self.create_lands_anyway = create_lands_anyway
         self.create_calls = 0
+        self.rest_saved = True
         self.company_creates = 0
         self.updates: list[tuple] = []
         self.update_skips: str | None = None
@@ -96,9 +97,24 @@ class FakeStore:
         self.pages.append(page)
         return page
 
+    async def append_rest(self, page_id, posting):
+        return self.rest_saved
+
 
 def make(http, store, browser=None):
     return JobService(Collector(http, browser), store)
+
+
+@pytest.mark.parametrize("cut", [False, True])
+async def test_body_rest_failure_is_partial(cut):
+    """본문 뒷부분을 못 붙이면 저장 완료로 표시하지 않는다. 생성 응답이 끊겨 다시 찾은 페이지도 같다."""
+    store = FakeStore(fail_create_once=cut, create_lands_anyway=cut)
+    store.rest_saved = False
+    svc = make(FakeFetcher(LIVE), store)
+    job = svc.submit(URL)
+    await svc.wait_idle()
+    assert job.status is JobStatus.PARTIAL and "본문 뒷부분" in job.message
+    assert job.page_id == "page-1" and store.create_calls == 1
 
 
 async def test_saved():

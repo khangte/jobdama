@@ -210,6 +210,25 @@ async def test_create_posting_payload():
     assert 0 < len(body["children"]) <= 100
 
 
+@pytest.mark.parametrize("status", [200, 400])
+async def test_append_rest_sends_blocks_after_first_100(status, monkeypatch):
+    blocks = [{"n": i} for i in range(250)]
+    monkeypatch.setattr("app.notion.store.build_children", lambda p: blocks)
+    sent = []
+
+    def handler(req: httpx.Request):
+        sent.append(json.loads(req.content)["children"])
+        if req.method == "PATCH" and status != 200:
+            return httpx.Response(status, json={"object": "error", "code": "validation_error", "message": "x"})
+        return httpx.Response(200, json={"object": "page", "id": "p-1", "results": []})
+
+    store = make_store(handler)
+    posting = parse_saramin("saramin_55434315.html", "55434315")
+    page = await store.create_posting(posting, "c-1")
+    assert await store.append_rest(page["id"], posting) is (status == 200)
+    assert sent == ([blocks[:100], blocks[100:200], blocks[200:]] if status == 200 else [blocks[:100], blocks[100:200]])
+
+
 async def test_create_posting_location_multi_select():
     """근무지역 다중 선택에는 주소의 각 지역을 별도 옵션으로 저장한다."""
     body = {}

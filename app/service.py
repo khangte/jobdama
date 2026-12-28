@@ -38,6 +38,7 @@ class Store(Protocol):
     async def update_posting(self, page_id: str, p: Posting, company_page_id: str | None) -> str | None: ...
     async def find_or_create_company(self, name: str) -> str | None: ...
     async def create_posting(self, p: Posting, company_page_id: str | None) -> dict: ...
+    async def append_rest(self, page_id: str, p: Posting) -> bool: ...
     async def find_company(self, name: str) -> str | None: ...
     async def find_by_title(self, p: Posting, company_page_id: str | None) -> dict | None: ...
     async def read_deadline(self, page_id: str) -> tuple[str, str | None] | None: ...
@@ -306,11 +307,14 @@ class JobService:
             notes.append("기업명 미확인으로 기업 연결 생략")
         if posting.expired:
             notes.append("마감된 공고")
-        if posting.body_found:
-            self._finish(job, JobStatus.SAVED, ", ".join(notes))
-        else:
+        status = JobStatus.SAVED
+        if not await store.append_rest(page["id"], posting):
+            status = JobStatus.PARTIAL
+            notes.insert(0, "본문 뒷부분을 저장하지 못함. 원문 확인 필요")
+        if not posting.body_found:
+            status = JobStatus.PARTIAL
             notes.insert(0, "본문 구간을 찾지 못해 확인된 속성만 저장")
-            self._finish(job, JobStatus.PARTIAL, ", ".join(notes))
+        self._finish(job, status, ", ".join(notes))
 
     async def _create_with_recheck(self, store: Store, posting: Posting, company_id: str | None, target: NormalizedURL) -> dict:
         """생성 응답이 끊기면(시간 초과, 연결 끊김, 5xx) 다시 조회한 뒤 없을 때만 1회 재시도."""

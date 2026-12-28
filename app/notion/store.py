@@ -260,19 +260,21 @@ class NotionStore:
         return props
 
     async def _create_posting(self, p: Posting, company_page_id: str | None) -> dict:
-        """스키마에 맞는 속성으로 공고 페이지를 만든다(create_posting의 본체)."""
-        children = build_children(p)
-        page = await self.client.pages.create(
+        """스키마에 맞는 속성과 본문 앞부분(MAX_CHILDREN개)으로 공고 페이지를 만든다(create_posting의 본체)."""
+        return await self.client.pages.create(
             parent={"type": "data_source_id", "data_source_id": self.s.job_data_source_id},
             properties=self._properties(p, company_page_id),
-            children=children[:MAX_CHILDREN],
+            children=build_children(p)[:MAX_CHILDREN],
         )
-        if len(children) > MAX_CHILDREN:
-            try:
-                await self._append(page["id"], children[MAX_CHILDREN:])
-            except Exception as e:  # 페이지는 이미 있다. 실패로 올리면 다시 만들어 중복이 된다
-                log.warning("본문 뒷부분을 붙이지 못함 %s: %s", page["id"], e)
-        return page
+
+    async def append_rest(self, page_id: str, p: Posting) -> bool:
+        """create_posting이 한 번에 보내지 못한 본문 뒷부분을 붙인다. 붙이지 못하면 False다."""
+        try:
+            await self._append(page_id, build_children(p)[MAX_CHILDREN:])
+        except Exception as e:  # 페이지는 이미 있다. 실패로 올리면 다시 만들어 중복이 된다
+            log.warning("본문 뒷부분을 붙이지 못함 %s: %s", page_id, e)
+            return False
+        return True
 
     async def _append(self, page_id: str, children: list[dict]) -> None:
         for i in range(0, len(children), MAX_CHILDREN):
