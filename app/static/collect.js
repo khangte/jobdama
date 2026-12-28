@@ -120,6 +120,7 @@
     const history = document.querySelector(".run-history");
     if (history) history.open = historyOpen;
     restoreRunPreset();
+    paintRetries();
     if (reasonJump) {
       reasonJump = false;
       const spot = document.querySelector(".reason-note") || document.querySelector('.filter-list [aria-current="page"]');
@@ -235,27 +236,71 @@
     }
   });
   // 제외되거나 실패한 공고를 공고 담기 경로로 다시 보낸다.
+  // 조각을 다시 받아도 버튼에 접수 상태와 결과가 남도록 URL별로 기억한다
+  const retries = new Map();
+  function paintRetries() {
+    document.querySelectorAll("[data-retry-url]").forEach((button) => {
+      const state = retries.get(button.dataset.retryUrl);
+      if (!state) return;
+      button.disabled = state.busy;
+      (button.querySelector("[data-retry-label]") || button).textContent = state.text;
+    });
+  }
+  function setRetry(url, text, busy = false) {
+    retries.set(url, { text, busy });
+    paintRetries();
+  }
+  async function followRetry(url, job) {
+    // 끝날 때까지 최근 접수 목록을 확인한다. 목록에서 사라졌거나 다섯 번 연속 실패하면 멈춘다
+    const id = job.id;
+    let misses = 0;
+    while (job?.status === "처리 중") {
+      setRetry(url, "처리 중", true);
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      try {
+        const res = await fetch("/api/v1/jobs");
+        if (!res.ok) throw new Error(res.status);
+        job = (await res.json()).find((j) => j.id === id);
+        misses = 0;
+      } catch {
+        if (++misses >= 5) job = null;
+      }
+    }
+    if (!job) return setRetry(url, "결과를 확인하지 못했어요. 공고 담기에서 확인해 주세요.");
+    if (["저장 완료", "부분 저장", "이미 있음"].includes(job.status)) return setRetry(url, job.status, true);
+    setRetry(url, `다시 담기 (${job.status}${job.message ? ": " + job.message : ""})`);
+  }
   document.addEventListener("click", async (e) => {
     const button = e.target.closest("[data-retry-url]");
     if (!button || button.disabled) return;
-    const label = button.querySelector("[data-retry-label]") || button;
-    button.disabled = true;
+    const url = button.dataset.retryUrl;
+    setRetry(url, "처리 중", true);
     try {
       const res = await fetch("/api/v1/jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: button.dataset.retryUrl }),
+        body: JSON.stringify({ url }),
       });
-      if (res.ok) {
-        label.textContent = "공고 담기에 접수했어요";
-        return;
-      }
-      label.textContent = "다시 시도 (서버 응답 " + res.status + ")";
+      if (res.ok) return followRetry(url, await res.json());
+      setRetry(url, "다시 시도 (서버 응답 " + res.status + ")");
     } catch {
-      label.textContent = "다시 시도 (서버 연결 실패)";
+      setRetry(url, "다시 시도 (서버 연결 실패)");
     }
-    button.disabled = false;
   });
+  // 폴링이 실패하면 알린다. 다음에 성공하면 조각이 통째로 바뀌어 문구도 사라진다
+  function onCollectLost(e) {
+    const root = e.detail.elt;
+    if (root.id !== "collect" || !window.matchMedia("(min-width: 481px)").matches) return;
+    const error = document.getElementById("collect-error");
+    if (error.hidden) {  // 이미 떠 있는 다른 오류 문구는 그대로 둔다
+      error.textContent = "서버와 연결이 끊겼어요. 다시 연결하고 있어요.";
+      error.hidden = false;
+    }
+    // 폴링하지 않는 조각(실행 시작 직후의 갱신 실패)은 직접 다시 받는다
+    if (!root.getAttribute("hx-trigger").includes("every")) setTimeout(() => htmx.trigger(document.body, "collect-started"), 2000);
+  }
+  document.addEventListener("htmx:sendError", onCollectLost);
+  document.addEventListener("htmx:responseError", onCollectLost);
   const settingsForm = document.getElementById("settings-form");
   if (settingsForm) {
     const settingsPanel = document.getElementById("collect-settings");
@@ -366,6 +411,7 @@
     settingsForm.addEventListener("keydown", (e) => {
       const group = e.key === "Escape" && e.target.closest(".filter-group.open");
       if (!group) return;
+      e.preventDefault();  // 편집 창까지 닫지 않는다
       openFilter(null);
       group.querySelector(".filter-chip").focus();
     });
@@ -663,9 +709,12 @@
       settingsDialog.close();
       if (collectDesktop.matches) editorButton.focus({ preventScroll: true });
     }
-    function cancelEditor() {
-      // 저장 중에는 편집 창을 유지한다.
-      if (!saving && !presetPending) finishEditor(true);
+    async function cancelEditor() {
+      // 저장 중에는 편집 창을 유지한다. 고친 내용이 있으면 버릴지 묻는다
+      if (saving || presetPending || askDialog.open) return;
+      if (JSON.stringify(payload()) !== loaded && !(await ask({
+        title: "고친 내용을 버릴까요?", copy: "저장하지 않은 조건은 사라져요.", ok: "버리기", danger: true }))) return;
+      if (settingsDialog.open) finishEditor(true);  // 묻는 사이에 화면 폭이 바뀌면 폼을 그대로 둔다
     }
     function syncSettingsEditor() {
       // 하나의 폼을 화면 폭에 맞는 위치에 옮기고 입력값을 유지한다.
@@ -698,6 +747,18 @@
     settingsDialog.addEventListener("cancel", (e) => {
       e.preventDefault();
       cancelEditor();
+    });
+    // Chromium은 cancel을 거듭 막으면 창을 강제로 닫으므로 Esc는 keydown에서 먼저 막는다
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing || !settingsDialog.open || askDialog.open) return;
+      e.preventDefault();
+      if (!e.repeat) cancelEditor();
+    });
+    window.addEventListener("beforeunload", (e) => {
+      const unsaved = settingsDialog.open
+        ? JSON.stringify(payload()) !== loaded || JSON.stringify(editorSnapshot?.config) !== baseline
+        : settingsDirty();
+      if (unsaved) e.preventDefault();
     });
     collectDesktop.addEventListener("change", syncSettingsEditor);
     restoreRunPreset(Object.keys(presets));
