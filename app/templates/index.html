@@ -49,5 +49,9 @@
   <form action="/api/v1/notion/disconnect" method="post" data-notion-action="disconnect"><div class="dialog-body"><h2 id="disconnect-title">Notion 연결을 해제할까요?</h2><p class="confirm-copy" id="disconnect-description">연결을 해제하면 새 공고를 담을 수 없어요.<br>다시 연결하려면 토큰과 DB 정보를 입력해 주세요.</p><p class="retention-note">Notion에 저장한 공고와 기업 정보는 유지돼요.</p><p class="permission-note">서버를 재시작하면 .env 설정으로 다시 연결돼요.</p><p class="error" id="disconnect-error" role="alert" tabindex="-1" hidden></p></div>
   <div class="dialog-footer"><button class="secondary" type="button" data-close="disconnect-dialog">연결 유지</button><button class="danger" id="disconnect-confirm" type="submit">연결 해제</button></div>
 </form></dialog>{% endif %}
+<dialog id="trash-dialog" class="confirm-dialog" aria-labelledby="trash-title" aria-describedby="trash-copy">
+  <form method="dialog"><div class="dialog-body"><h2 id="trash-title">Notion에서 삭제할까요?</h2><p class="confirm-copy" id="trash-copy"></p></div>
+  <div class="dialog-footer"><button class="secondary" value="">취소</button><button class="danger" value="ok">삭제</button></div></form>
+</dialog>
 <div id="notion-feedback" class="toast" role="status" hidden></div>
 {% endblock %}

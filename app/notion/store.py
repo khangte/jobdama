@@ -329,6 +329,23 @@ class NotionStore:
         name, info = self.job_props["deadline"]
         await self.client.pages.update(page_id=page_id, properties={name: prop_value(info["type"], deadline)})
 
+    async def end_posting(self, page_id: str, deadline: str | None) -> None:
+        """지원 단계를 종료 옵션으로 바꾼다. deadline이 있으면 마감일 열도 같은 요청에서 고친다."""
+        name, info = self.job_props.get("stage") or (None, None)
+        options = info[info["type"]].get("options", []) if info else []
+        ended = next((o["name"] for o in options if "종료" in o["name"]), None)
+        if not ended:
+            raise NotionError("지원 단계 열에서 '종료' 옵션을 찾지 못함")
+        props = {name: prop_value(info["type"], ended)}
+        if deadline:
+            column, column_info = self.job_props["deadline"]
+            props[column] = prop_value(column_info["type"], deadline)
+        await self.client.pages.update(page_id=page_id, properties=props)
+
+    async def trash_posting(self, page_id: str) -> None:
+        """공고 페이지를 노션 휴지통으로 보낸다(30일 안에 복구 가능)."""
+        await self.client.pages.update(page_id=page_id, in_trash=True)
+
     # ------------------------------------------------------------ 기업
     async def find_or_create_company(self, name: str) -> str | None:
         """관심 기업 리스트 DB의 기업 페이지 ID. 기업 열이 relation이 아니면(기업명을 글자로 넣음) None."""

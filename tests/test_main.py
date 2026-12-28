@@ -639,6 +639,7 @@ EXPECTED_ROUTES = {
     ("POST", "/api/v1/collect", 202), ("POST", "/api/v1/collect/stop", 202), ("GET", "/api/v1/collect/last", 200),
     ("GET", "/api/v1/collect/settings", 200), ("PUT", "/api/v1/collect/settings", 200),
     ("POST", "/api/v1/jobs/{job_id}/deadline-check", 200), ("POST", "/api/v1/jobs/{job_id}/deadline", 200),
+    ("POST", "/api/v1/jobs/{job_id}/close", 200),
     ("GET", "/api/v1/collect/presets", 200), ("PUT", "/api/v1/collect/presets", 200), ("DELETE", "/api/v1/collect/presets/{name}", 200),
     ("POST", "/api/v1/deadlines/check", 202), ("GET", "/deadlines", 200),
 }

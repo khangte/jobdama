@@ -557,6 +557,13 @@ class DeadlineStore(FakeStore):
         self.current = deadline
 
 
+    async def end_posting(self, page_id, deadline):
+        self.writes.append(("end", page_id, deadline))
+
+    async def trash_posting(self, page_id):
+        self.writes.append(("trash", page_id))
+
+
 def saved_job():
     job = Job(input_url=CANON, normalized_url=CANON, status=JobStatus.SAVED, page_id="page-1")
     return job
@@ -626,6 +633,35 @@ async def test_update_deadline_rejects_stale_connection_or_value():
     with pytest.raises(DeadlineMismatch, match="연결이 바뀜"):
         await svc.update_deadline(job, later)
     assert store.writes == [] and svc.store.writes == []
+
+
+@pytest.mark.parametrize("action,write", [("end", ("end", "page-1", "2026-12-09")), ("trash", ("trash", "page-1"))])
+async def test_close_posting_writes_only_closed_and_once(action, write):
+    store = DeadlineStore(current="2026-12-31")
+    svc = JobService(PostingCollector(_posting(date(2026, 12, 9))), store)
+    job = saved_job()
+    with pytest.raises(DeadlineMismatch):  # 확인 전에는 쓰지 않는다
+        await svc.close_posting(job, action)
+    await svc.check_deadline(job)
+    store.current = "2026-12-30"  # 확인 뒤 Notion에서 고침
+    with pytest.raises(DeadlineMismatch, match="마감일이 바뀜"):
+        await svc.close_posting(job, action)
+    await svc.check_deadline(job)
+    assert (await svc.close_posting(job, action))["done"]
+    with pytest.raises(DeadlineMismatch):  # 두 번 처리하지 않는다
+        await svc.close_posting(job, action)
+    assert store.writes == [write]
+
+
+async def test_close_posting_gone_allows_only_trash():
+    store = DeadlineStore(current="2026-12-31")
+    svc = JobService(Collector(FakeFetcher(error="HTTP 404"), None), store)
+    job = saved_job()
+    assert (await svc.check_deadline(job))["gone"]
+    with pytest.raises(DeadlineMismatch):
+        await svc.close_posting(job, "end")
+    await svc.close_posting(job, "trash")
+    assert store.writes == [("trash", "page-1")]
 
 
 @pytest.mark.parametrize("http,browser", [

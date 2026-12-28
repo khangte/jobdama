@@ -91,6 +91,25 @@ async def test_deadline_read_and_update_touch_only_deadline():
     assert len(calls) == 2
 
 
+async def test_end_and_trash_posting():
+    calls = []
+
+    def handler(req: httpx.Request):
+        calls.append(json.loads(req.content))
+        return httpx.Response(200, json={"object": "page", "id": "p1"})
+
+    store = make_store(handler)
+    name, info = store.job_props["stage"]
+    store.job_props["stage"] = (name, {"type": "status", "status": {"options": [{"name": "지원 완료"}, {"name": "❌ 종료"}]}})
+    await store.end_posting("p1", "2026-12-09")
+    await store.trash_posting("p1")
+    assert calls == [{"properties": {name: {"status": {"name": "❌ 종료"}}, "마감일": {"date": {"start": "2026-12-09"}}}},
+                     {"in_trash": True}]
+    store.job_props["stage"] = (name, {"type": "status", "status": {"options": []}})
+    with pytest.raises(NotionError):
+        await store.end_posting("p1", None)
+
+
 async def test_find_by_url_filter():
     seen = {}
 

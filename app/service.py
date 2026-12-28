@@ -14,7 +14,7 @@ from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import date, datetime
-from typing import Protocol
+from typing import Literal, Protocol
 
 from app.collection.collector import Collector
 from app.collection.fetcher import FetchError, PostingGone
@@ -42,6 +42,8 @@ class Store(Protocol):
     async def find_by_title(self, p: Posting, company_page_id: str | None) -> dict | None: ...
     async def read_deadline(self, page_id: str) -> tuple[str, str | None] | None: ...
     async def update_deadline(self, page_id: str, deadline: str) -> None: ...
+    async def end_posting(self, page_id: str, deadline: str | None) -> None: ...
+    async def trash_posting(self, page_id: str) -> None: ...
 
 
 def deadline_state(p: Posting, today: date) -> str:
@@ -168,6 +170,33 @@ class JobService:
                 raise DeadlineMismatch("확인한 뒤 Notion 마감일이 바뀜: 다시 확인")
             await store.update_deadline(job.page_id, deadline)
             job.deadline_check = {**check, "notion_deadline": deadline, "changed": False, "note": "Notion 마감일을 고침"}
+        return job.deadline_check
+
+    async def close_posting(self, job: Job, action: Literal["end", "trash"]) -> dict:
+        """마감으로 확인한 공고를 종료 처리(end)하거나 노션 휴지통으로 보낸다(trash). 원문이 없는 공고는 trash만 된다.
+
+        확인 뒤 연결이 바뀌었거나 노션 마감일·열이 비교할 때와 다르면 쓰지 않고 DeadlineMismatch.
+        """
+        async with self._deadline_locks.setdefault(job.id, asyncio.Lock()):
+            check = job.deadline_check
+            gone = bool(check) and check["gone"] and action == "trash"
+            if not check or check.get("done") or not (check["state"] == "closed" or gone):
+                raise DeadlineMismatch("마감으로 확인한 공고가 아님: 먼저 다시 확인")
+            store = self.store
+            if store is not job.deadline_store:
+                raise DeadlineMismatch("확인한 뒤 Notion 연결이 바뀜: 다시 확인")
+            # 원문이 없는 공고는 확인 때 노션 마감일을 읽지 않아 비교할 값이 없다
+            if not gone and await store.read_deadline(job.page_id) != ((check["prop"], check["notion_deadline"]) if check["prop"] else None):
+                raise DeadlineMismatch("확인한 뒤 Notion 마감일이 바뀜: 다시 확인")
+            if action == "trash":
+                await store.trash_posting(job.page_id)
+                job.notion_url = None
+                job.deadline_check = {**check, "changed": False, "note": "", "done": "Notion에서 삭제함 (휴지통에서 30일 안에 복구 가능)"}
+            else:
+                deadline = check["deadline"] if check["changed"] else None
+                await store.end_posting(job.page_id, deadline)
+                job.deadline_check = {**check, "notion_deadline": deadline or check["notion_deadline"], "changed": False,
+                                      "note": "", "done": "지원 단계를 종료로 바꿈"}
         return job.deadline_check
 
     def recent(self, limit: int) -> list[Job]:

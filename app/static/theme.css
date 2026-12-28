@@ -288,7 +288,10 @@ dialog::backdrop{background:rgba(18,26,51,.36);backdrop-filter:none}
 .deadline-actions{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
 .deadline-check{padding:0;border:0;background:none;font:inherit;font-size:12px;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .deadline-update{padding:6px 12px;border:1px solid var(--st-partial);border-radius:8px;background:#fff;font:inherit;font-size:12px;font-weight:600;color:var(--st-partial);cursor:pointer}
-.deadline-check:disabled,.deadline-update:disabled{opacity:.55;cursor:wait}.deadline-error{color:var(--st-failed)}
+.deadline-end,.deadline-trash{padding:6px 12px;border:1px solid var(--rule);border-radius:8px;background:#fff;font:inherit;font-size:12px;font-weight:600;color:var(--ink);cursor:pointer}
+.deadline-trash{border-color:var(--st-failed);color:var(--st-failed)}.deadline-done{font-weight:600;color:var(--ink)}
+.deadline-result.closed~.deadline-actions .deadline-update{display:none}
+.deadline-check:disabled,.deadline-update:disabled,.deadline-end:disabled,.deadline-trash:disabled{opacity:.55;cursor:wait}.deadline-error{color:var(--st-failed)}
 /* 진행 중 공고 마감 확인: 제목 오른쪽에 실행 버튼, 아래에 진행과 결과 글, 마감됐거나 마감일이 바뀌었거나 원문이 없는 공고 목록 */
 .deadline-sweep .results-heading{align-items:center}
 .deadline-sweep .secondary{min-height:36px;padding-top:0;padding-bottom:0;font-size:13px}.deadline-sweep .secondary:disabled{opacity:.55;cursor:not-allowed}

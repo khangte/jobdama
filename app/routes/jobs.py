@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from datetime import date
+from typing import Literal
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel
 
 from app.collect_runner import AlreadyRunning, NotionNotReady
-from app.notion.errors import describe_error
+from app.notion.errors import NotionError, describe_error
 from app.routes.career_site_directory import CAREER_SITES
 from app.routes.deps import ServiceDep, StateDep, SweeperDep, foreign_origin, templates
 from app.service import DeadlineMismatch
@@ -59,6 +60,12 @@ class DeadlineIn(BaseModel):
     deadline: date
 
 
+class CloseIn(BaseModel):
+    """마감한 공고 처리 요청 본문."""
+
+    action: Literal["end", "trash"]
+
+
 def _saved_job(service, sweeper, job_id: str):
     """마감 확인 대상 작업(접수한 공고나 일괄 확인한 공고), 아니면 오류 응답."""
     job = service.jobs.get(job_id) or (sweeper and sweeper.find(job_id))
@@ -95,6 +102,24 @@ async def update_deadline(request: Request, job_id: str, body: DeadlineIn, servi
         return JSONResponse({"problems": [str(e)]}, status_code=409)
     except Exception as e:
         return JSONResponse({"problems": [f"Notion 마감일을 고치지 못함 ({describe_error(e)})"]}, status_code=502)
+
+
+@api.post("/jobs/{job_id}/close")
+async def close_posting(request: Request, job_id: str, body: CloseIn, service: ServiceDep, sweeper: SweeperDep):
+    """마감으로 확인한 공고를 종료 처리하거나 노션 휴지통으로 보낸다."""
+    if denied := foreign_origin(request):
+        return denied
+    job, error = _saved_job(service, sweeper, job_id)
+    if error:
+        return error
+    try:
+        return await service.close_posting(job, body.action)
+    except DeadlineMismatch as e:
+        return JSONResponse({"problems": [str(e)]}, status_code=409)
+    except NotionError as e:
+        return JSONResponse({"problems": [str(e)]}, status_code=502)
+    except Exception as e:
+        return JSONResponse({"problems": [f"Notion 공고를 처리하지 못함 ({describe_error(e)})"]}, status_code=502)
 
 
 @api.post("/deadlines/check", status_code=202)
