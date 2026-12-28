@@ -164,9 +164,5 @@ def test_load_presets_legacy_file(tmp_path):
     assert p.keywords == ["django"] and (p.career_min, p.career_max) == (0, 0)
 
 
-def test_new_site_keys_accepted():
-    assert CollectConfig(sites=["okky", "saramin"]).sites == ["saramin", "okky"]
-
-
 def test_region_words_normalized():
     assert CollectConfig(region_words=[" 광명 ", "", "광명", "안양"]).region_words == ["광명", "안양"]

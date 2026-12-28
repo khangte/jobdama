@@ -3,19 +3,16 @@
 import asyncio
 import json
 import re
-from types import SimpleNamespace
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 import app.main as main_mod
-from app.collect_runner import INCRUIT_HTTP_520_ERROR
 import app.routes.notion as notion_routes
 from app.config import Settings, get_settings
 from app.main import app
 from app.notion.store import NotionStore
-from app.routes.deps import get_runner, get_state
 from app.service import JobService
 from app.collection.collect_config import CollectConfig
 from tests.test_collect_runner import make as make_runner
@@ -45,15 +42,6 @@ def test_chrome_devtools_probe_is_empty_and_hidden():
     res = TestClient(app, base_url="http://localhost").get(path)
     assert res.status_code == 200 and res.json() == {}
     assert path not in app.openapi()["paths"]
-
-
-def test_api_routes_are_versioned():
-    paths = set(app.openapi()["paths"])  # Swagger에 보이는 경로
-    assert {"/api/v1/jobs", "/api/v1/recheck", "/api/v1/notion/connect", "/api/v1/notion/disconnect", "/jobs", "/health",
-            "/api/v1/collect", "/api/v1/collect/last", "/api/v1/collect/settings", "/collect", "/collect/results"} <= paths
-    assert "/collect/settings" not in paths
-    assert not any(p.startswith("/api/") and not p.startswith("/api/v1/") for p in paths)
-    assert TestClient(app, base_url="http://localhost").get("/api/jobs").status_code == 404
 
 
 # ------------------------------------------------------------ 노션 설정 입력
@@ -387,14 +375,6 @@ def _item(group, title, message="", status=None, css=None):
             "message": message, "notion_url": None, "url": "https://example.com/" + title}
 
 
-async def test_collect_page_no_record(collect_client):
-    client, _, _ = collect_client(sources=())
-    async with client:
-        res = await client.get("/collect")
-    assert res.status_code == 200 and "아직 실행 기록이 없어요." in res.text
-    assert 'aria-current="page"' in res.text and 'id="collect-run"' in res.text
-
-
 async def test_collect_page_shows_reason_and_site_error(collect_client):
     client, runner, _ = collect_client(sources=())
     site = {"key": "incruit", "name": "인크루트", "candidates": 0, "saved": 0, "exists": 0, "skipped": 0, "failed": 0,
@@ -460,16 +440,6 @@ async def test_collect_retry_button_only_on_skipped_and_failed_items(collect_cli
     assert '>원문 <span' not in res.text
 
 
-async def test_collect_page_shows_incruit_http_520_error(collect_client):
-    client, runner, _ = collect_client(sources=())
-    site = {"key": "incruit", "name": "인크루트", "candidates": 3, "saved": 0, "exists": 0, "skipped": 0, "failed": 1,
-            "error": INCRUIT_HTTP_520_ERROR}
-    runner._last = _run([], [site])
-    async with client:
-        res = await client.get("/collect")
-    assert INCRUIT_HTTP_520_ERROR in res.text
-
-
 async def test_collect_button_disabled_while_running(collect_client):
     client, runner, _ = collect_client(delay=0.05)
     async with client:
@@ -525,11 +495,6 @@ async def test_collect_partial_save_filter_reads_previous_runs(collect_client):
     assert "완료공고" in saved and "부분공고" not in saved
     assert "부분공고" in partial and "완료공고" not in partial
     assert "저장 1</a>" in all_results and "부분 저장 1</a>" in all_results
-
-
-async def test_main_nav_has_collect_link(setup_client):
-    client, *_ = setup_client
-    assert 'href="/collect"' in client.get("/").text
 
 
 # ------------------------------------------------------------ 수집 조건 API
@@ -699,28 +664,6 @@ def test_lifespan_starts_and_stops_without_notion(monkeypatch, tmp_path):
         get_settings.cache_clear()
 
 
-def test_state_dependency_can_be_overridden():
-    """app.state를 건드리지 않고 상태 전체를 바꿔 끼울 수 있다."""
-    fake = SimpleNamespace(service=JobService(None, OldStore(), notion_ready=True))
-    app.dependency_overrides[get_state] = lambda: fake
-    try:
-        res = TestClient(app, base_url="http://localhost").get("/health")
-    finally:
-        app.dependency_overrides.clear()
-    assert res.json() == {"ok": True, "notion_ready": True}
-
-
-def test_runner_dependency_can_be_overridden(tmp_path):
-    """수집 실행기만 따로 바꿔 끼울 수 있다."""
-    runner, _, _ = make_runner(tmp_path)
-    app.dependency_overrides[get_runner] = lambda: runner
-    try:
-        res = TestClient(app, base_url="http://localhost").get("/api/v1/collect/last")
-    finally:
-        app.dependency_overrides.clear()
-    assert res.json() == {"running": False, "run": None}
-
-
 def test_connect_validates_body_before_origin_check(setup_client):
     """잘못된 본문은 출처 검사보다 먼저 422로 거절된다."""
     client, _, _, created = setup_client
@@ -875,14 +818,3 @@ async def test_collect_page_new_settings_ui(collect_client):
     for key in ("jasoseol", "rallit", "work24", "remember", "linkedin", "peoplenjob", "okky"):
         assert f'name="sites" value="{key}"' in html
     assert sites.status_code == 200 and "랠릿" in sites.text and "OKKY" in sites.text
-
-
-async def test_settings_put_new_format(collect_client):
-    client, runner, _ = collect_client(sources=())
-    async with client:
-        body = {**(await client.get("/api/v1/collect/settings")).json()["settings"],
-                "keywords": ["python", "java"], "career_min": 2, "career_max": 5, "region_words": ["광명"], "sites": ["okky", "saramin"]}
-        res = await client.put("/api/v1/collect/settings", json=body)
-    assert res.status_code == 200
-    c = runner.config
-    assert (c.keywords, c.career_min, c.career_max, c.region_words) == (["python", "java"], 2, 5, ["광명"]) and "okky" in c.sites

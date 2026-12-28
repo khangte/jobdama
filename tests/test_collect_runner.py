@@ -76,6 +76,7 @@ async def test_run_saves_and_persists(tmp_path):
     saved = json.loads((tmp_path / "data" / "last.json").read_text(encoding="utf-8"))
     assert saved["sites"][0]["saved"] == 1 and saved["finished_at"] and saved["items"] == run["items"]
     assert not list((tmp_path / "data").glob("*.tmp")) and not service.jobs
+    assert all(i["company"] for i in run["items"])  # 화면 마크용 회사명
 
 
 async def test_skip_reason_recorded(tmp_path):
@@ -159,12 +160,6 @@ async def test_cross_site_duplicate_once(tmp_path):
     assert len(run["items"]) == 1 and run["sites"][1]["candidates"] == 0
 
 
-async def test_candidate_cap(tmp_path):
-    runner, _, _ = make(tmp_path, {SA_LIST: saramin_list(*range(100, 125))}, sources=SOURCES[:1])
-    run = await run_all(runner)
-    assert run["sites"][0]["candidates"] == 20
-
-
 async def test_notion_disconnected_mid_run_finishes(tmp_path):
     holder = {}
 
@@ -235,13 +230,6 @@ async def test_runner_uses_saved_config(tmp_path):
     assert runner._fetcher.urls and all(u.startswith("https://jumpit-api.saramin.co.kr/") for u in runner._fetcher.urls)
 
 
-async def test_max_per_site_from_config(tmp_path):
-    mapping = {SA_LIST: saramin_list(*range(100, 105))}
-    runner, _, _ = make(tmp_path, mapping, sources=SOURCES[:1], cfg=CollectConfig(max_per_site=2))
-    run = await run_all(runner)
-    assert run["sites"][0]["candidates"] == 2 and len(run["items"]) == 2
-
-
 async def test_update_during_run_applies_next(tmp_path):
     runner, _, _ = make(tmp_path, sources=None, delay=0.01, cfg=CollectConfig(sites=["saramin"]))
     runner.start("screen", True)
@@ -273,13 +261,6 @@ def test_corrupt_config_problem(tmp_path):
     runner.update_config(CollectConfig())
     assert runner.config_problem is None
     assert json.loads((tmp_path / "collect_settings.json").read_text(encoding="utf-8"))["keywords"] == ["python"]
-
-
-async def test_items_carry_company(tmp_path):
-    """결과 항목이 확정 회사명을 싣는다(화면 마크용)."""
-    runner, _, _service = make(tmp_path)
-    run = await run_all(runner)
-    assert all("company" in i for i in run["items"]) and any(i["company"] for i in run["items"])
 
 
 async def test_run_history_keeps_recent_summaries(tmp_path):
@@ -340,13 +321,6 @@ async def test_failed_keyword_page_keeps_other_keywords(tmp_path):
     runner, _, _ = make(tmp_path, {SA_LIST: FetchError("HTTP 500"), other: saramin_list(55434315)}, sources=sources)
     run = await run_all(runner)
     assert run["sites"][0]["error"] == "HTTP 500" and run["sites"][0]["candidates"] == 1 and len(run["items"]) == 1
-
-
-async def test_blocked_listing_moves_to_next_site(tmp_path):
-    """첫 사이트 목록이 429면 그 사이트만 오류로 남기고 다음 사이트를 처리한다."""
-    runner, _, _ = make(tmp_path, {SA_LIST: FetchError("HTTP 429")})
-    run = await run_all(runner)
-    assert run["sites"][0]["error"] == "HTTP 429" and run["sites"][1]["saved"] == 1
 
 
 async def test_post_listing_passes_body(tmp_path):

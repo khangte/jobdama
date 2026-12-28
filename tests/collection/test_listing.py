@@ -6,32 +6,23 @@ from urllib.parse import quote_plus
 import pytest
 
 from app.collection.collect_config import CollectConfig
-from app.collection.listing import SITE_PARAMS, build_sources, extract_links
+from app.collection.listing import build_sources, extract_links
 from app.collection.urls import normalize
 from tests.helpers import load
 
 FIXTURES = [("saramin", "listing_saramin.html"), ("jobkorea", "listing_jobkorea.html"),
             ("incruit", "listing_incruit_job.html"), ("wanted", "listing_wanted.json"),
-            ("jumpit", "listing_jumpit.json")]
-# 자소설닷컴 픽스처는 합성이다: 실제 응답(calendar_list.json)에서 id·title·name·end_time만 남겨 줄였다
-NEW_FIXTURES = [("jasoseol", "listing_jasoseol.json"), ("rallit", "listing_rallit.json"), ("work24", "listing_work24.html"),
-                ("remember", "listing_remember.json"), ("linkedin", "listing_linkedin.html"),
-                ("peoplenjob", "listing_peoplenjob.html"), ("okky", "listing_okky.html")]
+            ("jumpit", "listing_jumpit.json"),
+            # 자소설닷컴 픽스처는 합성이다: 실제 응답(calendar_list.json)에서 id·title·name·end_time만 남겨 줄였다
+            ("jasoseol", "listing_jasoseol.json"), ("rallit", "listing_rallit.json"), ("work24", "listing_work24.html"),
+            ("remember", "listing_remember.json"), ("linkedin", "listing_linkedin.html"),
+            ("peoplenjob", "listing_peoplenjob.html"), ("okky", "listing_okky.html")]
 
 
 @pytest.mark.parametrize("key, name", FIXTURES)
 def test_extract_from_real_fixtures(key, name):
     links = extract_links(key, load(name))
     assert len(links) >= 3 and len(set(links)) == len(links)
-    for u in links:
-        n = normalize(u)
-        assert n.url == u and n.site.key == key
-
-
-@pytest.mark.parametrize("key, name", NEW_FIXTURES)
-def test_extract_new_site_fixtures(key, name):
-    links = extract_links(key, load(name))
-    assert len(links) >= 1 and len(set(links)) == len(links)
     for u in links:
         n = normalize(u)
         assert n.url == u and n.site.key == key
@@ -50,12 +41,6 @@ def test_wanted_career_range_filter():
     assert len(extract_links("wanted", body)) == 3  # 최대가 None이면 거르지 않는다
 
 
-@pytest.mark.parametrize("body", ["not json", '{"nope": 1}', '{"data": [1]}'])
-def test_wanted_broken_json_is_value_error(body):
-    with pytest.raises(ValueError):
-        extract_links("wanted", body)
-
-
 def test_extract_incruit_job():
     links = extract_links("incruit", load("listing_incruit_job.html"))
     assert len(links) == 6 and len(set(links)) == 6
@@ -68,12 +53,6 @@ def test_extract_jumpit():
     assert len(extract_links("jumpit", body)) == 5
     assert extract_links("jumpit", body, career=(0, 0)) == ["https://jumpit.saramin.co.kr/position/55330482"]
     assert len(extract_links("jumpit", body, career=(0, 2))) == 3  # minCareer 0·2·1
-
-
-@pytest.mark.parametrize("body", ["not json", '{"result": {}}', '{"result": {"positions": [1]}}'])
-def test_jumpit_broken_json_is_value_error(body):
-    with pytest.raises(ValueError, match="점핏 목록 형식 오류|Expecting"):
-        extract_links("jumpit", body)
 
 
 def urls(**kw) -> dict[str, tuple[str, ...]]:
@@ -138,10 +117,6 @@ def test_sites_subset_order():
     assert sources[1].site.hosts == ("jumpit-api.saramin.co.kr",)
 
 
-def test_site_params_example():
-    assert SITE_PARAMS["jumpit"]["job"]["app"] == [("jobCategory", "4"), ("jobCategory", "16"), ("jobCategory", "18")]
-
-
 def test_catch_url_and_extract():
     """캐치 목록 주소 조립과 RecruitID → 상세 URL 변환·중복 제거를 확인한다."""
     assert urls()["catch"] == (("https://www.catch.co.kr/api/v1.0/recruit/information/getRecruitList"
@@ -150,13 +125,6 @@ def test_catch_url_and_extract():
     links = extract_links("catch", body)
     assert links == [f"https://www.catch.co.kr/NCS/RecruitInfoDetails/{i}" for i in (575584, 578557)]
     assert normalize(links[0]).url == links[0]
-
-
-@pytest.mark.parametrize("body", ["null", "not json", '{"recruitData": [1]}', '{"recruitData": [{"RecruitID": "x"}]}'])
-def test_catch_broken_is_value_error(body):
-    """캐치 목록 응답이 null·깨진 JSON·잘못된 행이면 ValueError를 낸다."""
-    with pytest.raises(ValueError):
-        extract_links("catch", body)
 
 
 def test_career_range_params():
@@ -210,13 +178,12 @@ def test_jasoseol_single_request_for_many_keywords():
     assert len(extract_links("jasoseol", body, keyword="LIG\n")) == 5  # 빈 검색어가 섞이면 전부
 
 
-def test_jasoseol_keyword_filter():
-    body = load("listing_jasoseol.json")
-    assert len(extract_links("jasoseol", body)) == 5
-    assert extract_links("jasoseol", body, keyword="LIG") == ["https://jasoseol.com/recruit/105604"]
-
-
-@pytest.mark.parametrize("key", ["jasoseol", "rallit", "remember", "okky"])
-def test_new_site_broken_is_value_error(key):
+@pytest.mark.parametrize("key, body", [
+    *((key, "not json") for key in ("wanted", "jumpit", "catch", "jasoseol", "rallit", "remember", "okky")),
+    ("wanted", '{"nope": 1}'), ("wanted", '{"data": [1]}'),
+    ("jumpit", '{"result": {}}'), ("jumpit", '{"result": {"positions": [1]}}'),
+    ("catch", "null"), ("catch", '{"recruitData": [1]}'), ("catch", '{"recruitData": [{"RecruitID": "x"}]}'),
+])
+def test_broken_listing_is_value_error(key, body):
     with pytest.raises(ValueError):
-        extract_links(key, "not json")
+        extract_links(key, body)

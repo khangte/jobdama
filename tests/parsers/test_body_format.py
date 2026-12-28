@@ -20,6 +20,7 @@ def test_body_outline_order():
     assert [s.split(":")[0] for s in summary] == [
         "기업", "출처", "근무지", "경력 조건", "고용 형태", "학력", "연봉/급여", "마감일", "직무적합성 근거", "수집일"]
     assert f"학력: {NOT_FOUND_TEXT}" in summary
+    assert [text(b) for b in blocks].count(NOT_FOUND_TEXT) == 6  # 내용이 없는 본문 구간마다 하나
 
 
 def test_extra_section_headings():

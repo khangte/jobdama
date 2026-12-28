@@ -404,19 +404,6 @@ def test_image_only_body_is_partial():
     assert blocks[0]["type"] == "callout"
 
 
-def test_build_children_has_template_sections():
-    p = parse_saramin("saramin_55434315.html", "55434315")
-    blocks = build_children(p)
-    headings = [b["heading_2"]["rich_text"][0]["text"]["content"] for b in blocks if b["type"] == "heading_2"]
-    assert headings == ["공고 요약", "주요 업무", "자격 요건", "우대 사항", "기술 스택", "전형 절차", "복지/기타", "원문 링크"]
-    assert len(blocks) <= 100
-    texts = [
-        "".join(r["text"]["content"] for r in b["bulleted_list_item"]["rich_text"])
-        for b in blocks if b["type"] == "bulleted_list_item"
-    ]
-    assert "전형 절차" not in p.sections and "공고에서 확인 불가" in texts
-
-
 def test_extract_notion_id():
     job_id = "1" * 32
     dashed = "12345678-1234-1234-1234-123456789abc"

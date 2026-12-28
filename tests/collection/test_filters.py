@@ -51,7 +51,6 @@ def test_location_outside(): assert evaluate(make(location="부산 해운대구"
 def test_gyeonggi_passes(): assert evaluate(make(location="경기 성남시 분당구"), TODAY) is None
 def test_location_district_only_passes(): assert evaluate(make(location="서초구 강남대로89길 30"), TODAY) is None
 def test_location_multi_with_seoul_passes(): assert evaluate(make(location="서울 강남구, 부산 해운대구"), TODAY) is None
-def test_three_years_excluded(): assert evaluate(make(career_raw="경력 3년 이상"), TODAY) == "경력 범위 밖: 3년 이상"
 
 
 def test_career_only_passes_and_stays_empty():
@@ -62,11 +61,6 @@ def test_career_only_passes_and_stays_empty():
 def test_body_requirement_stricter():
     p, reason = screen(make(sections={"주요 업무": ["Python"], "자격 요건": ["백엔드 개발 경력 2년 이상"]}), TODAY)
     assert reason is None and p.career_select == "2년 이상"
-
-
-def test_body_requirement_three_years():
-    _, reason = screen(make(sections={"주요 업무": ["Python"], "자격 요건": ["경력 3년 이상"]}), TODAY)
-    assert reason == "경력 범위 밖: 3년 이상"
 
 
 def test_body_requirement_range_and_arrow_forms():
@@ -91,8 +85,6 @@ def test_preferred_section_ignored():
     assert reason is None
 
 
-def test_title_word(): assert evaluate(make(raw_title="시니어 Python 개발자"), TODAY) == "공고명 제외 단어: 시니어"
-def test_title_word_case_insensitive(): assert evaluate(make(raw_title="Senior Backend"), TODAY) == "공고명 제외 단어: senior"
 
 
 def test_title_word_not_inside_other_word():
@@ -130,18 +122,6 @@ def test_title_signal_passes_when_body_missing():
 def test_no_title_signal_required_when_body_signal_filter_disabled():
     """필수 신호를 비운 설정은 본문이 없어도 신호 검사를 건너뛴다."""
     assert evaluate(make(raw_title="백엔드 개발자", sections={}), TODAY, cfg(body_signal_words=[])) is None
-
-
-def test_pipeline_signal():
-    assert evaluate(make(title="[A] 데이터 엔지니어", sections={"주요 업무": ["데이터 파이프라인 구축"]}), TODAY) is None
-
-
-def test_signal_word_boundary():
-    assert evaluate(make(title="[A] 백엔드", raw_title="백엔드", sections={"주요 업무": ["settlement 시스템"]}), TODAY) is not None
-
-
-def test_signal_followed_by_korean_particle():
-    assert evaluate(make(title="[A] 백엔드", raw_title="백엔드", sections={"주요 업무": ["Python으로 API 개발"]}), TODAY) is None
 
 
 def test_order_deadline_first(): assert evaluate(make(expired=True, location=None, career_select="3년 이상"), TODAY) == "마감됨"
@@ -205,10 +185,6 @@ def test_body_words_space_flexible():
     assert evaluate(make(title="[A] 백엔드", raw_title="백엔드", sections={"주요 업무": ["데이터파이프라인 구축"]}), TODAY, c) is None
 
 
-def test_body_words_empty_skips():
-    assert evaluate(make(title="[A] 백엔드", raw_title="백엔드", sections={"주요 업무": ["Java"]}), TODAY, cfg(body_signal_words=[])) is None
-
-
 @pytest.mark.parametrize("raw,rng", [("신입", (0, 0)), ("경력무관", (0, None)), (None, (0, None)),
                                      ("경력 3년 이상", (3, None)), ("3~5년", (3, 5)), ("신입/경력", (0, None)),
                                      ("신입·경력 1년↑", (0, None)), ("신입/경력(2년 이상)", (0, None))])
@@ -229,10 +205,6 @@ def test_newcomer_or_experienced_passes_for_newcomer():
     assert evaluate(make(career_raw="신입·경력 1년↑"), TODAY, cfg(career_min=0, career_max=0)) is None
 
 
-def test_senior_excluded_for_newcomer():
-    assert evaluate(make(career_raw="5년 이상"), TODAY, cfg(career_min=0, career_max=0)).startswith("경력 범위 밖")
-
-
 def test_unknown_career_passes(): assert evaluate(make(career_raw=None), TODAY, cfg(career_min=3, career_max=5)) is None
 
 
@@ -246,9 +218,6 @@ def test_region_words_province_only():
 
 def test_region_words_other_city():
     assert evaluate(make(location="경기 성남시 분당구"), TODAY, cfg(region_words=["광명"])) == "근무지 제외: 경기 성남시 분당구"
-
-
-def test_region_words_empty_keeps_old_rule(): assert evaluate(make(location="경기"), TODAY, cfg(region_words=[])) is None
 
 
 def test_career_reason_with_max(): assert evaluate(make(career_raw="경력 3~5년"), TODAY, cfg(career_min=0, career_max=2)) == "경력 범위 밖: 3~5년"

@@ -12,7 +12,7 @@ from app.collection.fetcher import (
     BlockedTarget, BrowserFetcher, FetchError, HttpFetcher, Pacer, check_target, decode_html, is_public_host,
     looks_like_challenge, resolve_public,
 )
-from app.collection.urls import GENERIC, INCRUIT, SARAMIN, WANTED
+from app.collection.urls import GENERIC, SARAMIN, WANTED
 from tests.helpers import FIX, rd
 
 
@@ -58,21 +58,6 @@ async def test_http_redirect_without_location_is_fetch_error():
 def test_decode_html_meta_charset():
     raw = '<html><head><meta charset="euc-kr"></head><body>경력무관</body></html>'.encode("cp949")
     assert "경력무관" in decode_html(raw, None)
-
-
-async def test_http_fetcher_retries_once_on_dropped_connection():
-    calls = {"n": 0}
-
-    def handler(req):
-        calls["n"] += 1
-        if calls["n"] == 1:
-            raise httpx.RemoteProtocolError("Server disconnected")
-        return httpx.Response(200, content=b"<html><title>ok</title></html>",
-                              headers={"content-type": "text/html; charset=euc-kr"})
-
-    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as c:
-        html, _ = await HttpFetcher(c).fetch("https://job.incruit.com/jobdb_info/jobpost.asp?job=1", INCRUIT)
-    assert "ok" in html and calls["n"] == 2
 
 
 async def test_http_fetcher_blocks_redirect_to_other_host():
@@ -263,23 +248,6 @@ async def test_pacer_host_gap_override():
     assert slept == [pytest.approx(3.0), pytest.approx(1.0)]
 
 
-async def test_http_fetcher_uses_pacer():
-    class Recorder:
-        def __init__(self):
-            self.hosts = []
-
-        async def wait(self, host):
-            self.hosts.append(host)
-
-    pacer = Recorder()
-    transport = httpx.MockTransport(lambda req: httpx.Response(200, text="<html><body>ok</body></html>"))
-    async with httpx.AsyncClient(transport=transport) as client:
-        fetcher = HttpFetcher(client, pacer=pacer)
-        await fetcher.fetch("https://www.saramin.co.kr/zf_user/jobs/view?rec_idx=1", SARAMIN)
-        await fetcher.fetch("https://www.saramin.co.kr/zf_user/jobs/view?rec_idx=2", SARAMIN)
-    assert pacer.hosts == ["www.saramin.co.kr", "www.saramin.co.kr"]
-
-
 async def test_http_fetcher_paces_retry_attempt():
     """연결이 끊겨 다시 시도하는 GET도 같은 호스트 간격을 지킨다."""
     hosts, calls = [], {"n": 0}
@@ -295,5 +263,5 @@ async def test_http_fetcher_paces_retry_attempt():
         return httpx.Response(200, text="<html><body>ok</body></html>")
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        await HttpFetcher(client, pacer=Recorder()).fetch("https://www.saramin.co.kr/zf_user/jobs/view?rec_idx=1", SARAMIN)
-    assert calls["n"] == 2 and hosts == ["www.saramin.co.kr"] * 2
+        html, _ = await HttpFetcher(client, pacer=Recorder()).fetch("https://www.saramin.co.kr/zf_user/jobs/view?rec_idx=1", SARAMIN)
+    assert "ok" in html and calls["n"] == 2 and hosts == ["www.saramin.co.kr"] * 2

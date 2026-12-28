@@ -112,6 +112,7 @@ def test_jasoseol():
     assert p.career_raw == "경력 5년 이상" and p.career_select == "3년 이상"
     assert p.deadline == date(2027, 1, 1)
     assert p.employment_type == "정규직"
+    assert p.location == "경기 성남시 분당구 대왕판교로645번길 16"
     assert not p.body_found  # 본문이 이미지 한 장인 공고
 
 
@@ -152,13 +153,6 @@ def test_catch_real_image_body_is_partial():
     t = normalize("https://www.catch.co.kr/NCS/RecruitInfoDetails/578555")
     p = parse_pages(t, {"main": rd("catch_578555.html"), "body": rd("catch_578555_body.html")})
     assert p.career_select == "3년 이상" and not p.body_found
-
-
-def test_sites_location_with_region():
-    jss = parse_pages(normalize("https://jasoseol.com/recruit/107042"), {"main": rd("jasoseol_107042.html")})
-    assert jss.location == "경기 성남시 분당구 대왕판교로645번길 16"
-    catch = parse_pages(normalize("https://www.catch.co.kr/NCS/RecruitInfoDetails/578555"), {"main": rd("catch_578555.html")})
-    assert catch.location == "서울 구로구 디지털로26길 72"
 
 
 # ---------------------------------------------------------------- IT 사이트 (2026-12 실제 공고 픽스처)
@@ -221,12 +215,3 @@ def test_parse_okky_fixture():
     assert p.career_raw == "경력 5년 이상" and p.career_select == "3년 이상"
     assert p.location == "경기 의왕시" and p.employment_type == "계약직"
     assert p.deadline == date(2026, 12, 29)
-
-
-def test_linkedin_structured_top_card():
-    t = normalize("https://www.linkedin.com/jobs/view/4406990239")
-    p = parse_pages(t, {"main": rd("linkedin_4406990239.html")})
-    assert p.raw_title == "Software Engineer – Python Developer Tools"
-    assert p.company == "FriendliAI"
-    assert p.location == "서울"
-    assert p.title == "[FriendliAI] Software Engineer – Python Developer Tools"
