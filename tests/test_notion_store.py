@@ -646,12 +646,14 @@ async def test_stored_urls_normalized_and_skip_ended():
 
 
 async def test_active_postings_reads_all_pages_without_writing():
-    """종료와 URL 없는 페이지를 빼고 모든 쪽을 읽으며, 조회 요청만 보낸다. URL은 저장된 그대로다."""
+    """종료, 불합격, URL 없는 페이지를 빼고 모든 쪽을 읽으며, 조회 요청만 보낸다. URL은 저장된 그대로다."""
     calls = []
     raw = "https://www.saramin.co.kr/zf_user/jobs/relay/view?rec_idx=1&utm=x"
     ended = job_page("p2", "끝난 공고", "https://www.saramin.co.kr/zf_user/jobs/view?rec_idx=2")
     ended["properties"]["지원 단계"] = {"type": "status", "status": {"name": "⏹️ 종료"}}
-    pages = {None: [job_page("p1", "공고", raw), ended, job_page("p3", "URL 없음", None)],
+    failed = job_page("p5", "떨어진 공고", "https://example.com/jobs/5")
+    failed["properties"]["지원 단계"] = {"type": "status", "status": {"name": "❌ 불합격"}}
+    pages = {None: [job_page("p1", "공고", raw), ended, failed, job_page("p3", "URL 없음", None)],
              "c2": [job_page("p4", "둘째 쪽", "https://example.com/jobs/4")]}
 
     def handler(req: httpx.Request):

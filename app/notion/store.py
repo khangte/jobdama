@@ -43,6 +43,14 @@ def extract_notion_id(link: str) -> str:
     return ids[-1].replace("-", "")
 
 
+def _stage_name(job_props: dict, page: dict) -> str:
+    """지원 단계 열의 옵션 이름. 열이 없거나 비어 있으면 빈 문자열."""
+    if "stage" not in job_props:
+        return ""
+    prop = page.get("properties", {}).get(job_props["stage"][0]) or {}
+    return (prop.get(prop.get("type")) or {}).get("name") or ""
+
+
 class NotionStore:
     """노션 DB를 읽고 쓰는 저장소."""
     def __init__(self, settings: Settings, client: AsyncClient | None = None):
@@ -136,10 +144,7 @@ class NotionStore:
 
     def is_ended(self, page: dict) -> bool:
         """지원 단계 열의 값이 종료인지."""
-        if "stage" not in self.job_props:
-            return False
-        prop = page.get("properties", {}).get(self.job_props["stage"][0]) or {}
-        return "종료" in ((prop.get(prop.get("type")) or {}).get("name") or "")
+        return "종료" in _stage_name(self.job_props, page)
 
     async def _find_by_url(self, target: NormalizedURL) -> dict | None:
         """같은 공고 URL 페이지를 조회한다(find_by_url의 본체)."""
@@ -174,12 +179,13 @@ class NotionStore:
         return out
 
     async def active_postings(self) -> list[tuple[str, str, str | None, str]]:
-        """종료가 아니고 공고 URL이 있는 페이지의 (페이지 ID, 저장된 URL, 공고명, 노션 링크). 쓰지 않는다."""
+        """마감을 확인할 페이지(종료·불합격이 아니고 공고 URL이 있음)의 (페이지 ID, 저장된 URL, 공고명, 노션 링크). 쓰지 않는다."""
         return await self._retry_on_schema_change(self._active_postings)
 
     async def _active_postings(self) -> list[tuple[str, str, str | None, str]]:
         """DB 전체를 한 번 읽는다(active_postings의 본체)."""
-        return [(page["id"], url, page_title(page), page_url(page)) async for page, url in self._active_pages()]
+        return [(page["id"], url, page_title(page), page_url(page)) async for page, url in self._active_pages()
+                if "불합격" not in _stage_name(self.job_props, page)]
 
     async def _active_pages(self) -> AsyncIterator[tuple[dict, str]]:
         """DB 전체를 읽으며 종료가 아니고 공고 URL이 있는 (페이지, 저장된 URL)을 차례로 준다."""
