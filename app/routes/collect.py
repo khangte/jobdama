@@ -153,11 +153,12 @@ def _when(iso: str) -> str:
 
 
 def _skip_reason(item: dict) -> str | None:
-    """제외 공고의 사유 묶음 이름. 근무지·고용형태는 값마다 갈라지지 않게 ":" 앞만, 공고명 제외 단어는 단어까지 쓴다."""
+    """제외 공고의 사유 묶음 이름. 값마다 갈라지지 않게 ":" 앞만 쓰고, 공고명 제외 단어는 단어와 무관하게 하나로 묶는다."""
     m = item.get("message")
     if item["group"] != "skipped" or not m:
         return None
-    return m if m.startswith("공고명") else m.split(":")[0]
+    reason = m.split(":")[0]
+    return "공고명 제외 단어 포함" if reason == "공고명 제외 단어" else reason
 
 
 def _collect_context(s: State, status: str, reason: str = "") -> dict:

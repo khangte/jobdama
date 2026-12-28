@@ -1,8 +1,13 @@
 {% set page = "collect" %}
 {% extends "base.html" %}
-{% block title %}잡담아 · 자동 담기{% endblock %}
+{% block title %}잡담아 | 자동 담기{% endblock %}
+{% block page_styles %}
+<link rel="stylesheet" href="/static/conditions.css">
+<link rel="stylesheet" href="/static/results.css">
+{% endblock %}
 {% block skip %}
-<a class="skip-link" href="#settings-form">담기 조건으로 건너뛰기</a>
+<a class="skip-link skip-conditions-desktop" href="#conditions-summary">담기 조건으로 건너뛰기</a>
+<a class="skip-link skip-conditions-inline" href="#settings-form">담기 조건으로 건너뛰기</a>
 <a class="skip-link" href="#collect-run">담기 실행으로 건너뛰기</a>
 {% endblock %}
 {% block status %}{% include "_notion_status.html" %}{% endblock %}
@@ -19,7 +24,7 @@
 </main>
 {% endblock %}
 {% block end %}
-{# 조건 보관·덮어쓰기·삭제를 묻는 창. 문구와 버튼은 collect.js의 ask()가 채운다 #}
+{# 조건 보관, 덮어쓰기, 삭제를 묻는 창. 문구와 버튼은 collect.js의 ask()가 채운다 #}
 <dialog id="ask-dialog" class="confirm-dialog" aria-labelledby="ask-title" aria-describedby="ask-copy">
   <form method="dialog" novalidate><div class="dialog-body"><h2 id="ask-title"></h2><p class="confirm-copy" id="ask-copy"></p>
     <div class="field ask-field" id="ask-field" hidden><label for="ask-name">이름</label><input id="ask-name" maxlength="20" autocomplete="off" spellcheck="false" aria-describedby="ask-error"><p class="field-error" id="ask-error" hidden></p></div></div>

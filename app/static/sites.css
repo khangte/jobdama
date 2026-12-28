@@ -4,6 +4,10 @@
   padding: 48px 32px 96px;
 }
 
+.sites-home-link {
+  display: none;
+}
+
 .sites-layout {
   display: grid;
   gap: 20px;
@@ -113,15 +117,6 @@
   }
 }
 
-@media (min-width: 1100px) {
-  .sites-layout {
-    grid-template-columns: 288px minmax(0, 1fr);
-    align-items: start;
-    gap: 24px;
-    margin-top: 36px;
-  }
-}
-
 @media (min-width: 481px) {
   /* 상자 높이 통일 */
   .career-sites a {
@@ -148,7 +143,6 @@
 
 .career-filters {
   display: none;
-  flex-wrap: wrap;
   gap: 5px;
 }
 
@@ -161,11 +155,8 @@
     grid-auto-columns: max-content;
     overflow-x: auto;
     padding: 4px;
+    margin-bottom: 8px;
   }
-}
-
-.career-filter-break {
-  display: none;
 }
 
 .career-filters button {
@@ -186,23 +177,88 @@
   font-weight: 700;
 }
 
-/* 데스크톱은 폭이 넉넉해 순서대로 채워 두 줄에 담는다 */
-@media (min-width: 1280px) {
+@media (min-width: 1100px) {
+  .sites-layout .sites-guide {
+    display: none;
+  }
+
+  /* 제목과 패널 위치가 밀리지 않게 제목 줄 오른쪽에 띄운다 */
+  .sites-workspace {
+    position: relative;
+  }
+
+  .sites-workspace > .sites-home-link {
+    position: absolute;
+    top: 40px;
+    right: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 212px;
+    min-height: 40px;
+    padding: 8px 16px;
+    background: var(--brand-wash);
+    color: var(--brand);
+  }
+
+  .sites-workspace > .sites-home-link:hover {
+    background: #d9e4f9;
+    color: var(--brand-hover);
+    text-decoration: none;
+  }
+
+  .sites-workspace .sites-layout {
+    grid-template-columns: 288px minmax(0, 1fr);
+    align-items: start;
+    gap: 24px;
+    margin-top: 20px;
+  }
+
   .career-filters {
-    display: flex;
-    padding: 0;
-    row-gap: 3px;
+    grid-template-rows: none;
+    grid-auto-flow: row;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 0;
+    margin: 0;
+    position: sticky;
+    top: 80px;
+    max-height: calc(100dvh - 104px);
+    overflow-y: auto;
+    padding: 18px 10px; /* 버튼 안쪽 여백 14px을 더해 글자가 다른 패널처럼 24px에서 시작한다 */
+    border: 1px solid var(--rule);
+    border-radius: 16px;
+    background: var(--sheet);
   }
 
-  /* 남는 폭을 나눠 가져 두 줄의 길이를 맞춘다 */
   .career-filters button {
-    flex: 1 1 auto;
+    min-height: 36px;
+    padding: 4px 14px;
+    border: 0;
+    background: transparent;
+    color: var(--pencil);
+    font-size: 14px;
+    text-align: left;
   }
 
-  /* 첫 줄 8개, 둘째 줄 6개로 끊는다 */
-  .career-filter-break {
-    display: block;
-    flex-basis: 100%;
-    height: 0;
+  .career-filters button:hover {
+    background: var(--brand-wash);
+    color: var(--brand);
+  }
+
+  .career-filters button[aria-pressed="true"] {
+    background: transparent;
+    color: var(--brand);
+  }
+
+  .career-sites a {
+    min-height: 70px;
+    padding: 12px 14px;
+  }
+
+  .career-site-name strong {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 }

@@ -249,27 +249,33 @@
   .filter-group, .filter-panel { display: contents; }
   .filter-chip, .option-list, .option-title { display: none; }
 }
-/* 데스크톱: 조건 줄이 결과 위 전체 폭을 쓴다 */
+.skip-conditions-desktop { display: none; }
+@media (min-width: 481px) {
+  .skip-link:focus { z-index: 31; }
+  /* 결과를 교체할 때 브라우저가 스크롤 위치를 보정해 화면이 밀리는 것을 막는다 */
+  .collect-workspace { overflow-anchor: none; }
+  #conditions-summary, #settings-form, #collect-run { scroll-margin-top: 80px; }
+}
+@media (481px <= width <= 600px) {
+  #settings-form, #collect-run { scroll-margin-top: 120px; }
+}
+
 @media (min-width: 1100px) {
-  /* 공고 담기·채용 사이트와 같은 틀: 왼쪽 288px 담기 실행, 오른쪽 담기 조건과 결과. #collect는 상자 없이 자식만 격자에 올린다 */
-  .collect-layout { display: grid; grid-template-columns: 288px minmax(0, 1fr); gap: 16px 24px; align-items: start; margin-top: 20px; }
-  .collect-layout .run-stack { display: contents; }
-  .collect-layout .run-stack > * { grid-column: 2; min-width: 0; }
-  .collect-layout .settings-aside { grid-column: 2; grid-row: 1; }
-  .collect-layout .run-stack > .run-side { grid-column: 1; grid-row: 1 / span 5; position: sticky; top: 80px; display: grid; gap: 12px; }
+  .skip-conditions-desktop { display: block; }
+  .skip-conditions-inline { display: none; }
+  .collect-layout {
+    display: grid;
+    grid-template-columns: 288px minmax(0, 1fr);
+    column-gap: 24px;
+    align-items: start;
+    margin-top: 20px;
+  }
+  .collect-layout > .settings-aside { grid-column: 1; }
+  .collect-layout > .run-stack { grid-column: 2; }
   .collect-layout .run-side > .run-panel { display: grid; gap: 18px; padding: 24px; }
-  /* 최근 실행: 왼쪽 열에서는 표 대신 짧은 목록(최근 3건, 나머지는 더 보기) */
+  /* 최근 실행: 왼쪽 열에서는 표를 숨긴다 */
   .run-side .run-history { padding: 16px 24px; }
   .run-side .history-table { display: none; }
-  .run-side .history-compact { display: block; margin-top: 10px; }
-  .history-compact ol { display: grid; margin: 0; padding: 0; list-style: none; }
-  .history-compact li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 9px 0; border-top: 1px solid var(--rule-soft); font-size: 13px; }
-  .hc-when { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
-  .hc-state { color: var(--pencil); text-align: right; }
-  .hc-state.history-bad { color: var(--st-failed); font-weight: 600; }
-  .hc-meta { grid-column: 1 / -1; color: var(--pencil); font-size: 12px; }
-  .history-more summary { padding: 8px 0 2px; font-size: 13px; color: var(--brand); cursor: pointer; }
-  .history-more ol { margin-top: 4px; }
   /* 오른쪽 본문이 808px라 최대 후보 칸은 사이트 칩 아래로 내린다. 폭은 불러올 조건 칸과 같은 280px */
   .collect-layout .site-row { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .collect-layout .max-field { max-width: 280px; }
@@ -319,8 +325,7 @@
   /* 제목은 줄에 있으니 폼 안 제목은 화면에서만 뺀다. 폼 이름(aria-labelledby)은 그대로 읽힌다 */
 }
 
-/* 1100px 아래에서는 묶음 상자를 없애 예전 순서(실행 패널 → 집계 → 최근 실행 → 결과)를 지킨다. 짧은 목록은 데스크톱 전용 */
-.history-compact { display: none; }
+/* 1100px 아래에서는 묶음 상자를 없애 예전 순서(실행 패널 → 집계 → 최근 실행 → 결과)를 지킨다. */
 @media (max-width: 1099.98px) {
   .run-side { display: contents; }
   .run-stack > .run-history { order: 1; }

@@ -1,0 +1,613 @@
+.conditions-summary,
+.settings-dialog-only {
+  display: none;
+}
+
+.settings-editor-fields {
+  display: contents;
+}
+
+@media (min-width: 1100px) {
+  .collect-layout .settings-aside,
+  .collect-layout .settings-aside:not(.is-folded) {
+    position: sticky;
+    top: 80px;
+    max-height: calc(100dvh - 104px);
+    overflow-y: auto;
+    min-width: 0;
+    padding: 24px;
+    border: 1px solid var(--rule);
+    border-radius: 16px;
+    background: var(--sheet);
+  }
+
+  .collect-layout .settings-bar,
+  .collect-layout .settings-aside > .settings-form {
+    display: none;
+  }
+
+  .conditions-summary,
+  .settings-dialog {
+    --conditions-control: #f2f4f8;
+  }
+
+  .conditions-summary {
+    display: grid;
+    gap: 12px;
+  }
+
+  .conditions-summary:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 5px;
+  }
+
+  .conditions-summary h2 {
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  .settings-dialog h3 {
+    font-size: 16px;
+    line-height: 1.5;
+  }
+
+  #conditions-preset,
+  #settings-dialog #preset-select {
+    width: 100%;
+    min-width: 0;
+    min-height: 40px;
+    padding: 8px 38px 8px 14px;
+    appearance: none;
+    border: 0;
+    border-radius: 9px;
+    background: var(--conditions-control) url("/static/collect-select-chevron.png") no-repeat right 10px top calc(50% - 5px) / 20px 24px;
+    color: var(--brand);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+
+  #conditions-preset {
+    min-height: 32px;
+    padding-block: 4px;
+  }
+
+  #conditions-preset:disabled {
+    color: var(--pencil);
+    cursor: default;
+  }
+
+  .conditions-values {
+    display: grid;
+    grid-template-columns: 68px minmax(0, 1fr);
+    gap: 5px 14px;
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  .conditions-values dt,
+  .conditions-words p,
+  .conditions-sites-heading span {
+    color: var(--pencil);
+  }
+
+  .conditions-values dd {
+    margin: 0;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+
+  .conditions-sites {
+    display: grid;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--rule-soft);
+  }
+
+  .conditions-summary h3 {
+    font-size: 14px;
+  }
+
+  .conditions-sites-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 12px;
+  }
+
+  .conditions-site-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .conditions-site-list li {
+    padding: 3px 13px;
+    border-radius: 999px;
+    background: var(--brand-wash);
+    color: var(--brand);
+    font-size: 12px;
+  }
+
+  .conditions-words {
+    display: grid;
+    gap: 2px;
+    padding-top: 11px;
+    border-top: 1px solid var(--rule-soft);
+  }
+
+  .conditions-words p,
+  .conditions-status {
+    font-size: 12px;
+    line-height: 1.65;
+  }
+
+  .conditions-status {
+    color: var(--pencil);
+  }
+
+  .conditions-status:empty {
+    display: none;
+  }
+
+  #settings-open {
+    min-height: 40px;
+    padding-block: 8px;
+    border-radius: 999px;
+  }
+
+  #settings-dialog {
+    width: 1000px;
+    max-width: calc(100vw - 48px);
+    box-shadow: none;
+  }
+
+  #settings-dialog::backdrop {
+    background: rgb(18 26 51 / 35%);
+  }
+
+  #settings-dialog .settings-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    margin: 0;
+    padding: 24px 32px 0;
+  }
+
+  #settings-dialog .settings-intro {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 0;
+  }
+
+  #settings-dialog .settings-intro h2 {
+    padding: 0;
+    font-size: 23px;
+    font-weight: 800;
+  }
+
+  #settings-dialog .settings-lead {
+    display: none;
+  }
+
+  #settings-dialog .settings-dialog-only {
+    display: inline;
+  }
+
+  #settings-close {
+    padding-inline: 6px;
+    background: transparent;
+  }
+
+  #settings-dialog .preset-row {
+    grid-row: auto;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 16px;
+    padding: 0;
+  }
+
+  #settings-dialog .preset-row > label,
+  #settings-dialog .site-field legend {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  #settings-dialog .preset-pick,
+  .settings-tools {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  #settings-dialog #preset-select {
+    width: min(100%, 286px);
+  }
+
+  #settings-dialog .preset-status {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+
+  #settings-dialog .preset-delete,
+  #settings-dialog .secondary,
+  #settings-dialog .primary {
+    min-height: 38px;
+    padding: 5px 18px;
+    border: 0;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  #settings-dialog .preset-delete,
+  #settings-dialog .secondary {
+    background: var(--conditions-control);
+    color: var(--pencil);
+  }
+
+  #settings-dialog .preset-delete {
+    color: var(--st-failed);
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  #settings-dialog .secondary:hover,
+  #settings-dialog .preset-delete:hover,
+  #settings-close:hover {
+    background: var(--rule-soft);
+  }
+
+  #settings-dialog #defaults-button {
+    display: inline-block;
+  }
+
+  #settings-dialog #preset-save {
+    background: var(--brand-wash);
+    color: var(--brand);
+  }
+
+  #settings-dialog #preset-save:hover {
+    background: #d9e4f9;
+  }
+
+  #settings-dialog .settings-editor-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px clamp(24px, 6.4vw, 88px);
+  }
+
+  #settings-dialog :is(.search-panel, .words-details, .sites-panel) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 10px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  #settings-dialog .search-panel > h3,
+  #settings-dialog .sites-panel > h3 {
+    padding: 0;
+  }
+
+  #settings-dialog :is(.search-grid, .filter-options) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
+    gap: 6px;
+  }
+
+  #settings-dialog :is(.filter-group, .filter-panel) {
+    display: contents;
+  }
+
+  #settings-dialog :is(.filter-chip, .option-list, .option-title, .words-details summary) {
+    display: none;
+  }
+
+  #settings-dialog .words-grid {
+    display: grid;
+    margin-top: 10px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  #settings-dialog .words-grid > .field:not(:has(input[type="checkbox"])) {
+    grid-column: 1 / -1;
+  }
+
+  #settings-dialog :is(.search-keyword, .words-grid > .field, .filter-control) {
+    position: relative;
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr);
+    align-items: start;
+    gap: 0 8px;
+    min-height: 38px;
+    padding: 0 12px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: var(--conditions-control);
+  }
+
+  #settings-dialog :is(.search-keyword, .words-grid, .search-grid .filter-control) label {
+    align-self: start;
+    margin: 0;
+    padding-block: 8px;
+    color: var(--pencil);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 20px;
+  }
+
+  #settings-dialog .filter-control {
+    grid-template-columns: 120px minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  #settings-dialog .filter-control .region-words-label {
+    position: static;
+    width: auto;
+    height: auto;
+    font-size: 13px;
+    clip-path: none;
+  }
+
+  #settings-dialog .filter-control label {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  #settings-dialog .filter-control :is(.filter-value, #region_words) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  #settings-dialog .filter-control::after {
+    align-self: center;
+    grid-column: 3;
+    grid-row: 1;
+    width: 0;
+    height: 0;
+    margin: 0;
+    border: 5px solid transparent;
+    border-bottom: 0;
+    border-top-color: var(--pencil);
+    transform: none;
+    pointer-events: none;
+  }
+
+  #settings-dialog :is(.filter-value, .search-grid input, .words-grid input:not([type="checkbox"]), .words-grid textarea) {
+    width: 100%;
+    max-width: none;
+    height: 36px;
+    min-height: 36px;
+    padding: 8px 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 20px;
+  }
+
+  #settings-dialog .settings-group .words-grid textarea {
+    height: auto;
+    max-height: 48px;
+    padding-bottom: 0;
+    overflow: auto;
+    font-family: inherit;
+    field-sizing: content;
+    word-break: keep-all;
+    resize: vertical;
+  }
+
+  #settings-dialog .settings-group .words-grid textarea:focus {
+    min-height: 108px; /* 높이를 손으로 줄인 상자도 누르면 똑같이 열린다 */
+    max-height: 108px;
+  }
+
+  /* 모서리를 끌면 브라우저가 height를 인라인으로 넣는다. 그때만 더 크게 늘릴 수 있게 한다 */
+  #settings-dialog .settings-group .words-grid textarea[style*="height"] {
+    max-height: 480px;
+  }
+
+  #settings-dialog :is(.search-keyword, .words-grid > .field, .filter-control):focus-within {
+    outline: 2px solid var(--brand);
+    outline-offset: 1px;
+  }
+
+  #settings-dialog :is(.search-keyword, .words-grid, .filter-control) :is(input, select, textarea):focus-visible {
+    outline: none;
+  }
+
+  #settings-dialog .settings-group .field-hint {
+    position: absolute;
+    z-index: 2;
+    right: 0;
+    bottom: calc(100% + 4px);
+    display: none;
+    width: min(100%, 320px);
+    margin: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    background: var(--sheet);
+    box-shadow: 0 4px 12px rgb(18 26 51 / 8%);
+    pointer-events: none;
+  }
+
+  #settings-dialog .settings-group .field:focus-within .field-hint {
+    display: block;
+  }
+
+  #settings-dialog .settings-group .field-error {
+    grid-column: 1 / -1;
+    margin: 0 0 6px;
+  }
+
+  #settings-dialog :is(.search-keyword, .words-grid > .field, .filter-control):has([aria-invalid="true"]) {
+    border-color: var(--bad);
+    background: #fffafa;
+  }
+
+  #settings-dialog .words-grid > .field:has(input[type="checkbox"]) {
+    display: block;
+    min-height: 0;
+    padding: 0;
+    background: transparent;
+  }
+
+  #settings-dialog .words-grid .field:has(input[type="checkbox"]) label {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    padding-block: 6px;
+    cursor: pointer;
+  }
+
+  #settings-dialog .words-grid label:has(input:checked) {
+    color: var(--brand);
+  }
+
+  #settings-dialog .words-grid input[type="checkbox"] {
+    flex: none;
+    width: 13px;
+    height: 13px;
+    margin: 4px 0 0;
+    accent-color: var(--brand);
+  }
+
+  #settings-dialog .sites-panel {
+    position: relative;
+    grid-column: 1 / -1;
+    gap: 12px;
+    padding-top: 14px;
+    border-top: 1px solid var(--rule-soft);
+  }
+
+  #settings-dialog .site-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  #settings-dialog .site-field .chip-list {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 8px;
+    overflow: visible;
+  }
+
+  #settings-dialog .site-chip {
+    min-height: 38px;
+    border: 0;
+    border-radius: 999px;
+    font-size: 13px;
+  }
+
+  #settings-dialog .site-chip input {
+    min-height: 0;
+  }
+
+  #settings-dialog .site-chip:has(input:not(:checked)) {
+    background: var(--conditions-control);
+  }
+
+  #settings-dialog .chip-mark {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: currentColor;
+    font-size: 0;
+  }
+
+  #settings-dialog .site-chip:has(input:not(:checked)) .chip-mark {
+    display: none;
+  }
+
+  #settings-dialog .max-field {
+    position: absolute;
+    top: 10px;
+    right: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px 16px;
+    max-width: none;
+    font-size: 13px;
+  }
+
+  #settings-dialog .max-field label {
+    margin: 0;
+    color: var(--pencil);
+    font-weight: 400;
+  }
+
+  #settings-dialog .settings-limit {
+    display: flex;
+    align-items: center;
+    font-weight: 700;
+  }
+
+  #settings-dialog #max_per_site {
+    width: 50px;
+    min-height: 34px;
+    padding: 3px 6px;
+    border-color: transparent;
+    background: var(--conditions-control);
+    text-align: center;
+    font-weight: 700;
+  }
+
+  #settings-dialog .max-field .field-hint {
+    top: calc(100% + 4px);
+    bottom: auto;
+  }
+
+  #settings-dialog .max-field .field-error {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    z-index: 2;
+    width: max-content;
+    max-width: 100%;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--bad-bg);
+  }
+
+  #settings-dialog .settings-actions {
+    position: sticky;
+    z-index: 3;
+    bottom: 0;
+    margin: 0 -32px;
+    padding: 20px 32px;
+    border-top: 1px solid var(--rule-soft);
+    background: var(--sheet);
+  }
+
+  #settings-dialog .settings-status {
+    color: var(--pencil);
+  }
+
+  #settings-dialog #settings-cancel {
+    min-width: 90px;
+  }
+
+  #settings-dialog #save-button {
+    min-width: 136px;
+  }
+}

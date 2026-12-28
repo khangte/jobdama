@@ -1,0 +1,235 @@
+.collect-wide {
+  display: none;
+}
+
+@media (min-width: 1100px) {
+  .collect-wide { display: inline; }
+  .collect-narrow { display: none; }
+
+  .collect-layout .run-stack {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .collect-layout .run-stack > .run-side {
+    position: static;
+    grid-column: auto;
+    grid-row: auto;
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .collect-layout .run-side > .run-panel {
+    /* 1줄: 제목과 실행 조건, 2줄: 미리보기와 버튼. 실행 중이거나 오류가 있으면 그 사이에 상태가 들어간다 */
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 8px 16px;
+    padding: 20px 24px;
+  }
+
+  .run-panel .run-info,
+  .run-panel .run-controls { display: contents; }
+  .run-panel .run-info .run-heading h2 { display: block; align-self: baseline; }
+  .run-panel .run-heading p,
+  .run-panel .run-status,
+  .run-panel .run-preset { display: none; }
+
+  .run-panel .is-running .run-status,
+  .run-panel .has-error .run-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    order: 2;
+    grid-column: 1 / -1;
+    gap: 2px 12px;
+  }
+
+  .run-panel .run-info.is-running .run-title {
+    font-size: 14px;
+  }
+
+  .run-panel .run-selection {
+    display: flex;
+    order: 1;
+    grid-column: 2 / -1;
+    align-self: baseline;
+    gap: 16px;
+    align-items: baseline;
+    min-width: 0;
+    line-height: 1.45;
+    word-break: keep-all;
+  }
+
+  .run-selection strong { flex: 0 0 auto; max-width: 50%; }
+  .run-selection strong { color: var(--brand); }
+  .run-selection-details {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1px 16px;
+    color: var(--pencil);
+    font-size: 13px;
+  }
+
+  .run-selection strong, .run-selection-details { overflow-wrap: anywhere; }
+  .run-panel .run-controls .preview-check {
+    order: 3;
+    grid-column: 1 / span 2;
+    white-space: nowrap;
+    color: var(--pencil);
+  }
+  .run-panel .run-controls button { order: 3; width: auto; min-height: 38px; padding-block: 6px; }
+  .run-panel #collect-stop { grid-column: 3; }
+  .run-panel #collect-error { order: 4; grid-column: 1 / -1; }
+  .run-panel #collect-run { grid-column: 4; min-width: 152px; box-shadow: none; }
+
+  .run-side .run-history {
+    min-width: 0;
+    padding: 0 24px;
+  }
+
+  .run-history > summary {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    min-height: 60px;
+    padding-block: 10px;
+    list-style: none;
+  }
+
+  .run-history > summary::-webkit-details-marker { display: none; }
+  .run-history > summary:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
+
+  .run-history summary .section-title { margin: 0; font-size: 15px; }
+  .run-history .history-latest {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 1px 10px;
+    color: var(--pencil);
+    font-size: 13px;
+  }
+
+  .history-latest span { white-space: nowrap; }
+  .run-history .history-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-inline-start: auto;
+    color: var(--brand);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .history-chevron {
+    width: 0;
+    height: 0;
+    border-inline: 5px solid transparent;
+    border-top: 7px solid currentColor;
+  }
+
+  .history-close-label,
+  .run-history[open] .history-open-label { display: none; }
+  .run-history[open] .history-close-label { display: inline; }
+  .run-history[open] .history-chevron { transform: rotate(180deg); }
+  .run-side .history-table {
+    display: table;
+    table-layout: fixed;
+    margin: 0 0 12px;
+    overflow-wrap: anywhere;
+    word-break: keep-all;
+  }
+
+  .history-table th:first-child { width: 156px; }
+  .history-table td:first-child { white-space: nowrap; }
+  .history-table th:nth-child(2) { width: 30%; }
+  .history-table th:nth-child(3),
+  .history-table th:nth-child(4) { width: 62px; }
+
+  .run-summary {
+    display: grid;
+    gap: 12px;
+    padding: 24px;
+  }
+
+  .summary-heading {
+    grid-row: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 16px;
+  }
+
+  .run-summary .section-title { display: block; margin: 0; }
+  .summary-total { color: var(--pencil); font-size: 13px; }
+  .run-summary .sieve { display: contents; }
+  .run-summary .sieve-head,
+  .run-summary .sieve-bar,
+  .run-summary .sieve-foot { display: none; }
+
+  .summary-bar {
+    grid-row: 2;
+    display: flex;
+    height: 10px;
+    margin-top: 13px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: var(--rule-soft);
+  }
+
+  .summary-bar span { flex: 0 1 0; min-width: 0; }
+  .summary-bar .saved { background: var(--st-saved); }
+  .summary-bar .partial { background: var(--st-partial); }
+  .summary-bar .exists { background: var(--st-exists); }
+  .summary-bar .skipped { background: var(--st-skipped); }
+  .summary-bar .failed { background: var(--st-failed); }
+  .summary-bar .pending { background: var(--rule-soft); }
+
+  .run-summary .summary-table {
+    grid-row: 3;
+    display: table;
+    font-size: 14px;
+  }
+
+  .summary-table th,
+  .summary-table td,
+  .summary-table .site-error {
+    padding: 6px 8px 6px 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .summary-table th:first-child,
+  .summary-table td:first-child { padding-left: 0; }
+  .summary-table th { color: var(--pencil); font-weight: 400; }
+  .summary-table td { font-weight: 700; }
+  .summary-table td:nth-child(3) { color: var(--brand); }
+  .summary-table .site-error { font-weight: 400; overflow-wrap: anywhere; }
+  .summary-table .total { display: none; }
+  .summary-remembered {
+    display: block;
+    color: var(--pencil);
+    font-size: 12px;
+    font-weight: 400;
+  }
+
+  .run-summary .skip-reasons {
+    grid-row: 4;
+    position: relative;
+    gap: 6px 16px;
+    padding: 14px 0 0 71px;
+    border-color: var(--rule-soft);
+  }
+
+  .run-summary .skip-reasons::before { content: "제외 사유"; position: absolute; left: 0; }
+  .run-summary .skip-reasons strong { color: inherit; font-weight: inherit; }
+  .run-summary .skip-reasons strong::after { content: "건"; }
+}

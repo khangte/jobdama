@@ -406,7 +406,7 @@ async def test_collect_page_shows_reason_and_site_error(collect_client):
 
 @pytest.mark.parametrize("path", ["/collect", "/collect/results?status=failed"])
 async def test_collect_renders_skip_reason_counts(collect_client, path):
-    """제외 사유는 필터와 무관하게 집계하며 공고명 제외 단어는 구분한다."""
+    """제외 사유는 필터와 무관하게 집계하며 공고명 제외 단어는 하나로 합친다."""
     client, runner, _ = collect_client(sources=())
     site = {"key": "saramin", "name": "사람인", "candidates": 8, "saved": 0,
             "exists": 0, "skipped": 7, "failed": 1}
@@ -429,9 +429,8 @@ async def test_collect_renders_skip_reason_counts(collect_client, path):
     assert 'class="skip-reasons"' in sieve
     reasons = sieve.split('class="skip-reasons"', 1)[1].split('</ul>', 1)[0]
     assert re.findall(r"<li><a [^>]*>(.*?) <strong>(\d+)</strong></a></li>", reasons) == [
+        ("공고명 제외 단어 포함", "3"),
         ("근무지 제외", "2"),
-        ("공고명 제외 단어: 인턴", "2"),
-        ("공고명 제외 단어: 계약직", "1"),
         ("경력 제외", "1"),
     ]
 
@@ -732,7 +731,7 @@ async def test_collect_runs_selected_preset(collect_client):
     assert runner._fetcher.urls and all(u.startswith("https://jumpit-api.saramin.co.kr/") for u in runner._fetcher.urls)
     assert runner.config.model_dump() == before
     assert runner.snapshot()["preset"] == "점핏만" and runner.history[0]["preset"] == "점핏만"
-    assert "스케줄 · 점핏만 미리보기" in page.text
+    assert "스케줄, 점핏만 미리보기" in page.text
     assert "스케줄에서 '점핏만' 조건으로 실행했어요." in page.text
     assert '<select name="preset" id="run-preset"><option value="">현재 설정</option><option value="점핏만">점핏만</option></select>' in page.text
 
@@ -848,6 +847,36 @@ async def test_collect_page_new_settings_ui(collect_client):
     for key in ("jasoseol", "rallit", "work24", "remember", "linkedin", "peoplenjob", "okky"):
         assert f'name="sites" value="{key}"' in html
     assert sites.status_code == 200 and "랠릿" in sites.text and "OKKY" in sites.text
+
+
+async def test_collect_page_loads_conditions_and_results_styles(collect_client):
+    """조건 요약과 편집기의 진입점, 페이지 스타일의 로드 순서를 확인한다."""
+    client, _, _ = collect_client(sources=())
+    async with client:
+        response = await client.get("/collect")
+        for stylesheet in ("conditions", "results"):
+            assert (await client.get(f"/static/{stylesheet}.css")).status_code == 200
+    assert response.status_code == 200
+    html = response.text
+    styles = [html.index(f'href="/static/{name}.css"') for name in ("theme", "conditions", "results")]
+    assert styles == sorted(styles)
+    assert 'href="#conditions-summary"' in html and 'id="conditions-summary"' in html
+    assert 'href="#settings-form"' in html and 'id="settings-form"' in html
+    assert 'id="settings-open"' in html and 'id="settings-dialog"' in html
+
+
+async def test_sites_page_renders_category_controls_and_cards(collect_client):
+    """분류 버튼을 해당 카드 섹션과 연결하고 카드가 새 탭에서 열리는지 확인한다."""
+    client, _, _ = collect_client(sources=())
+    async with client:
+        response = await client.get("/sites")
+    assert response.status_code == 200
+    html = response.text
+    assert 'data-group="" aria-pressed="true">전체</button>' in html
+    filters = re.findall(r'data-group="(career-group-\d+)" aria-pressed="false"', html)
+    sections = re.findall(r'<section aria-labelledby="(career-group-\d+)"', html)
+    assert filters and filters == sections
+    assert 'href="https://www.saramin.co.kr/" target="_blank" rel="noopener noreferrer"' in html
 
 
 # ------------------------------------------------------------ 진행 중 공고 마감 일괄 확인
