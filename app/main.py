@@ -14,7 +14,7 @@ from app.collect_runner import CollectRunner
 from app.collection.collect_config import SITE_KEYS
 from app.collection.collector import Collector
 from app.collection.fetcher import BrowserFetcher, HttpFetcher, Pacer
-from app.collection.urls import INCRUIT, LINKEDIN
+from app.collection.urls import CATCH, INCRUIT, LINKEDIN
 from app.config import get_settings
 from app.notion.store import NotionStore
 from app.routes import collect, jobs, notion
@@ -27,8 +27,10 @@ log = logging.getLogger("jobdama")
 BASE = Path(__file__).parent
 # 인크루트는 몰린 요청에 IP를 막는다. 공고마다 상세+본문(jobpostcont.asp) 2회 요청이라 공고 하나에 6~10초가 걸린다.
 INCRUIT_GAPS = dict.fromkeys(INCRUIT.hosts, (3.0, 5.0))
+# 캐치는 1~1.5초 간격이면 상세 6건째에 429를 준다(3~5초 간격으로 30건 연속 성공 확인, 2026-12-28)
+CATCH_GAPS = dict.fromkeys(CATCH.hosts, (3.0, 5.0))
 # 링크드인은 로그인 없는 목록·상세에 429를 잘 준다
-HOST_GAPS = {**INCRUIT_GAPS, **dict.fromkeys(LINKEDIN.hosts, (4.0, 6.0))}
+HOST_GAPS = {**INCRUIT_GAPS, **CATCH_GAPS, **dict.fromkeys(LINKEDIN.hosts, (4.0, 6.0))}
 
 
 @asynccontextmanager
