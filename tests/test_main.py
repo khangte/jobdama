@@ -198,9 +198,9 @@ async def test_notion_popups_are_same_on_every_page(setup_client, monkeypatch, t
         pages = []
         for path in ("/", "/collect", "/sites"):
             html = (await ac.get(path)).text
-            status = re.search(r'<div class="status-wrap">.*?</header>', html, re.S).group()
+            status = re.search(r'<div class="status-wrap">.*?</header>', html, re.DOTALL).group()
             assert html.count(f'id="{dialog}"') == 1
-            pages.append(status + re.search(rf'<dialog id="{dialog}".*?</dialog>', html, re.S).group())
+            pages.append(status + re.search(rf'<dialog id="{dialog}".*?</dialog>', html, re.DOTALL).group())
         assert pages[0] == pages[1] == pages[2]
         return pages[0]
 
