@@ -590,3 +590,24 @@ async def test_stored_url_beats_memory(tmp_path):
     site = run["sites"][0]
     assert (site["exists"], site["remembered"], site["candidates"]) == (1, 0, 1)
     assert [i["status"] for i in run["items"]] == ["이미 있음"]
+
+
+async def test_blocked_listing_stops_requests(tmp_path):
+    urls = [f"https://www.jobkorea.co.kr/list?k={i}" for i in range(5)]
+    sources = (ListingSource(JOBKOREA, tuple(ListingRequest(u, keyword=str(i)) for i, u in enumerate(urls))),)
+    runner, _, _ = make(tmp_path, {urls[0]: FetchError("HTTP 429")}, sources=sources)
+    run = await run_all(runner)
+    assert runner._fetcher.urls == [urls[0]] and run["sites"][0]["error"] == "HTTP 429"
+
+
+async def test_block_on_later_page_keeps_only_stored(tmp_path):
+    other = "https://www.saramin.co.kr/list_b"
+    sources = (ListingSource(SARAMIN, (ListingRequest(SA_LIST), ListingRequest(other))),)
+    store = FakeStore()
+    store.pages = [{"url_prop": SA_URL, "title": "저장된 공고", "url": "https://notion/x"}]
+    runner, _, _ = make(tmp_path, {SA_LIST: saramin_list(55434315, 1), other: FetchError("HTTP 403")},
+                        sources=sources, store=store)
+    run = await run_all(runner)
+    assert runner._fetcher.urls == [SA_LIST, other]
+    assert run["sites"][0]["error"] == "HTTP 403" and run["sites"][0]["candidates"] == 1
+    assert [i["url"] for i in run["items"]] == [SA_URL]

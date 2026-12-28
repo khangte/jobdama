@@ -295,8 +295,9 @@ class CollectRunner:
     async def _candidates(self, source: ListingSource, site: dict, seen: set[str], stored: dict,
                           cfg: CollectConfig, skips: dict) -> tuple[list[tuple[str, tuple[str, ...]]], list[str]]:
         """목록 페이지를 받아 (새 후보, 이미 저장한 URL)을 돌려준다. 새 후보는 (URL, 그 공고를 찾은 검색어들)이고
-        저장한 것과 이전에 제외한 것을 뺀 뒤 앞에서 상한까지다(이전에 제외한 수는 site['remembered']). 실패하면 site['error']를 채우고, 일부 페이지만 실패했으면 받은 링크는 유지한다."""
+        저장한 것과 이전에 제외한 것을 뺀 뒤 앞에서 상한까지다(이전에 제외한 수는 site['remembered']). 실패하면 site['error']를 채우고, 일부 페이지만 실패했으면 받은 링크는 유지하되, 차단이면 새 후보 없이 저장한 URL만 돌려준다."""
         by_keyword: dict[str, list[str]] = {}  # 검색어별 링크(같은 검색어의 여러 페이지는 이어 붙인다)
+        blocked = False
         for page in source.pages:
             try:
                 if page.body is None:
@@ -306,6 +307,9 @@ class CollectRunner:
                 by_keyword.setdefault(page.keyword, []).extend(extract_links(source.site.key, html, (cfg.career_min, cfg.career_max), page.keyword))
             except (FetchError, ValueError) as e:
                 site["error"] = str(e)  # 일부 페이지만 실패했으면 받은 링크는 그대로 처리한다
+                blocked = any(m in site["error"] for m in BLOCK_MARKERS)
+                if blocked:  # 막은 사이트에는 목록도 상세도 더 요청하지 않는다
+                    break
         # 검색어 하나가 상한을 다 채우지 않도록 검색어별로 번갈아 하나씩 섞는다
         rows = zip_longest(*([(link, kw) for link in found] for kw, found in by_keyword.items()))
         links = [x for row in rows for x in row if x is not None]
@@ -322,6 +326,8 @@ class CollectRunner:
             if url not in seen:  # seen은 앞선 사이트·목록에서 넘긴 URL
                 # 자소설닷컴은 요청 하나에 검색어 전체를 "\n"으로 이어 담는다
                 found.setdefault(url, {}).update(dict.fromkeys(k for k in keyword.split("\n") if k))
+        if blocked:  # 이미 저장한 공고만 알린다
+            found = {url: kws for url, kws in found.items() if url in stored}
         seen.update(found)
         fresh = []
         for url, kws in found.items():
