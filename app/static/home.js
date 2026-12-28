@@ -174,21 +174,24 @@
 
   // 저장한 공고의 마감 확인, Notion 마감일 고치기, 마감 공고의 종료 처리와 삭제. 결과는 서버가 카드에 그리므로 목록을 다시 받는다
   let deadlineFocus = null;
-  function confirmTrash(title) {
-    const dialog = document.getElementById("trash-dialog");
-    document.getElementById("trash-copy").textContent = `'${title}' 공고를 Notion 휴지통으로 보내요. 30일 안에는 복구할 수 있어요.`;
+  let bulkRunning = false;  // 모두 종료 처리 중. 개별 버튼과 목록 교체를 막는다
+  let bulkResult = "";
+  function ask(id, copy) {
+    const dialog = document.getElementById(id + "-dialog");
+    document.getElementById(id + "-copy").textContent = copy;
     dialog.returnValue = "";  // close()는 이전 값을 남기므로 비운다
     dialog.showModal();
     return new Promise((resolve) => dialog.addEventListener("close", () => resolve(dialog.returnValue === "ok"), { once: true }));
   }
   document.addEventListener("click", async (e) => {
     let button = e.target.closest(".deadline-check, .deadline-update, .deadline-end, .deadline-trash");
-    if (!button || button.disabled) return;
+    if (!button || button.disabled || bulkRunning) return;
     let card = button.closest("[data-job-id]");
     const update = button.classList.contains("deadline-update");
     const close = button.matches(".deadline-end") ? "end" : button.matches(".deadline-trash") ? "trash" : null;
     if (close === "trash") {
-      if (!(await confirmTrash(card.querySelector(".job-title").textContent.trim()))) return;
+      const title = card.querySelector(".job-title").textContent.trim();
+      if (!(await ask("trash", `'${title}' 공고를 Notion 휴지통으로 보내요. 30일 안에는 복구할 수 있어요.`))) return;
       // 확인 창이 열린 사이에 목록이 다시 그려졌으면 새 카드의 버튼으로 이어 간다
       if (!card.isConnected) {
         card = document.querySelector(`[data-job-id="${card.dataset.jobId}"]`);
@@ -229,6 +232,66 @@
     if (!result) return;
     result.focus({ preventScroll: true });
     deadlineFocus = null;
+  });
+
+  // 마감 공고 모두 종료 처리: 기존 종료 처리를 한 건씩 차례로 부른다. 삭제는 일괄로 하지 않는다
+  const pendingEnds = () => [...document.querySelectorAll("#deadlines .deadline-end:not(:disabled)")]
+    .map((b) => b.closest("[data-job-id]").dataset.jobId);
+  function showBulk(text) {
+    const status = document.getElementById("deadlines-bulk");
+    if (status) status.textContent = text;
+    return status;
+  }
+  document.addEventListener("click", async (e) => {
+    const button = e.target.closest("#deadlines-end-all");
+    if (!button || button.disabled || bulkRunning) return;
+    const asked = pendingEnds();
+    if (!asked.length || !(await ask("end-all", `마감된 ${asked.length}건의 Notion 지원 단계를 "종료"로 바꿔요. 원문 마감일이 다르면 마감일도 함께 고쳐요.`))) return;
+    // 확인 창이 열린 사이에 목록이 바뀌었으면, 확인받은 공고 중 아직 남은 것만 처리한다
+    const ids = pendingEnds().filter((id) => asked.includes(id));
+    if (!ids.length) {
+      showBulk("목록이 바뀌어 처리하지 않았어요. 다시 확인해 주세요.")?.focus({ preventScroll: true });
+      return;
+    }
+    bulkRunning = true;
+    const locked = [...document.querySelectorAll("#deadlines-check, #deadlines-end-all, .deadline-actions button")].filter((b) => !b.disabled);
+    locked.forEach((b) => { b.disabled = true; });
+    let done = 0, failed = 0, reason = "", disconnected = false;
+    for (const id of ids) {
+      const status = showBulk(`${done + failed + 1}/${ids.length}건 처리 중`);
+      if (!done && !failed) status?.focus({ preventScroll: true });  // 잠근 버튼에서 포커스를 잃지 않게
+      try {
+        const res = await fetch(`/api/v1/jobs/${id}/close`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "end" }),
+        });
+        if (res.ok) { done++; continue; }
+        const data = await res.json().catch(() => null);
+        reason ||= data?.problems?.[0] || "서버 응답 " + res.status;
+        disconnected = res.status === 503;
+      } catch {
+        reason ||= "서버에 연결할 수 없어요.";
+      }
+      failed++;
+      if (disconnected) break;
+    }
+    bulkRunning = false;
+    locked.forEach((b) => { b.disabled = false; });
+    const left = ids.length - done - failed;
+    bulkResult = `종료 처리 성공 ${done}건, 실패 ${failed}건` +
+      (left ? `. Notion 연결이 끊겨 남은 ${left}건은 처리하지 않았어요.` : "") + (reason ? ` (${reason})` : "");
+    showBulk(bulkResult);
+    refreshDeadlines();
+  });
+  document.addEventListener("htmx:beforeSwap", (e) => {
+    if (e.detail.target.id === "deadlines" && bulkRunning) e.detail.shouldSwap = false;  // 진행 표시와 잠금을 지킨다
+  });
+  document.addEventListener("htmx:afterSwap", (e) => {
+    if (e.detail.target.id !== "deadlines" || !bulkResult) return;
+    const status = showBulk(bulkResult);
+    if (document.activeElement === document.body) status?.focus({ preventScroll: true });
+    bulkResult = "";
   });
 
   // 다른 창에서 돌아오면 바로 붙여넣을 수 있도록 포커스 복귀

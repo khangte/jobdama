@@ -53,5 +53,9 @@
   <form method="dialog"><div class="dialog-body"><h2 id="trash-title">Notion에서 삭제할까요?</h2><p class="confirm-copy" id="trash-copy"></p></div>
   <div class="dialog-footer"><button class="secondary" value="">취소</button><button class="danger" value="ok">삭제</button></div></form>
 </dialog>
+<dialog id="end-all-dialog" class="confirm-dialog" aria-labelledby="end-all-title" aria-describedby="end-all-copy">
+  <form method="dialog"><div class="dialog-body"><h2 id="end-all-title">마감 공고를 모두 종료 처리할까요?</h2><p class="confirm-copy" id="end-all-copy"></p></div>
+  <div class="dialog-footer"><button class="secondary" value="">취소</button><button class="primary" value="ok">종료 처리</button></div></form>
+</dialog>
 <div id="notion-feedback" class="toast" role="status" hidden></div>
 {% endblock %}

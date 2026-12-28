@@ -966,6 +966,24 @@ async def test_collect_results_show_remembered_count(collect_client):
         assert "이전에 제외" not in (await client.get("/collect/results")).text
         runner.start("screen", False)
         await runner.wait()
+async def test_deadlines_end_all_button_counts_unhandled_closed(monkeypatch):
+    """처리하지 않은 마감 공고가 2건 이상일 때만 모두 종료 처리 버튼을 보인다."""
+    from tests.test_deadline_sweep import sa
+
+    client, sweeper, _, _, _ = sweep_app(monkeypatch, [sa(1), sa(2), sa(3)])
+    async with client:
+        sweeper.start()
+        await sweeper.wait()
+        sweeper.sweep.listed = sweeper.sweep.jobs
+        checks = [job.deadline_check for job in sweeper.sweep.jobs]
+        for check in checks:
+            check.update(state="closed", done=None)
+        checks[0]["done"] = "지원 단계를 종료로 바꿈"
+        assert "마감된 2건 모두 종료 처리" in (await client.get("/deadlines")).text
+        checks[1]["done"] = "지원 단계를 종료로 바꿈"
+        assert "deadlines-end-all" not in (await client.get("/deadlines")).text
+
+
         assert "이전에 제외 1건" in (await client.get("/collect/results")).text
 
 

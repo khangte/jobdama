@@ -20,6 +20,10 @@
   {% if sweep.skipped %}<li>지원하지 않는 링크 {{ sweep.skipped }}건은 확인하지 않았어요.</li>{% endif %}
 </ul>
 {% endif %}
+{% set to_end = sweep.listed|map(attribute='deadline_check')|selectattr('state', 'equalto', 'closed')|rejectattr('done')|list|length %}
+{% if to_end >= 2 %}<button class="secondary" type="button" id="deadlines-end-all"{% if not notion_ready %} disabled{% endif %}>마감된 {{ to_end }}건 모두 종료 처리</button>{% endif %}
+{# 진행과 결과 글자는 home.js가 쓴다 #}
+<p class="deadlines-status" id="deadlines-bulk" role="status" tabindex="-1"></p>
 {% if sweep.listed %}
 <ol class="jobs">
   {% for job in sweep.listed %}
