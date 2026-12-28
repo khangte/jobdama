@@ -695,6 +695,9 @@ async def test_collect_presets_save_load_delete(collect_client, tmp_path):
         assert reloaded.presets["부산"].region == "busan"
         assert (await client.delete("/api/v1/collect/presets/부산")).json() == {"presets": {}}
         assert (await client.delete("/api/v1/collect/presets/부산")).status_code == 404
+        await client.put("/api/v1/collect/presets", json={"name": "백엔드/서울", "settings": cfg})
+        res = await client.delete("/api/v1/collect/presets/%EB%B0%B1%EC%97%94%EB%93%9C%2F%EC%84%9C%EC%9A%B8")
+        assert res.json() == {"presets": {}}  # 화면은 encodeURIComponent로 보내지만 서버는 %2F를 /로 푼 경로를 받는다
 
 
 async def test_collect_runs_selected_preset(collect_client):

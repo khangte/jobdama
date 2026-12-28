@@ -128,7 +128,7 @@ async def put_preset(request: Request, body: PresetIn, runner: RunnerDep):
     return _presets(runner)
 
 
-@api.delete("/collect/presets/{name}")
+@api.delete("/collect/presets/{name:path}")
 async def delete_preset(request: Request, name: str, runner: RunnerDep):
     """저장한 조건을 지운다."""
     if denied := foreign_origin(request):
