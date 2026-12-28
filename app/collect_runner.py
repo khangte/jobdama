@@ -2,7 +2,7 @@
 
 사이트 목록 → 후보 링크 → 한 건씩 JobService.run_one(선별·중복 판정·저장) 순서로 돌린다.
 목록은 사이트 순서대로 받고, 공고 상세는 사이트끼리 동시에(같은 사이트 안에서는 한 건씩) 처리한다.
-끝나면 결과를 JSON 파일에 원자적으로 써서 재시작 뒤에도 마지막 결과를 보여 준다.
+결과와 실행 기록은 메모리에만 둔다(서버를 재시작하면 비워진다). 설정과 제외 기억은 파일에 남긴다.
 """
 
 from __future__ import annotations
@@ -35,7 +35,6 @@ SKIPPED_KEPT_DAYS = 30  # 선별에서 제외한 공고를 다시 받지 않는 
 _NOT_SCREENING = {"sites", "max_per_site", "sort", "job_labels", "my_skills",
                   "fit_top_count", "fit_high_count", "fit_mid_count"}
 INCRUIT_HTTP_520_ERROR = "인크루트 공고를 가져오지 못해 이 사이트의 수집을 중단했어요 (HTTP 520)."
-_LEGACY_INCRUIT_ERROR = "인크루트 접속 인증 필요: 브라우저로 인크루트 공고를 열어 휴대폰 인증을 한 뒤 다시 담기를 실행하세요."
 
 
 class AlreadyRunning(Exception):
@@ -44,45 +43,6 @@ class AlreadyRunning(Exception):
 
 class NotionNotReady(Exception):
     """노션이 연결되지 않아 수집할 수 없음."""
-
-
-def _update_site_errors(run: dict) -> None:
-    """이전 실행 기록의 인크루트 오류를 확인된 응답 코드로 표시한다."""
-    for site in run["sites"]:
-        if isinstance(site, dict) and site.get("error") == _LEGACY_INCRUIT_ERROR:
-            site["error"] = INCRUIT_HTTP_520_ERROR
-
-
-def load_last(path: Path) -> dict | None:
-    """마지막 실행 결과 파일을 읽는다. 없거나 깨졌으면 None."""
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return None
-    except (OSError, ValueError) as e:
-        log.warning("수집 결과 파일을 읽지 못함 %s: %s", path, e)
-        return None
-    if not (isinstance(data, dict) and isinstance(data.get("items"), list) and isinstance(data.get("sites"), list)
-            and data.get("started_at")):
-        log.warning("수집 결과 파일 형식이 맞지 않음 %s", path)
-        return None
-    _update_site_errors(data)
-    return data
-
-
-def load_history(path: Path) -> list[dict]:
-    """실행 기록 파일(최근 실행 요약 목록, 최신 먼저)을 읽는다. 없거나 깨졌으면 빈 목록, 형식이 틀린 항목은 버린다."""
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return []
-    except (OSError, ValueError) as e:
-        log.warning("실행 기록 파일을 읽지 못함 %s: %s", path, e)
-        return []
-    history = [r for r in data if isinstance(r, dict) and r.get("started_at") and isinstance(r.get("sites"), list)] if isinstance(data, list) else []
-    for run in history:
-        _update_site_errors(run)
-    return history
 
 
 def condition_key(cfg: CollectConfig) -> str:
@@ -138,12 +98,11 @@ def _now() -> str:
 class CollectRunner:
     """한 번에 하나의 수집 실행을 관리한다."""
 
-    def __init__(self, service: JobService, fetcher: Fetcher, result_path: Path, config_path: Path, *,
+    def __init__(self, service: JobService, fetcher: Fetcher, config_path: Path, *,
                  browser: Fetcher | None = None, sources: tuple[ListingSource, ...] | None = None, screen=None):
         """sources·screen은 테스트용 덮어쓰기다. 주면 저장된 설정으로 만든 값보다 우선한다."""
         self._service = service
         self._fetcher = fetcher
-        self._path = result_path
         self._config_path = config_path
         self._sources = sources
         self._screen = screen
@@ -151,11 +110,9 @@ class CollectRunner:
         self._presets_path = config_path.with_name("collect_presets.json")
         self.presets = load_presets(self._presets_path)  # 이름 → 저장한 조건. 불러오기만 하고 실행 조건은 바꾸지 않는다
         self._collector = batch_collector(fetcher, browser)
-        self._last = load_last(result_path)
-        self._history_path = result_path.with_name("collect_history.json")
-        # 기록 파일이 생기기 전의 마지막 결과도 첫 기록으로 보여 준다
-        self.history = load_history(self._history_path) or ([run_summary(self._last)] if self._last else [])
-        self._skipped_path = result_path.with_name("collect_skipped.json")
+        self._last: dict | None = None
+        self.history: list[dict] = []  # 최근 실행 요약, 최신 먼저
+        self._skipped_path = config_path.with_name("collect_skipped.json")
         self._skipped = load_skipped(self._skipped_path)
         self._current: dict | None = None
         self._task: asyncio.Task | None = None
@@ -224,7 +181,7 @@ class CollectRunner:
         return copy.deepcopy(self._current if self.running else self._last)
 
     async def aclose(self) -> None:
-        """실행 중이면 취소하고 기다린다. 취소된 실행은 파일을 쓰지 않아 이전 결과가 남는다."""
+        """실행 중이면 취소하고 기다린다. 취소된 실행은 결과로 남기지 않는다."""
         if self.running:
             self._task.cancel()
             await asyncio.wait([self._task])
@@ -265,15 +222,7 @@ class CollectRunner:
         run["stopped"] = self._stop
         run["finished_at"] = _now()
         self._last, self._current = run, None
-        try:
-            write_json(self._path, run)
-        except OSError:
-            log.exception("수집 결과 파일 쓰기 실패")
         self.history = [run_summary(run), *self.history][:HISTORY_KEPT]
-        try:
-            write_json(self._history_path, self.history)
-        except OSError:
-            log.exception("실행 기록 파일 쓰기 실패")
         if not run["dry_run"]:
             self._save_skipped(key, new_skips)
 

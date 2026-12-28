@@ -371,3 +371,15 @@
   .words-grid .new-setting { display: none; }
 }
 .words-grid .field input[type=checkbox] { width: 18px; height: 18px; min-height: 0; margin: 0 8px 0 0; padding: 0; vertical-align: -4px; }
+
+/* 실행 기록이 없을 때의 빈 상자: 공고 담기의 빈 상자와 같은 모양. 모바일은 위쪽 상태 상자가 대신 알린다. */
+.run-empty { display: none; }
+@media (min-width: 481px) {
+  .run-empty { display: block; }
+  .collect-layout .empty-collect { padding: 32px 24px; }
+  .empty-collect h3 { font-weight: 700; }
+  .empty-collect p { margin-top: 6px; font-size: 14px; line-height: 1.7; }
+}
+@media (min-width: 481px) and (max-width: 1099px) {
+  .history-empty { order: 1; }
+}

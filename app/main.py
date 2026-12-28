@@ -56,7 +56,7 @@ async def lifespan(app: FastAPI):
     app.state.service = service
     paced = HttpFetcher(http_client, concurrency=len(SITE_KEYS), pacer=pacer)
     app.state.collect = CollectRunner(
-        service, paced, Path(settings.collect_result_path), Path(settings.collect_config_path), browser=browser)
+        service, paced, Path(settings.collect_config_path), browser=browser)
     app.state.deadlines = DeadlineSweepRunner(service, paced, browser)
     app.state.problems = problems
     try:

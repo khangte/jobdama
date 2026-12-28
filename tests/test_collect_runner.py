@@ -1,4 +1,4 @@
-"""수집 실행기: 가짜 수집기·가짜 노션으로 사이트 순회, 판정 기록, 결과 파일을 검증한다 (네트워크 없음)."""
+"""수집 실행기: 가짜 수집기와 가짜 노션으로 사이트 순회, 판정 기록, 실행 결과를 검증한다 (네트워크 없음)."""
 
 import asyncio
 import json
@@ -7,8 +7,7 @@ from datetime import date, datetime, timedelta
 import pytest
 
 import app.collect_runner as runner_mod
-from app.collect_runner import (INCRUIT_HTTP_520_ERROR, AlreadyRunning, CollectRunner, NotionNotReady, load_history, load_last,
-                                load_skipped)
+from app.collect_runner import (INCRUIT_HTTP_520_ERROR, AlreadyRunning, CollectRunner, NotionNotReady, load_skipped)
 from app.collection.collect_config import CONFIG_PROBLEM, CollectConfig, save_config
 from app.collection.fetcher import FetchError
 from app.collection.listing import ListingRequest, ListingSource
@@ -62,7 +61,7 @@ def make(tmp_path, mapping=None, sources=SOURCES, screen=lambda p: (p, None), st
     config_path = tmp_path / "collect_settings.json"
     if cfg:
         save_config(config_path, cfg)
-    runner = CollectRunner(service, fetcher, tmp_path / "data" / "last.json", config_path, sources=sources, screen=screen)
+    runner = CollectRunner(service, fetcher, config_path, sources=sources, screen=screen)
     return runner, store, service
 
 
@@ -72,14 +71,12 @@ async def run_all(runner, dry_run=False):
     return runner.snapshot()
 
 
-async def test_run_saves_and_persists(tmp_path):
+async def test_run_saves_and_keeps_result(tmp_path):
     runner, _, service = make(tmp_path)
     run = await run_all(runner)
     assert [i["status"] for i in run["items"]] == ["저장 완료", "저장 완료"]
     assert all(i["company"] for i in run["items"])  # 화면 마크용 회사명
-    saved = json.loads((tmp_path / "data" / "last.json").read_text(encoding="utf-8"))
-    assert saved["sites"][0]["saved"] == 1 and saved["finished_at"] and saved["items"] == run["items"]
-    assert not list((tmp_path / "data").glob("*.tmp")) and not service.jobs
+    assert run["sites"][0]["saved"] == 1 and run["finished_at"] and not service.jobs
 
 
 async def test_skip_reason_recorded(tmp_path):
@@ -174,7 +171,7 @@ async def test_notion_disconnected_mid_run_finishes(tmp_path):
     holder["service"] = service
     run = await run_all(runner)
     assert [i["status"] for i in run["items"]] == ["저장 완료", "저장 실패"]
-    assert run["finished_at"] and load_last(tmp_path / "data" / "last.json")["items"] == run["items"]
+    assert run["finished_at"] and runner.snapshot()["items"] == run["items"]
 
 
 async def test_start_twice_raises(tmp_path):
@@ -188,41 +185,32 @@ async def test_start_twice_raises(tmp_path):
         runner.start("screen", False)
 
 
-def test_load_last_missing_or_corrupt(tmp_path):
-    assert load_last(tmp_path / "none.json") is None
-    for name, text in (("bad.json", "{"), ("list.json", "[]"), ("items.json", '{"items": []}'),
-                       ("nostart.json", '{"items": [], "sites": []}'),
-                       ("nosites.json", '{"items": [], "started_at": "x"}')):
-        (tmp_path / name).write_text(text)
-        assert load_last(tmp_path / name) is None
+async def test_restart_starts_empty(tmp_path):
+    """결과와 실행 기록은 메모리에만 있어 새 실행기는 비어 있다."""
+    runner, _, _ = make(tmp_path)
+    await run_all(runner)
+    assert runner.snapshot() and runner.history
+    again, _, _ = make(tmp_path)
+    assert again.snapshot() is None and again.history == []
 
 
-async def test_restart_reads_last(tmp_path):
-    runner, _, service = make(tmp_path)
-    run = await run_all(runner)
-    again = CollectRunner(service, MapFetcher({}), tmp_path / "data" / "last.json", tmp_path / "c.json", sources=())
-    assert again.snapshot()["items"] == run["items"]
-
-
-async def test_cancel_keeps_previous_file(tmp_path):
+async def test_cancel_keeps_previous_result(tmp_path):
     runner, _, _ = make(tmp_path, delay=0.05)
-    path = tmp_path / "data" / "last.json"
-    path.parent.mkdir()
-    path.write_text('{"previous": true}')
+    previous = await run_all(runner)
     runner.start("screen", False)
     await asyncio.sleep(0.02)
     await runner.aclose()
-    assert path.read_text() == '{"previous": true}' and not runner.running
+    assert runner.snapshot() == previous and len(runner.history) == 1 and not runner.running
 
 
-async def test_stop_finishes_current_and_writes_partial(tmp_path):
+async def test_stop_finishes_current_and_keeps_partial(tmp_path):
     runner, _, _ = make(tmp_path, delay=0.05)
     assert not runner.stop()
     runner.start("screen", False)
     await asyncio.sleep(0.02)  # 사람인 목록을 받는 중
     assert runner.stop() and runner.stopping
     await runner.wait()
-    run = json.loads((tmp_path / "data" / "last.json").read_text())
+    run = runner.snapshot()
     assert run["stopped"] and [s["key"] for s in run["sites"]] == ["saramin"] and run["items"] == []
     assert not runner.running and not runner.stopping
 
@@ -267,33 +255,20 @@ def test_corrupt_config_problem(tmp_path):
 
 
 async def test_run_history_keeps_recent_summaries(tmp_path):
-    """실행마다 공고 목록 없는 요약을 최신 먼저 남기고, 새 실행기도 파일에서 읽으며, 최대 개수를 넘으면 오래된 것부터 버린다."""
+    """실행마다 공고 목록 없는 요약을 최신 먼저 남기고, 최대 개수를 넘으면 오래된 것부터 버린다."""
     runner, _, _ = make(tmp_path, sources=())
     assert runner.history == []
     await run_all(runner, dry_run=True)
     await run_all(runner)
     assert [h["dry_run"] for h in runner.history] == [False, True]
     assert "items" not in runner.history[0] and runner.history[0]["finished_at"]
-    again, _, _ = make(tmp_path, sources=())
-    assert again.history == runner.history
+    previous = runner.history
     runner_mod.HISTORY_KEPT, kept = 2, runner_mod.HISTORY_KEPT
     try:
-        await run_all(again)
+        await run_all(runner)
     finally:
         runner_mod.HISTORY_KEPT = kept
-    assert len(again.history) == 2 and again.history[1] == runner.history[0]
-
-
-def test_run_history_seeds_from_last_result(tmp_path):
-    """기록 파일이 없으면 마지막 결과를 첫 기록으로 쓰고, 깨진 기록 파일은 빈 목록으로 본다."""
-    data = tmp_path / "data"
-    data.mkdir()
-    (data / "last.json").write_text(json.dumps({"started_at": "2026-12-09T09:30:00+09:00", "finished_at": None, "trigger": "schedule",
-                                                "dry_run": False, "error": None, "stopped": False, "sites": [], "items": [{"x": 1}]}), encoding="utf-8")
-    runner, _, _ = make(tmp_path, sources=())
-    assert [h["started_at"] for h in runner.history] == ["2026-12-09T09:30:00+09:00"] and "items" not in runner.history[0]
-    (data / "collect_history.json").write_text("{깨짐", encoding="utf-8")
-    assert load_history(data / "collect_history.json") == []
+    assert len(runner.history) == 2 and runner.history[1] == previous[0]
 
 
 async def test_duplicate_across_keywords_processed_once(tmp_path):
@@ -418,7 +393,7 @@ def memory_make(tmp_path, ids=(100,), screen=skip_all, sources=SOURCES[:1], mapp
 
 
 def memory_file(tmp_path):
-    return tmp_path / "data" / "collect_skipped.json"
+    return tmp_path / "collect_skipped.json"
 
 
 def remembered_urls(tmp_path):
@@ -560,7 +535,7 @@ async def test_memory_write_failure_keeps_run_result(tmp_path, monkeypatch):
     runner, _, _ = memory_make(tmp_path)
     run = await run_all(runner)
     assert run["error"] is None and run["finished_at"] and run["sites"][0]["skipped"] == 1
-    assert load_last(tmp_path / "data" / "last.json")["items"] == run["items"] and runner.history
+    assert runner.history
     assert (await run_all(runner))["sites"][0]["remembered"] == 1  # 메모리에는 남는다
 
 

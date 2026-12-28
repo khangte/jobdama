@@ -640,13 +640,16 @@ async def test_collect_settings_redirects(collect_client):
     assert res.status_code == 307 and res.headers["location"] == "/collect#settings-form"
 
 
-async def test_collect_page_ignores_wrong_shape_result_file(collect_client, tmp_path):
-    (tmp_path / "data").mkdir()
-    (tmp_path / "data" / "last.json").write_text('{"items": []}')
-    client, _, _ = collect_client(sources=())
+async def test_collect_page_shows_empty_boxes_before_first_run(collect_client):
+    """실행 전에는 최근 실행, 사이트별 집계, 공고별 결과가 모두 빈 상자로 보이고, 실행하면 사라진다."""
+    client, runner, _ = collect_client()
+    empty = ("최근 실행이 없어요.", "사이트별 집계가 없어요.", "담기 실행을 누르거나 스케줄을 등록하세요.</p></div>")
     async with client:
-        res = await client.get("/collect")
-    assert res.status_code == 200 and "아직 실행 기록이 없어요." in res.text
+        before = (await client.get("/collect")).text
+        runner.start("screen", True)
+        await runner.wait()
+        after = (await client.get("/collect")).text
+    assert all(text in before for text in empty) and not any(text in after for text in empty)
 
 
 EXPECTED_ROUTES = {
@@ -964,15 +967,3 @@ async def test_collect_results_show_remembered_count(collect_client):
         runner.start("screen", False)
         await runner.wait()
         assert "이전에 제외 1건" in (await client.get("/collect/results")).text
-
-
-async def test_collect_results_tolerate_old_result_without_remembered(collect_client, tmp_path):
-    (tmp_path / "data").mkdir()
-    site = {"key": "saramin", "name": "사람인", "candidates": 1, "saved": 0, "exists": 0, "skipped": 0, "failed": 0, "error": None}
-    (tmp_path / "data" / "last.json").write_text(json.dumps(
-        {"started_at": "2026-12-20T09:00:00+09:00", "finished_at": "2026-12-20T09:01:00+09:00", "trigger": "screen",
-         "dry_run": False, "error": None, "stopped": False, "sites": [site], "items": []}), encoding="utf-8")
-    client, _, _ = collect_client(sources=())
-    async with client:
-        res = await client.get("/collect/results")
-    assert res.status_code == 200 and "사람인 후보 1건" in res.text and "이전에 제외" not in res.text
