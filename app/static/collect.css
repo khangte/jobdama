@@ -81,12 +81,17 @@
   .settings-group .field textarea{height:80px;min-height:80px;padding:8px 10px;font-size:11px;line-height:1.4}
   .collect-pagination{display:grid;gap:14px;margin-top:24px}
   .pagination-info{text-align:center;color:var(--muted);font-size:12px;line-height:18px}
-  .collect-layout .pagination-controls{display:grid;grid-template-columns:52px minmax(0,444px) 52px;gap:8px;justify-content:center;align-items:start}
-  .collect-layout .pagination-numbers{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px}
-  .pagination-numbers .page-button{font-size:13px}
-  .page-button{min-width:0;min-height:44px;padding:10px 4px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text);font-size:12px;font-weight:500;line-height:20px}
+  .collect-layout .pagination-controls{display:flex;justify-content:center;align-items:center;gap:12px}
+  .collect-layout .pagination-numbers{display:flex;gap:4px}
+  .pagination-numbers .page-button,.pagination-gap{width:44px}
+  .pagination-gap{align-self:center;text-align:center;color:var(--muted)}
+  .pagination-numbers .page-button{font-size:14px}
+  .page-button[data-collect-focus="prev"]::before,.page-button[data-collect-focus="next"]::after{content:"";display:inline-block;width:7px;height:7px;border:solid currentColor;border-width:1.5px 1.5px 0 0}
+  .page-button[data-collect-focus="prev"]::before{margin-right:8px;transform:rotate(-135deg)}
+  .page-button[data-collect-focus="next"]::after{margin-left:8px;transform:rotate(45deg)}
+  .page-button{min-width:0;min-height:44px;padding:10px 8px;border:0;border-radius:8px;background:transparent;color:var(--text);font-size:14px;font-weight:500;line-height:20px;white-space:nowrap}
   .page-button:hover:not(:disabled){background:var(--run-bg)}
-  .page-button[aria-current="page"]{background:var(--run-bg);color:var(--blue);border-color:#bcd0fa;font-weight:700}
+  .page-button[aria-current="page"]{background:var(--blue);color:#fff;font-weight:700}
   .page-button:disabled{cursor:default;opacity:.5}
 }
 .loading-dots{display:inline-block;width:1.2em}.loading-dots::after{content:"";animation:loading-dots 2s steps(1) infinite}@keyframes loading-dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}@media(prefers-reduced-motion:reduce){.loading-dots::after{animation:none;content:"..."}}

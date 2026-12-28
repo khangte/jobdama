@@ -29,6 +29,14 @@
     return button;
   }
 
+  function pageSlots(current, pages) {
+    // 현재 쪽이 늘 가운데인 9칸. 0은 빈칸, null은 생략 표시라 이전·다음 자리가 움직이지 않는다.
+    const slots = Array.from({ length: 9 }, (_, i) => current - 4 + i).map((page) => (page >= 1 && page <= pages ? page : 0));
+    if (current - 4 > 1) slots.splice(0, 2, 1, null);
+    if (current + 4 < pages) slots.splice(7, 2, null, pages);
+    return slots;
+  }
+
   function renderCollectPagination() {
     // 폴링 조각 밖에 둔 페이지 상태를 현재 목록에 다시 적용한다.
     const root = document.getElementById("collect");
@@ -63,10 +71,14 @@
     nav.setAttribute("aria-label", "공고별 결과 페이지 이동");
     const numbers = document.createElement("div");
     numbers.className = "pagination-numbers";
-    for (let page = Math.max(1, collectPage - 4); page <= Math.min(pages, collectPage + 4); page++) {
-      const button = collectPageButton(String(page), page, `page-${page}`, false, page === collectPage);
-      button.style.gridColumn = String(page - collectPage + 5);
-      numbers.append(button);
+    for (const page of pageSlots(collectPage, pages)) {
+      if (!page) {
+        const gap = document.createElement("span");
+        gap.className = "pagination-gap";
+        gap.textContent = page === null ? "⋯" : "";
+        gap.setAttribute("aria-hidden", "true");
+        numbers.append(gap);
+      } else numbers.append(collectPageButton(String(page), page, `page-${page}`, false, page === collectPage));
     }
     nav.append(collectPageButton("이전", collectPage - 1, "prev", collectPage === 1), numbers,
       collectPageButton("다음", collectPage + 1, "next", collectPage === pages));

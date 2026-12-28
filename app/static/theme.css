@@ -217,9 +217,9 @@ dialog::backdrop{background:rgba(18,26,51,.36);backdrop-filter:none}
 .filter-list a[href$="=partial"]{--st:var(--st-partial)}
 .filter-list a[href$="=skipped"]{--st:var(--st-skipped)}.filter-list a[href$="=failed"]{--st:var(--st-failed)}
 .empty-collect{border-style:dashed;background:none}
-.page-button{border-color:var(--rule);border-radius:20px;background:var(--sheet);font-size:13px}
-.page-button:hover:not(:disabled){background:var(--desk)}
-.page-button[aria-current="page"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.page-button{font-size:14px}
+.page-button:hover:not(:disabled){background:var(--sheet)}
+.page-button[aria-current="page"],.page-button[aria-current="page"]:hover:not(:disabled){background:var(--brand);color:#fff}
 
 /* 태블릿: 상태 패널을 따로 두지 않고 데스크톱처럼 담기 실행 패널 안에 상태를 쓴다 */
 @media(max-width:1099.98px){
