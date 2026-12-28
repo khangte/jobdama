@@ -27,7 +27,11 @@
         <strong id="run-preset-name">{{ run.preset if running and run and run.preset else '현재 설정' }}</strong>
         <div class="run-selection-details"><span id="run-sites"></span><span id="run-max-links"></span></div>
       </div>
-      <label class="preview-check"><input type="checkbox" name="dry_run"{% if running %} disabled{% if run and run.dry_run %} checked{% endif %}{% endif %}><span class="collect-narrow">미리보기 (Notion에 저장하지 않음)</span><span class="collect-wide">미리보기 (저장 안 함)</span></label>
+      {# 체크박스 값은 조각이 교체돼도 collect.js가 유지한다. 다시 확인은 481px 이상 전용 #}
+      <div class="run-checks">
+        <label class="preview-check"><input type="checkbox" name="dry_run"{% if running %} disabled{% if run and run.dry_run %} checked{% endif %}{% endif %}><span class="collect-narrow">미리보기 (Notion에 저장하지 않음)</span><span class="collect-wide">미리보기 (저장 안 함)</span></label>
+        <label class="recheck-check"><input type="checkbox" name="recheck_skipped"{% if running %} disabled{% if run and run.recheck_skipped %} checked{% endif %}{% endif %}>이전에 제외한 공고도 다시 확인</label>
+      </div>
       {% if running %}<button class="danger" type="button" id="collect-stop"{% if stopping %} disabled{% endif %}><span class="button-label" data-alt="{{ '중지' if stopping else '중지하는 중' }}">{{ '중지하는 중' if stopping else '중지' }}</span></button>{% endif %}
       <button class="primary" type="submit" id="collect-run"{% if running or not notion_ready %} disabled{% endif %}><span class="button-label" data-alt="{{ '담기 실행' if running else '담는 중' }}">{{ '담는 중' if running else '담기 실행' }}</span></button>
     </form>

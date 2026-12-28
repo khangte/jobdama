@@ -27,6 +27,7 @@ class CollectIn(BaseModel):
     dry_run: bool = False  # True면 노션에서 읽기만 하고 쓰지 않는다
     trigger: Literal["schedule", "screen"] = "schedule"
     preset: str | None = None  # 보관한 조건 이름. 주면 이번 실행만 그 조건으로 돌고 현재 설정은 바꾸지 않는다
+    recheck_skipped: bool = False  # True면 이번 실행만 이전에 제외한 공고도 다시 검사한다
 
 
 @api.post("/collect", status_code=202)
@@ -38,7 +39,7 @@ async def start_collect(request: Request, runner: RunnerDep, body: CollectIn | N
     if body.preset is not None and body.preset not in runner.presets:
         return JSONResponse({"problems": [f"보관한 조건 없음: {body.preset}"]}, status_code=404)
     try:
-        runner.start(body.trigger, body.dry_run, body.preset)
+        runner.start(body.trigger, body.dry_run, body.preset, body.recheck_skipped)
     except NotionNotReady:
         return JSONResponse({"problems": ["노션 미연결: 먼저 노션을 연결"]}, status_code=503)
     except AlreadyRunning:

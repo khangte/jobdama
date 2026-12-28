@@ -39,9 +39,12 @@
 .preset-status{grid-column:1 / -1;font-size:12px;line-height:18px;color:var(--ok)}
 @media(max-width:600px){.settings-form{margin-top:24px;gap:18px}.settings-intro h2{font-size:20px}.settings-lead{font-size:12px}.settings-group{padding:23px 19px;gap:20px}.settings-group h3,.words-details summary{font-size:16px}.sites-panel{gap:16px}.site-row{gap:18px}.settings-group .site-field legend{margin-bottom:8px}.search-panel{padding-bottom:36px}.search-grid,.words-grid{grid-template-columns:1fr;gap:23px}.search-grid{grid-auto-rows:minmax(133px,auto)}.words-details[open] summary{margin-bottom:20px}.words-counts{display:block;margin:6px 0 0}.settings-group .field textarea{height:94px;min-height:94px;font-size:11px}.words-grid .field-hint{font-size:10px}.words-grid{gap:18px}.settings-actions{display:grid;grid-template-columns:minmax(0,1fr)}.settings-actions button{width:100%;order:initial!important}.settings-status{order:initial!important}}
 .chip-list .site-chip{justify-content:center;gap:4px;padding-inline:4px;white-space:nowrap}
-.copy-desktop,.collect-pagination,.settings-toggle,.run-status,.sieve,.words-counts-wide,.retry-link,.preset-row,.preset-save,.run-history{display:none}
+.copy-desktop,.collect-pagination,.settings-toggle,.run-status,.sieve,.words-counts-wide,.retry-link,.preset-row,.preset-save,.run-history,.recheck-check{display:none}
+.run-checks{display:contents}
 /* 결과 페이지 나누기는 태블릿부터. 좁으면 번호를 윗줄에 두고 칸을 줄여 가로로 넘치지 않게 한다 */
 @media(min-width:481px){
+  .run-checks{display:flex;flex-direction:column;gap:8px}
+  .recheck-check{display:flex;align-items:center;gap:8px;font-size:12px}.recheck-check input{accent-color:var(--blue);width:16px;height:16px}
   .collect-pagination{display:grid;gap:14px;margin-top:24px}
   .pagination-info{text-align:center;color:var(--muted);font-size:12px;line-height:18px}
   .collect-layout .pagination-controls{display:flex;justify-content:center;align-items:center;gap:12px}

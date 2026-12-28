@@ -73,9 +73,16 @@
   }
 
   .run-selection strong, .run-selection-details { overflow-wrap: anywhere; }
-  .run-panel .run-controls .preview-check {
+  .run-checks {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 4px 20px;
     order: 3;
     grid-column: 1 / span 2;
+  }
+  .run-checks .recheck-check { color: var(--pencil); }
+  .run-panel .run-controls .preview-check {
     white-space: nowrap;
     color: var(--pencil);
   }

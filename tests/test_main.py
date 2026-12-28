@@ -339,6 +339,15 @@ async def test_collect_dry_run(collect_client):
     assert last["running"] is False and last["run"]["dry_run"] is True
 
 
+@pytest.mark.parametrize("body,expected", [(None, False), ({"recheck_skipped": False}, False), ({"recheck_skipped": True}, True)])
+async def test_collect_recheck_skipped(collect_client, body, expected):
+    client, runner, _ = collect_client(sources=())
+    async with client:
+        assert (await client.post("/api/v1/collect", json=body)).status_code == 202
+        await runner.wait()
+    assert runner.snapshot()["recheck_skipped"] is expected
+
+
 async def test_collect_conflict(collect_client):
     client, runner, _ = collect_client(delay=0.05)
     async with client:
@@ -957,15 +966,6 @@ async def test_sweep_job_deadline_check_and_fix(monkeypatch):
     assert "고치기" not in page and "공고 0" in page  # 고친 공고도 결과 목록에 남는다
 
 
-async def test_collect_results_show_remembered_count(collect_client):
-    """이전에 제외한 공고가 있을 때만 건수를 보인다."""
-    client, runner, _ = collect_client(screen=lambda p: (p, "근무지 제외: 부산"))
-    async with client:
-        runner.start("screen", False)
-        await runner.wait()
-        assert "이전에 제외" not in (await client.get("/collect/results")).text
-        runner.start("screen", False)
-        await runner.wait()
 async def test_deadlines_end_all_button_counts_unhandled_closed(monkeypatch):
     """처리하지 않은 마감 공고가 2건 이상일 때만 모두 종료 처리 버튼을 보인다."""
     from tests.test_deadline_sweep import sa
@@ -984,6 +984,15 @@ async def test_deadlines_end_all_button_counts_unhandled_closed(monkeypatch):
         assert "deadlines-end-all" not in (await client.get("/deadlines")).text
 
 
+async def test_collect_results_show_remembered_count(collect_client):
+    """이전에 제외한 공고가 있을 때만 건수를 보인다."""
+    client, runner, _ = collect_client(screen=lambda p: (p, "근무지 제외: 부산"))
+    async with client:
+        runner.start("screen", False)
+        await runner.wait()
+        assert "이전에 제외 1건" not in (await client.get("/collect/results")).text
+        runner.start("screen", False)
+        await runner.wait()
         assert "이전에 제외 1건" in (await client.get("/collect/results")).text
 
 

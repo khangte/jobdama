@@ -156,10 +156,11 @@ class CollectRunner:
         self._stop = True
         return True
 
-    def start(self, trigger: str, dry_run: bool, preset: str | None = None) -> None:
+    def start(self, trigger: str, dry_run: bool, preset: str | None = None, recheck_skipped: bool = False) -> None:
         """백그라운드 실행을 시작한다. 실행 중이면 AlreadyRunning, 노션 미연결이면 NotionNotReady.
 
         preset을 주면 그 보관한 조건으로 돌고 self.config는 바꾸지 않는다. 없는 이름이면 KeyError.
+        recheck_skipped면 이번 실행은 이전에 제외한 공고도 다시 검사한다. 제외 기억은 지우지 않는다.
         """
         cfg = self.config if preset is None else self.presets[preset]
         if self.running:
@@ -167,7 +168,7 @@ class CollectRunner:
         if not self._service.notion_ready:
             raise NotionNotReady
         self._current = {"started_at": _now(), "finished_at": None, "trigger": trigger, "preset": preset,
-                         "dry_run": dry_run, "error": None, "stopped": False, "sites": [], "items": []}
+                         "dry_run": dry_run, "recheck_skipped": recheck_skipped, "error": None, "stopped": False, "sites": [], "items": []}
         self._stop = False
         # 지금의 설정을 실행에 고정한다: 실행 중 update_config는 다음 실행부터 적용된다
         self._task = asyncio.create_task(self._run(self._current, cfg))
@@ -192,7 +193,7 @@ class CollectRunner:
         """전체 사이트를 돌고 결과를 기록한다. 예상 못 한 오류는 실행 오류로 남기고 끝낸다."""
         tasks: list[asyncio.Task] = []
         key = condition_key(cfg)
-        known_skips = self._skipped.get(key, {})
+        known_skips = {} if run["recheck_skipped"] else self._skipped.get(key, {})
         new_skips: dict[str, dict] = {}  # 취소된 실행의 것이 남지 않도록 끝날 때 합친다
         try:
             seen: set[str] = set()

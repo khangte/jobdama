@@ -586,3 +586,18 @@ async def test_block_on_later_page_keeps_only_stored(tmp_path):
     assert runner._fetcher.urls == [SA_LIST, other]
     assert run["sites"][0]["error"] == "HTTP 403" and run["sites"][0]["candidates"] == 1
     assert [i["url"] for i in run["items"]] == [SA_URL]
+
+
+async def test_recheck_skipped(tmp_path):
+    """다시 확인을 켠 실행만 제외 기억을 쓰지 않는다. 그때 저장한 공고는 기억에 남아도 저장한 공고로 본다."""
+    await run_all(memory_make(tmp_path)[0])  # 100을 제외로 기억한다
+    runner, store, _ = memory_make(tmp_path, screen=lambda p: (p, None))
+    run = await run_all(runner)  # 기본값: 기억을 쓴다
+    assert run["sites"][0]["remembered"] == 1 and not run["items"] and run["recheck_skipped"] is False
+    runner.start("screen", False, recheck_skipped=True)
+    await runner.wait()
+    run = runner.snapshot()
+    assert run["sites"][0]["remembered"] == 0 and run["sites"][0]["saved"] == 1 and run["recheck_skipped"] is True
+    assert remembered_urls(tmp_path) == {VIEW + "100"}  # 지우지 않는다
+    run = await run_all(runner)
+    assert run["sites"][0]["exists"] == 1 and run["sites"][0]["remembered"] == 0 and store.create_calls == 1

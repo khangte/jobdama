@@ -114,6 +114,7 @@
     collectPageFocus = document.activeElement.closest?.(".collect-pagination")
       ? document.activeElement.dataset.collectFocus : null;
     historyOpen = Boolean(document.querySelector(".run-history")?.open);  // 2초 폴링 교체에도 펼친 기록을 유지
+    keepRunChecks();
   });
   document.addEventListener("htmx:afterSwap", (event) => {
     if (event.target.id !== "collect" && event.detail.target?.id !== "collect") return;
@@ -121,6 +122,7 @@
     const history = document.querySelector(".run-history");
     if (history) history.open = historyOpen;
     restoreRunPreset();
+    restoreRunChecks();
     paintRetries();
     if (reasonJump) {
       reasonJump = false;
@@ -135,6 +137,19 @@
   });
   collectPaged.addEventListener("change", renderCollectPagination);
   renderCollectPagination();
+
+  // 실행 체크박스: 교체 뒤에도 고른 값을 유지한다. 미리보기가 몰래 풀리면 실제로 저장된다.
+  // 실행 중(disabled)에는 서버가 그린 값을 두고, 고른 값은 덮지 않는다
+  const runChecks = {};
+  function keepRunChecks() {
+    document.querySelectorAll("#collect-form input[type=checkbox]:not(:disabled)").forEach((box) => { runChecks[box.name] = box.checked; });
+  }
+  function restoreRunChecks() {
+    document.querySelectorAll("#collect-form input[type=checkbox]:not(:disabled)").forEach((box) => { box.checked = Boolean(runChecks[box.name]); });
+  }
+  // 뒤로 가기는 htmx가 저장해 둔 화면을 되살리므로 체크도 다시 입힌다
+  document.addEventListener("htmx:beforeHistorySave", keepRunChecks);
+  document.addEventListener("htmx:historyRestore", restoreRunChecks);
 
   // 실행 조건: 보관한 조건으로 이번 실행만 돌린다. 2초 폴링 교체에도 고른 값을 유지한다
   let runPreset = "";
@@ -181,6 +196,7 @@
     if (collectPending || runButton.disabled) return;
     collectPending = true;
     const dryRun = collectForm.elements.dry_run.checked;
+    const recheck = collectPaged.matches && collectForm.elements.recheck_skipped.checked;
     const presetSelect = collectForm.elements.preset;
     const preset = presetSelect && !presetSelect.disabled ? presetSelect.value : "";
     let started = false;
@@ -194,11 +210,14 @@
         const res = await fetch("/api/v1/collect", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ dry_run: dryRun, trigger: "screen", ...(preset && { preset }) }),
+          body: JSON.stringify({ dry_run: dryRun, trigger: "screen", ...(preset && { preset }), ...(recheck && { recheck_skipped: true }) }),
         });
         if (res.status === 202) {
           collectPage = 1;
           started = true;  // 조각 교체가 버튼 상태를 정한다
+          // 다시 확인은 이번 실행에만 쓴다. 기다리는 동안 교체된 현재 조각에서 푼다
+          const box = document.querySelector("#collect-form [name=recheck_skipped]");
+          if (box) box.checked = runChecks.recheck_skipped = false;
           return window.htmx && htmx.trigger(document.body, "collect-started");
         }
         errorMessage = { 404: "보관한 조건을 찾지 못했어요. 목록을 다시 확인하세요.", 409: "이미 담는 중이에요.", 503: "Notion이 연결되지 않았어요." }[res.status] || "요청 실패: 서버 응답 " + res.status;
