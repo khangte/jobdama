@@ -37,7 +37,8 @@
     </form>
     <p class="error" id="collect-error" role="alert" hidden></p>
   </section>
-  {# 최근 실행 기록은 태블릿과 데스크톱에서 보여 준다. #}
+  {# 최근 실행 기록은 태블릿과 데스크톱에서 보여 준다. 한 번도 실행하지 않았으면 빈 상자 셋 중 공고별 결과 하나만 보여 준다. #}
+  {% set fresh = not run and not history and not running %}
   {% if history %}
   {% set latest = history[0] %}
   {% set latest_site_errors = latest.sites|selectattr('error')|list|length %}
@@ -57,7 +58,7 @@
       {% endfor %}
     </tbody></table>
   </details>
-  {% else %}
+  {% elif not fresh %}
   <section class="panel empty-collect run-empty history-empty"><h3>최근 실행이 없어요.</h3><p>담기를 실행하면 실행 시각과 결과가 여기에 남아요.</p></section>
   {% endif %}
   </div>
@@ -99,7 +100,7 @@
       {% endfor %}
     </div>
   </section>
-  {% else %}
+  {% elif not fresh %}
   <section class="panel empty-collect run-empty">{% if running %}<h3>집계를 준비하고 있어요.</h3><p>첫 사이트의 목록을 받으면 여기에 표시해요.</p>{% else %}<h3>사이트별 집계가 없어요.</h3><p>담기를 실행하면 사이트마다 후보와 저장 건수를 보여 드려요.</p>{% endif %}</section>
   {% endif %}
   <section class="run-results" aria-label="공고별 결과">

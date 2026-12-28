@@ -650,15 +650,16 @@ async def test_collect_settings_redirects(collect_client):
 
 
 async def test_collect_page_shows_empty_boxes_before_first_run(collect_client):
-    """실행 전에는 최근 실행, 사이트별 집계, 공고별 결과가 모두 빈 상자로 보이고, 실행하면 사라진다."""
+    """실행 전에는 공고별 결과 빈 상자 하나만 보이고, 실행 중에는 집계 준비 상자가, 실행 뒤에는 빈 상자가 사라진다."""
     client, runner, _ = collect_client()
-    empty = ("최근 실행이 없어요.", "사이트별 집계가 없어요.", "담기 실행을 누르면 결과를 여기에 보여 드려요.</span></p></div>")
+    results_empty = "담기 실행을 누르면 결과를 여기에 보여 드려요.</span></p></div>"
     async with client:
         before = (await client.get("/collect")).text
         runner.start("screen", True)
         await runner.wait()
         after = (await client.get("/collect")).text
-    assert all(text in before for text in empty) and not any(text in after for text in empty)
+    assert results_empty in before and "최근 실행이 없어요." not in before and "사이트별 집계가 없어요." not in before
+    assert not any(text in after for text in (results_empty, "최근 실행이 없어요.", "사이트별 집계가 없어요."))
 
 
 EXPECTED_ROUTES = {
