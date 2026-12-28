@@ -31,6 +31,11 @@
   min-width: 0;
 }
 
+/* 분류를 고르면 고정된 상단 메뉴에 가리지 않고 왼쪽 패널과 같은 높이에서 시작한다 */
+.career-groups section { scroll-margin-top: 80px; }
+/* 목록이 줄 때 브라우저가 스크롤을 따로 옮기면 시작 위치가 분류마다 달라진다 */
+.career-groups { overflow-anchor: none; }
+
 .career-groups h2 {
   margin-bottom: 12px;
 }

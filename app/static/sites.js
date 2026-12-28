@@ -11,6 +11,9 @@ function filterCareerGroups(event) {
   for (const section of document.querySelectorAll(".career-groups section")) {
     section.hidden = selectedGroup !== "" && section.getAttribute("aria-labelledby") !== selectedGroup;
   }
+  // 고른 분류의 제목이 화면 위로 지나갔으면 빈 화면이 보이지 않게 제목부터 보여 준다
+  const section = selectedGroup && document.getElementById(selectedGroup).parentElement;
+  if (section && section.getBoundingClientRect().top < document.querySelector(".topbar").offsetHeight) section.scrollIntoView();
 }
 
 document.querySelector(".career-filters").addEventListener("click", filterCareerGroups);
