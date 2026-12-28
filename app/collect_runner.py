@@ -12,7 +12,6 @@ import copy
 import hashlib
 import json
 import logging
-import os
 from itertools import zip_longest
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -267,7 +266,7 @@ class CollectRunner:
         run["finished_at"] = _now()
         self._last, self._current = run, None
         try:
-            self._write(run)
+            write_json(self._path, run)
         except OSError:
             log.exception("수집 결과 파일 쓰기 실패")
         self.history = [run_summary(run), *self.history][:HISTORY_KEPT]
@@ -379,10 +378,3 @@ class CollectRunner:
                     any(m in job.message for m in BLOCK_MARKERS) or failures >= MAX_CONSECUTIVE_FETCH_FAILURES):
                 site["error"] = f"차단·연속 실패로 중단: {job.message}"
                 return
-
-    def _write(self, run: dict) -> None:
-        """같은 폴더의 임시 파일에 쓴 뒤 교체해, 쓰다 끊겨도 이전 결과가 깨지지 않게 한다."""
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self._path.with_name(self._path.name + ".tmp")
-        tmp.write_text(json.dumps(run, ensure_ascii=False), encoding="utf-8")
-        os.replace(tmp, self._path)

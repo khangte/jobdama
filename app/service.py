@@ -306,8 +306,6 @@ class JobService:
             notes.append("기업명 미확인으로 기업 연결 생략")
         if posting.expired:
             notes.append("마감된 공고")
-        if not target.site.verified:
-            notes.append(f"{target.site.name}는 미검증 사이트라 노션에서 값 확인 필요")
         if posting.body_found:
             self._finish(job, JobStatus.SAVED, ", ".join(notes))
         else:

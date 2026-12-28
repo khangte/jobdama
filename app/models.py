@@ -9,7 +9,6 @@ from zoneinfo import ZoneInfo
 KST = ZoneInfo("Asia/Seoul")
 
 SECTION_KEYS = ("주요 업무", "자격 요건", "우대 사항", "전형 절차")  # 하나라도 있으면 본문이 있는 공고
-EXTRA_SECTION_KEYS = ("기술 스택", "복지/기타")  # 저장 본문에만 쓰는 구간
 
 # 근무지 키 → 선별에서 주소에 있는지 볼 시·도 이름(별칭 포함). "충청" 같은 단독 별칭은 북·남을 못 가르므로 뺀다
 REGION_NAMES: dict[str, tuple[str, ...]] = {
@@ -31,7 +30,6 @@ class Site:
     name: str
     hosts: tuple[str, ...]          # 허용 호스트(정확히 일치). '*.' 로 시작하면 하위 도메인 허용
     js_rendered: bool = False       # httpx 응답에 공고 내용이 없을 가능성이 커서 Playwright 우선
-    verified: bool = True           # 실제 공고 HTML로 파서를 확인했는지
 
     def host_allowed(self, host: str) -> bool:
         """호스트가 이 사이트의 허용 목록에 있는지 돌려준다."""
