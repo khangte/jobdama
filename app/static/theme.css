@@ -317,3 +317,11 @@ dialog::backdrop{background:rgba(18,26,51,.36);backdrop-filter:none}
 /* 버튼 위 구분선 */
 .disconnect-link{position:relative;margin-top:20px}
 .disconnect-link::before{content:"";position:absolute;left:-1px;right:-1px;top:-11px;border-top:1px solid var(--border)}
+/* 연결 정보 창의 세로 여백 */
+.popover{padding:18px;line-height:1.45}
+.popover .connected-copy{margin-top:2px}
+.popover .db-list{margin:12px 0 0}
+.popover .db-row{padding:8px 0 0}
+.popover .db-row small{margin-top:2px}
+.popover .advanced{margin-top:8px}
+.popover .popover-note{margin-top:8px}
