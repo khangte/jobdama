@@ -97,6 +97,12 @@ def test_programmers_excluded(url):
         normalize(url)
 
 
+@pytest.mark.parametrize("url", ["https://[abc", "https://[채용]", "http://a.com:99999/x", "http://a.com:abc/x"])
+def test_malformed_url_is_unsupported(url):
+    with pytest.raises(UnsupportedURL, match="주소 형식"):
+        normalize(url)
+
+
 W24 = "https://www.work24.go.kr/wk/a/b/1500/empDetailAuthView.do?wantedAuthNo=294072&infoTypeCd=CWT&infoTypeGroup=tb_workinfogubun"
 
 

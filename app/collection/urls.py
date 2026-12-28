@@ -70,7 +70,11 @@ def normalize(raw: str) -> NormalizedURL:
     raw = (raw or "").strip()
     if not raw:
         raise UnsupportedURL("빈 입력")
-    parts = urlsplit(raw)
+    try:
+        parts = urlsplit(raw)
+        _ = parts.port  # 잘못된 포트는 읽을 때 ValueError가 난다
+    except ValueError as e:
+        raise UnsupportedURL("주소 형식이 올바르지 않음") from e
     if parts.scheme not in ("http", "https"):
         raise UnsupportedURL("http(s) 링크가 아님")
     host = (parts.hostname or "").lower()

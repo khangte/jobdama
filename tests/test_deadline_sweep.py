@@ -92,6 +92,13 @@ async def test_counts_do_not_overlap_and_nothing_is_written():
     assert sweep.jobs[0].deadline_check["changed"] and store.writes == [] and store.create_calls == 0 and not store.updates
 
 
+async def test_malformed_url_is_skipped_not_fatal():
+    """노션에 잘못 적힌 주소가 하나 있어도 나머지 공고는 확인한다."""
+    runner, *_ = make(["https://[채용]", "http://a.com:99999/x", sa(1)])
+    sweep = await sweep_all(runner)
+    assert (sweep.total, sweep.checked, sweep.skipped, sweep.error) == (1, 1, 2, None)
+
+
 async def test_block_stops_only_that_host():
     error = "httpx: HTTP 403"
     urls = [sa(1), sa(2), sa(3), jk(1), jk(2)]

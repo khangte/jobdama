@@ -248,6 +248,7 @@ async def test_invalid_input():
     assert job.status is JobStatus.INVALID
     job2 = svc.submit("http://127.0.0.1:8000/")
     assert job2.status is JobStatus.INVALID
+    assert svc.submit("https://[채용] 백엔드").status is JobStatus.INVALID  # urlsplit이 ValueError를 내는 입력
 
 
 async def test_notion_not_ready():
