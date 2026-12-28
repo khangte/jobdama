@@ -319,7 +319,7 @@ class CollectConfig(BaseModel):
     @property
     def job_label_words(self) -> list[tuple[str, list[str]]]:
         """(직무 값, 판별 단어 목록)을 적힌 순서로."""
-        return [(label, words.split(", ")) for label, _, words in (line.rpartition(": ") for line in self.job_labels)]
+        return [(label, words.split(", ")) for label, _, words in (line.partition(": ") for line in self.job_labels)]
 
     @property
     def body_exclude(self) -> list[str]:

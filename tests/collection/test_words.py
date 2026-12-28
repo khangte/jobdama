@@ -126,3 +126,24 @@ def test_job_label_first_match_in_list_order():
 def test_job_labels_format_checked():
     with pytest.raises(ValidationError, match="형식"):
         CollectConfig(job_labels=["etl, python"])
+
+
+@pytest.mark.parametrize("word,text", [
+    ("자바", "자바스크립트 개발자"), ("java", "자바 스크립트 개발자"), ("영업", "시스템 운영업무 개발자"),
+    ("영업", "경영업무 시스템 개발"), ("영업", "영업이익 분석"), ("강의", "강의실 예약 플랫폼 개발"),
+])
+def test_short_korean_word_inside_other_word(word, text):
+    assert not find(text, (word,), SYN)
+
+
+@pytest.mark.parametrize("word,text", [
+    ("java", "자바를 쓰는 개발자"), ("자바", "Java/자바 백엔드"), ("영업", "해외영업 담당"), ("영업", "기술영업"),
+    ("영업", "영업을 지원"), ("영업", "영업 무경력 가능"), ("강의", "강의 실적 관리"), ("강의", "온라인 강의를 제작"),
+])
+def test_short_korean_word_still_matches(word, text):
+    assert find(text, (word,), SYN)
+
+
+def test_job_label_with_colon_in_words():
+    cfg = CollectConfig(job_labels=["백엔드: go, 언어: 자바"])
+    assert cfg.job_label_words == [("백엔드", ["go", "언어: 자바"])]

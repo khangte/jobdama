@@ -9,6 +9,8 @@ from functools import lru_cache
 _SKIP = r"[\s\-·]"
 _SPLIT_RE = re.compile(_SKIP + "+")
 _GAP = _SKIP + "*"
+# 짧은 한글 단어가 다른 단어의 앞부분일 때. 영업, 강의는 붙어 있을 때만 막는다("영업 무경력")
+_NOT_AFTER = {"자바": f"(?!{_GAP}스크립트)", "영업": "(?!무|이익)", "강의": "(?!실)"}
 
 
 def word_key(word: str) -> str:
@@ -32,7 +34,7 @@ def _patterns(word: str) -> list[str]:
             right = r"s?" + right  # "data engineers"
         return [left + own + right, left + anywhere + right]
     if len(core) <= 2:
-        return [own]
+        return [own + _NOT_AFTER.get(core, "")]
     # 단어 중간에서 시작하면 "운영 업무"가 "영업"처럼 옆 단어와 이어 붙는다
     return [own, r"(?<![0-9a-z가-힣])" + anywhere]
 
