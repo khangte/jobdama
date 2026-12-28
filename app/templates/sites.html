@@ -26,7 +26,7 @@
             {% else %}
             <span class="career-site-logo career-site-initial" aria-hidden="true">{{ name[0] }}</span>
             {% endif %}
-            <span class="career-site-name"><strong>{{ name }}</strong><small>{{ url.split('/')[2] }}</small></span>
+            <span class="career-site-name" style="--chars: {{ name|length }}"><strong>{{ name }}</strong><small>{{ url.split('/')[2] }}</small></span>
             <span aria-hidden="true">↗</span>
           </a>
         </li>

@@ -121,3 +121,27 @@
     margin-top: 36px;
   }
 }
+
+@media (min-width: 481px) {
+  /* 상자 높이 통일 */
+  .career-sites a {
+    min-height: 84px;
+  }
+
+  /* 긴 사이트명은 칸 너비를 글자 수로 나눠 한 줄에 맞춘다 */
+  .career-site-name {
+    container-type: inline-size;
+  }
+
+  .career-site-name strong {
+    display: block;
+    font-size: clamp(11px, calc(100cqi / var(--chars)), 14px);
+    line-height: 22px;
+  }
+
+  .career-site-name small {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
