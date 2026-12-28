@@ -44,7 +44,12 @@
     const root = document.getElementById("collect");
     if (!root) return;
     const scope = JSON.stringify([root.dataset.collectStatus, root.dataset.collectRun]);
-    if (collectScope !== null && collectScope !== scope) collectPage = 1;
+    const pageKey = "collect-page:" + scope;  // 필터, 사유, 실행마다 따로 기억한다
+    if (collectScope !== scope) {
+      // 뒤로/앞으로 가기와 새로 고침으로 다시 연 화면만 보던 쪽을 되살린다
+      const reopened = collectScope === null && performance.getEntriesByType("navigation")[0]?.type !== "navigate";
+      collectPage = (reopened && Number(sessionStorage.getItem(pageKey))) || 1;
+    }
     collectScope = scope;
     const items = [...root.querySelectorAll("[data-collect-item]")];
     const host = root.querySelector("[data-collect-pagination]");
@@ -84,6 +89,7 @@
     }
     nav.append(collectPageButton("이전", collectPage - 1, "prev", collectPage === 1), numbers,
       collectPageButton("다음", collectPage + 1, "next", collectPage === pages));
+    sessionStorage.setItem(pageKey, collectPage);
     host.replaceChildren(info, nav);
     host.hidden = false;
     if (focused) focusCollectPage(host, focused);
