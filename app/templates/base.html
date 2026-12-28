@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
+  <meta name="htmx-config" content='{"historyCacheSize":0,"refreshOnHistoryMiss":true}'>{# 뒤로 가기는 전체 로드: 저장본을 다시 그리면 JS가 잡은 옛 폼과 화면이 어긋난다 #}
   <title>{% block title %}{% endblock %}</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/static/common.css">

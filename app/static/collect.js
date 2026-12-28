@@ -147,9 +147,6 @@
   function restoreRunChecks() {
     document.querySelectorAll("#collect-form input[type=checkbox]:not(:disabled)").forEach((box) => { box.checked = Boolean(runChecks[box.name]); });
   }
-  // 뒤로 가기는 htmx가 저장해 둔 화면을 되살리므로 체크도 다시 입힌다
-  document.addEventListener("htmx:beforeHistorySave", keepRunChecks);
-  document.addEventListener("htmx:historyRestore", restoreRunChecks);
 
   // 실행 조건: 보관한 조건으로 이번 실행만 돌린다. 2초 폴링 교체에도 고른 값을 유지한다
   let runPreset = "";
