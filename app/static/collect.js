@@ -96,6 +96,7 @@
     // 페이지마다 목록 높이가 달라도 누른 페이지네이션은 화면의 같은 자리에 둔다
     const host = button.closest("[data-collect-pagination]");
     const top = host.getBoundingClientRect().top;
+    holdScroll();
     renderCollectPagination();
     window.scrollBy({ top: host.getBoundingClientRect().top - top, behavior: "instant" });
   });
@@ -107,6 +108,7 @@
   });
   document.addEventListener("htmx:beforeSwap", (event) => {
     if (event.detail.target?.id !== "collect") return;
+    holdScroll();
     collectPageFocus = document.activeElement.closest?.(".collect-pagination")
       ? document.activeElement.dataset.collectFocus : null;
     historyOpen = Boolean(document.querySelector(".run-history")?.open);  // 2초 폴링 교체에도 펼친 기록을 유지

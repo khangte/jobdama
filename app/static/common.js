@@ -127,3 +127,14 @@
     }
   });
 })();
+
+// 목록이 줄어도 화면이 밀려 올라가지 않게, 지금 보는 위치까지 페이지 높이를 남긴다. 위로 올라가면 남는 높이도 함께 줄어든다.
+function holdScroll() {
+  const main = document.querySelector("main");
+  const rest = document.body.offsetHeight - main.offsetHeight;
+  main.style.minHeight = `${Math.ceil(scrollY + innerHeight - rest)}px`;
+}
+
+addEventListener("scroll", () => {
+  if (document.querySelector("main")?.style.minHeight) holdScroll();
+}, { passive: true });
