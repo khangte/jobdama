@@ -5,6 +5,10 @@
   const hint = document.getElementById("hint");
   const form = document.getElementById("job-form");
   const URL_RE = /https?:\/\/[^\s<>"']+/g;
+  const BARE_RE = /^[^\s/]+\.\p{L}{2,}(?::\d+)?(?:[/?#]\S*)?$/u;  // 프로토콜 없는 주소(wanted.co.kr/wd/1)
+  const isLink = (text) => /^https?:\/\//.test(text) || BARE_RE.test(text);
+  // 입력칸에서 링크만 남긴다. 지금 보내거나 다시 붙일 링크는 뺀다
+  const otherLinks = (urls) => input.value.split(/\s+/).filter((t) => isLink(t) && !urls.includes(t));
 
   // 왼쪽 단계 안내: 링크를 접수하면 2단계, 끝나면 3단계까지 채우고 2초 뒤 1단계로. 실패하면 2단계를 빨갛게 두고 다음 접수 때 되돌린다
   const steps = [...document.querySelectorAll("#submit-steps li")];
@@ -47,16 +51,22 @@
 
   async function submitOne(url) {
     pending++;
+    let failure = "";
     try {
       const res = await fetch("/api/v1/jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url }),
       });
-      if (!res.ok) { submitFailed = true; showHint("접수 실패: 서버 응답 " + res.status, true); }
+      if (!res.ok) failure = "접수 실패: 서버 응답 " + res.status;
     } catch (e) {
+      failure = "접수 실패: 서버에 연결할 수 없음";
+    }
+    if (failure) {
       submitFailed = true;
-      showHint("접수 실패: 서버에 연결할 수 없음", true);
+      showHint(failure, true);
+      // 실패한 링크는 다시 보낼 수 있게 되돌린다. 그 사이 입력한 값은 지우지 않고 뒤에 붙인다
+      input.value = [...input.value.split(/\s+/).filter((t) => t && t !== url), url].join(" ");
     }
     pending--;
     if (submitFailed && !pending) { submitFailed = false; setPhase("failed"); }  // 목록에 새 공고가 없어 단계가 멈추지 않게
@@ -67,8 +77,13 @@
     if (input.disabled) return;
     const trimmed = (text || "").trim();
     if (!trimmed) return;
-    const urls = trimmed.match(URL_RE) || [trimmed];
-    input.value = "";
+    const found = trimmed.match(URL_RE);
+    if (!found && !BARE_RE.test(trimmed) && window.matchMedia("(min-width: 481px)").matches) {
+      showHint("공고 링크가 아니에요. 링크를 확인해 주세요.", true);
+      return false;
+    }
+    const urls = found || [trimmed];
+    input.value = otherLinks(urls).join(" ");  // 접수에 실패해 남은 링크는 새로 붙여넣어도 지우지 않는다
     input.focus({ preventScroll: true });
     showHint(urls.length > 1 ? urls.length + "개 링크 접수" : "접수됨");
     setPhase("fetching");
@@ -77,8 +92,7 @@
 
   input.addEventListener("paste", (e) => {
     const text = (e.clipboardData || window.clipboardData).getData("text");
-    e.preventDefault();
-    submitText(text);
+    if (submitText(text) !== false) e.preventDefault();  // 링크가 아니면 입력칸에 그대로 붙인다
   });
 
   form.addEventListener("submit", (e) => {
