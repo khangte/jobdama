@@ -12,7 +12,7 @@ from dataclasses import replace
 from app.models import JobStatus
 from app.notion.pages import normalize_title, page_url
 from app.notion.store import NotionStore
-from app.collection.collector import Collector
+from app.collection.collector import Collector, batch_collector
 from app.collection.urls import normalize
 from app.service import JobService, Screening
 from tests.helpers import load
@@ -522,6 +522,37 @@ async def test_collector_skips_catch_body_only_when_configured():
     await Collector(manual, None).collect(target)
     assert auto.urls == [target.url]
     assert manual.urls == [target.url, "https://www.catch.co.kr/controls/recruitDetail/578555"]
+
+
+OKKY_URL = "https://jobs.okky.kr/recruits/1568902"
+OKKY_SHELL = "<html><head><title>OKKY Jobs - 농협 금융 시스템 운영</title></head><body><div id='app'></div></body></html>"
+
+
+async def test_batch_collector_renders_registered_js_site():
+    """OKKY는 httpx 응답에 제목뿐이라 자동 담기와 마감 일괄 확인도 브라우저로 본문을 받는다."""
+    browser = FakeFetcher(load("okky_1568902_rendered.html"), name="playwright")
+    p = await batch_collector(FakeFetcher(OKKY_SHELL), browser).collect(normalize(OKKY_URL))
+    assert browser.calls == 1 and p.body_found and p.location == "경기 의왕시"
+
+
+@pytest.mark.parametrize("url,http", [
+    (CANON, FakeFetcher(error="응답 시간 초과")),
+    ("https://careers.example-corp.com/jobs/1", FakeFetcher(error="응답 시간 초과")),  # 자체 채용 사이트도 JS 사이트지만 제외
+    (OKKY_URL, FakeFetcher(error="HTTP 429")),
+])
+async def test_batch_collector_keeps_browser_closed(url, http):
+    browser = FakeFetcher(LIVE, name="playwright")
+    with pytest.raises(FetchError):
+        await batch_collector(http, browser).collect(normalize(url))
+    assert browser.calls == 0
+
+
+async def test_batch_collector_reports_browser_block():
+    """브라우저가 막혔는데 제목만 있는 결과를 돌려주면 그 사이트를 중단하지 못하고 계속 요청한다."""
+    browser = FakeFetcher(error="HTTP 403", name="playwright")
+    with pytest.raises(FetchError, match="HTTP 403"):
+        await batch_collector(FakeFetcher(OKKY_SHELL), browser).collect(normalize(OKKY_URL))
+    assert (await Collector(FakeFetcher(OKKY_SHELL), browser).collect(normalize(OKKY_URL))).title  # 붙여넣은 링크는 제목이라도 저장
 
 
 # ------------------------------------------------------------ 마감 확인

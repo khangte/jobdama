@@ -218,8 +218,9 @@ class BrowserFetcher:
 
     name = "playwright"
 
-    def __init__(self, concurrency: int = 2, settle_ms: int = 8000):
+    def __init__(self, concurrency: int = 2, settle_ms: int = 8000, pacer: Pacer | None = None):
         self.settle_ms = settle_ms
+        self._pacer = pacer
         self._pw = None
         self._browser = None
         self._start_lock = asyncio.Lock()
@@ -245,6 +246,8 @@ class BrowserFetcher:
         await check_target(url, site)
         browser = await self._ensure_browser()
         async with self._sem:
+            if self._pacer:  # 페이지를 여는 요청만 센다(화면이 부르는 하위 요청은 빼고)
+                await self._pacer.wait(urlsplit(url).hostname or "")
             # 서비스 워커 요청은 page.route로 가로챌 수 없으므로 막는다.
             # shortcut: page.route는 리디렉션의 첫 주소에만 불리므로 리디렉션 뒤 주소(하위 리소스 포함)는
             # 요청이 나간 뒤에야 확인된다. 완전히 막으려면 검사하는 프록시를 거치게 해야 한다.

@@ -13,7 +13,7 @@ from datetime import datetime
 from urllib.parse import urlsplit
 
 from app.collect_runner import MAX_CONSECUTIVE_FETCH_FAILURES, AlreadyRunning, NotionNotReady
-from app.collection.collector import Collector, Fetcher
+from app.collection.collector import Fetcher, batch_collector
 from app.collection.fetcher import BLOCK_MARKERS
 from app.collection.urls import INCRUIT, UnsupportedURL, normalize
 from app.models import KST, Job, JobStatus
@@ -57,10 +57,10 @@ class Sweep:
 class DeadlineSweepRunner:
     """한 번에 하나의 일괄 확인을 관리한다."""
 
-    def __init__(self, service: JobService, fetcher: Fetcher):
-        """fetcher는 자동 담기와 함께 쓰는, 호스트 간격을 두는 수집기다."""
+    def __init__(self, service: JobService, fetcher: Fetcher, browser: Fetcher | None = None):
+        """fetcher와 browser는 자동 담기와 함께 쓰는, 호스트 간격을 두는 수집기다."""
         self._service = service
-        self.collector = Collector(fetcher, None, skip_body_sites=("catch",))  # CollectRunner와 같은 조건: 브라우저 재시도 없음
+        self.collector = batch_collector(fetcher, browser)
         self.sweep: Sweep | None = None  # 실행 중이거나 마지막으로 끝난 확인
         self._task: asyncio.Task | None = None
 

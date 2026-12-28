@@ -19,7 +19,7 @@ from pathlib import Path
 
 from app.collection import filters
 from app.collection.collect_config import CollectConfig, load_config, load_presets, save_config, save_presets, write_json
-from app.collection.collector import Collector, Fetcher
+from app.collection.collector import Fetcher, batch_collector
 from app.collection.fetcher import BLOCK_MARKERS, FetchError
 from app.collection.listing import ListingSource, build_sources, extract_links
 from app.collection.urls import UnsupportedURL, normalize
@@ -140,7 +140,7 @@ class CollectRunner:
     """한 번에 하나의 수집 실행을 관리한다."""
 
     def __init__(self, service: JobService, fetcher: Fetcher, result_path: Path, config_path: Path, *,
-                 sources: tuple[ListingSource, ...] | None = None, screen=None):
+                 browser: Fetcher | None = None, sources: tuple[ListingSource, ...] | None = None, screen=None):
         """sources·screen은 테스트용 덮어쓰기다. 주면 저장된 설정으로 만든 값보다 우선한다."""
         self._service = service
         self._fetcher = fetcher
@@ -151,7 +151,7 @@ class CollectRunner:
         self.config, self.config_problem = load_config(config_path)
         self._presets_path = config_path.with_name("collect_presets.json")
         self.presets = load_presets(self._presets_path)  # 이름 → 저장한 조건. 불러오기만 하고 실행 조건은 바꾸지 않는다
-        self._collector = Collector(fetcher, None, skip_body_sites=("catch",))  # 브라우저 재시도 없음: 봇 확인 화면을 우회하지 않는다
+        self._collector = batch_collector(fetcher, browser)
         self._last = load_last(result_path)
         self._history_path = result_path.with_name("collect_history.json")
         # 기록 파일이 생기기 전의 마지막 결과도 첫 기록으로 보여 준다

@@ -656,7 +656,7 @@ def test_lifespan_starts_and_stops_without_notion(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)  # 프로젝트 .env를 읽지 않게 한다
     monkeypatch.delenv("NOTION_TOKEN", raising=False)
     monkeypatch.delenv("JOB_DATA_SOURCE_ID", raising=False)
-    monkeypatch.setenv("USE_PLAYWRIGHT", "false")
+    monkeypatch.setenv("USE_PLAYWRIGHT", "true")  # 처음 필요할 때 띄우므로 여기서는 실행되지 않는다
     get_settings.cache_clear()
     try:
         with TestClient(app, base_url="http://localhost") as client:
@@ -665,6 +665,9 @@ def test_lifespan_starts_and_stops_without_notion(monkeypatch, tmp_path):
             # 붙여넣은 링크와 자동 담기가 같은 사이트에 겹쳐도 요청 간격을 함께 지킨다
             pacer = app.state.service.collector.http._pacer
             assert pacer is not None and pacer is app.state.collect._fetcher._pacer
+            browser = app.state.service.collector.browser
+            assert browser._pacer is pacer
+            assert browser is app.state.collect._collector.browser is app.state.deadlines.collector.browser
     finally:
         get_settings.cache_clear()
 

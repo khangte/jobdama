@@ -6,7 +6,7 @@ import logging
 from typing import Protocol
 
 from app.collection.fetcher import BLOCK_MARKERS, BlockedTarget, FetchError, PostingGone
-from app.collection.urls import NormalizedURL, Site, same_posting
+from app.collection.urls import GENERIC, NormalizedURL, Site, same_posting
 from app.models import Posting
 from app.parsers.dispatch import parse_pages
 from app.parsers.errors import ParseError, PostingMismatch
@@ -29,10 +29,11 @@ class Collector:
     - 본문을 별도 페이지로 주는 사이트(잡코리아, 인크루트, 캐치)는 본문 페이지도 같은 수집기로 받는다.
     """
 
-    def __init__(self, http: Fetcher, browser: Fetcher | None, skip_body_sites: tuple[str, ...] = ()):
+    def __init__(self, http: Fetcher, browser: Fetcher | None, skip_body_sites: tuple[str, ...] = (), batch: bool = False):
         self.http = http
         self.browser = browser
         self.skip_body_sites = skip_body_sites  # 본문 URL을 요청하지 않을 사이트 키(robots 금지 경로)
+        self.batch = batch  # 여러 공고를 잇달아 받는 실행(batch_collector)인지
 
     async def _once(self, fetcher: Fetcher, target: NormalizedURL) -> Posting:
         html, final_url = await fetcher.fetch(target.url, target.site)
@@ -51,7 +52,9 @@ class Collector:
         reasons: list[str] = []
         gone = 0  # 원문이 없다고 답한 수집기 수
         first: Posting | None = None
-        fetchers = [f for f in (self.http, self.browser) if f is not None]
+        # 잇달아 받을 때는 본문을 브라우저로만 볼 수 있는 등록 사이트(OKKY)만 브라우저로 연다
+        browser = self.browser if not self.batch or (target.site.js_rendered and target.site is not GENERIC) else None
+        fetchers = [f for f in (self.http, browser) if f is not None]
         for i, fetcher in enumerate(fetchers):
             is_last = i == len(fetchers) - 1
             try:
@@ -64,6 +67,8 @@ class Collector:
                 gone += isinstance(e, PostingMismatch) or str(e) in ("HTTP 404", "HTTP 410")
                 log.info("수집 실패 %s %s: %s", fetcher.name, target.url, e)
                 if any(m in str(e) for m in BLOCK_MARKERS):  # 사이트가 막은 요청을 브라우저로 우회하지 않는다
+                    if self.batch:
+                        first = None  # 제목만 있는 결과로 차단을 숨기면 실행기가 그 사이트를 중단하지 못한다
                     break
                 continue
             except Exception as e:  # Playwright Error 등 예상 못 한 오류도 다음 수집기·부분 저장으로 넘긴다
@@ -82,3 +87,8 @@ class Collector:
         # 차단이나 시간 초과가 하나라도 섞였으면 원문이 없다고 단정하지 않는다
         error = PostingGone if reasons and gone == len(reasons) else FetchError
         raise error(" / ".join(reasons) or "수집기 없음")
+
+
+def batch_collector(http: Fetcher, browser: Fetcher | None) -> Collector:
+    """자동 담기와 마감 일괄 확인이 쓰는 수집기."""
+    return Collector(http, browser, skip_body_sites=("catch",), batch=True)

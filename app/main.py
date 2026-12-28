@@ -39,13 +39,13 @@ async def lifespan(app: FastAPI):
     """서버 시작 시 노션 점검과 서비스 조립, 종료 시 정리를 맡는다."""
     settings = get_settings()
     http_client = httpx.AsyncClient(timeout=settings.http_timeout_sec)
-    browser = BrowserFetcher() if settings.use_playwright else None
     store = NotionStore(settings)
     problems = await store.check_schema()
     for p in problems + store.warnings:
         log.warning("노션 점검: %s", p)
     # 붙여넣은 링크, 자동 담기, 마감 일괄 확인이 함께 써서, 동시에 돌아도 같은 호스트 간격을 지킨다
     pacer = Pacer(1.0, 1.5, host_gaps=HOST_GAPS)
+    browser = BrowserFetcher(pacer=pacer) if settings.use_playwright else None
     service = JobService(
         Collector(HttpFetcher(http_client, pacer=pacer), browser),
         store,
@@ -56,8 +56,8 @@ async def lifespan(app: FastAPI):
     app.state.service = service
     paced = HttpFetcher(http_client, concurrency=len(SITE_KEYS), pacer=pacer)
     app.state.collect = CollectRunner(
-        service, paced, Path(settings.collect_result_path), Path(settings.collect_config_path))
-    app.state.deadlines = DeadlineSweepRunner(service, paced)
+        service, paced, Path(settings.collect_result_path), Path(settings.collect_config_path), browser=browser)
+    app.state.deadlines = DeadlineSweepRunner(service, paced, browser)
     app.state.problems = problems
     try:
         yield
