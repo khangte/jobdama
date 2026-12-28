@@ -67,6 +67,11 @@ def _num(m: re.Match | None) -> str | None:
 
 # 스킴 없이 적은 "호스트.최상위도메인[:포트][/경로]". 앞의 "//"는 있어도 된다
 _SCHEMELESS = re.compile(r"(?://)?(?:[\w-]+\.)+[^\W\d_]{2,}(?::\d+)?(?:[/?#]\S*)?")
+# 경로도 www.도 없으면 주소로 보지 않는 파일명, 기술명 확장자(Node.js, resume.pdf). 실제 최상위 도메인(md, py, sh, zip)은 넣지 않는다.
+# app/static/home.js의 BARE_RE와 같은 목록이다
+_FILE_NAME = re.compile(
+    r"(?!www\.)(?:[\w-]+\.)+(?:js|jsx|tsx|json|html|css|hwp|hwpx|pdf|txt|doc|docx|xls|xlsx|ppt|pptx|csv|png|jpg|jpeg|gif)",
+    re.IGNORECASE)
 
 
 def with_scheme(raw: str) -> str:
@@ -75,7 +80,7 @@ def with_scheme(raw: str) -> str:
     사람이 직접 넣은 링크에만 쓴다. normalize에 넣으면 노션 열 값 같은 주소가 아닌 글도 주소로 읽힌다.
     """
     raw = (raw or "").strip()
-    return "https://" + raw.removeprefix("//") if _SCHEMELESS.fullmatch(raw) else raw
+    return "https://" + raw.removeprefix("//") if _SCHEMELESS.fullmatch(raw) and not _FILE_NAME.fullmatch(raw) else raw
 
 
 def normalize(raw: str) -> NormalizedURL:

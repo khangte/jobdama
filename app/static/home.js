@@ -5,7 +5,7 @@
   const hint = document.getElementById("hint");
   const form = document.getElementById("job-form");
   const URL_RE = /https?:\/\/[^\s<>"']+/g;
-  const BARE_RE = /^(?:\/\/)?(?:[\p{L}\p{N}_-]+\.)+\p{L}{2,}(?::\d+)?(?:[/?#]\S*)?$/u;  // 프로토콜 없는 주소(wanted.co.kr/wd/1)
+  const BARE_RE = /^(?!(?!www\.)(?:[\p{L}\p{N}_-]+\.)+(?:js|jsx|tsx|json|html|css|hwp|hwpx|pdf|txt|doc|docx|xls|xlsx|ppt|pptx|csv|png|jpg|jpeg|gif)$)(?:\/\/)?(?:[\p{L}\p{N}_-]+\.)+\p{L}{2,}(?::\d+)?(?:[/?#]\S*)?$/iu;  // 프로토콜 없는 주소(wanted.co.kr/wd/1). Node.js, resume.pdf 같은 한 낱말은 뺀다(urls.py와 같은 목록)
   const isLink = (text) => /^https?:\/\//.test(text) || BARE_RE.test(text);
   // 입력칸에서 링크만 남긴다. 지금 보내거나 다시 붙일 링크는 뺀다
   const otherLinks = (urls) => input.value.split(/\s+/).filter((t) => isLink(t) && !urls.includes(t));
@@ -79,7 +79,7 @@
     if (!trimmed) return;
     const tokens = trimmed.split(/\s+/);
     const onlyLinks = tokens.every(isLink);
-    // 글이 섞였으면 프로토콜 없는 것은 www.로 시작하거나 경로에 번호가 있을 때만 링크로 본다(Node.js, Vue.js/React는 뺀다)
+    // 글이 섞였으면 프로토콜 없는 것은 www.로 시작하거나 경로에 번호가 있을 때만 링크로 본다(Vue.js/React는 뺀다)
     const urls = tokens.flatMap((t) => t.match(URL_RE) ||
       (BARE_RE.test(t) && (onlyLinks || /^www\./i.test(t) || /[^/]\/.*\d/.test(t)) ? [t] : []));
     if (!urls.length) {

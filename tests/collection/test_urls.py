@@ -168,6 +168,9 @@ def test_work24_keeps_posting_type(qs):
     ("  wanted.co.kr:443/wd/1 ", "https://www.wanted.co.kr/wd/1"),
     ("example.com:8080/x", "https://example.com:8080/x"),
     ("http://example.com/x", "http://example.com/x"),
+    ("careers.example.com", "https://careers.example.com/"),
+    ("www.example.js", "https://www.example.js/"),
+    ("example.html/1", "https://example.html/1"),
 ])
 def test_schemeless_input_gets_https(raw, url):
     assert normalize(with_scheme(raw)).url == url
@@ -176,6 +179,7 @@ def test_schemeless_input_gets_https(raw, url):
 @pytest.mark.parametrize("raw", [
     "아무 메모", "메모", "javascript:alert(1)", "mailto:a@b.com", "a@b.com", "ftp://example.com/x", "file:///etc/passwd",
     "/wd/1", "(wanted.co.kr/wd/1)", "localhost:8000/x", "127.0.0.1/admin", "//192.168.0.1/", "printer.local/x",
+    "Node.js", "Vue.js", "자기소개.hwp", "resume.pdf", "메모.txt", "report.DOCX",
 ])
 def test_schemeless_input_still_rejects(raw):
     with pytest.raises(UnsupportedURL):
