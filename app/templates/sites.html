@@ -13,21 +13,28 @@
       <p>마음에 드는 공고를 찾으면 상세 페이지 링크를 복사해 공고 담기에 붙여넣으세요.</p>
       <a class="primary" href="/">공고 담기로 이동</a>
     </aside>
-    <ul class="career-sites">
-    {% for name, url, logo in sites %}
-    <li>
-      <a class="card" href="{{ url }}" target="_blank" rel="noopener noreferrer">
-        {% if logo %}
-        <img class="career-site-logo" src="/static/site-logos/{{ logo }}" width="32" height="32" alt="" loading="lazy">
-        {% else %}
-        <span class="career-site-logo career-site-initial" aria-hidden="true">{{ name[0] }}</span>
-        {% endif %}
-        <span class="career-site-name"><strong>{{ name }}</strong><small>{{ url.split('/')[2] }}</small></span>
-        <span aria-hidden="true">↗</span>
-      </a>
-    </li>
+    <div class="career-groups">
+    {% for title, group in sites %}
+      <section aria-labelledby="career-group-{{ loop.index }}">
+        <h2 class="section-title" id="career-group-{{ loop.index }}">{{ title }}</h2>
+        <ul class="career-sites">
+        {% for name, url, logo in group %}
+        <li>
+          <a class="card" href="{{ url }}" target="_blank" rel="noopener noreferrer">
+            {% if logo %}
+            <img class="career-site-logo" src="/static/site-logos/{{ logo }}" width="32" height="32" alt="" loading="lazy">
+            {% else %}
+            <span class="career-site-logo career-site-initial" aria-hidden="true">{{ name[0] }}</span>
+            {% endif %}
+            <span class="career-site-name"><strong>{{ name }}</strong><small>{{ url.split('/')[2] }}</small></span>
+            <span aria-hidden="true">↗</span>
+          </a>
+        </li>
+        {% endfor %}
+        </ul>
+      </section>
     {% endfor %}
-    </ul>
+    </div>
   </div>
 </main>
 {% endblock %}

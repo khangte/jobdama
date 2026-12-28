@@ -21,9 +21,19 @@
   border-radius: 22px;
 }
 
+.career-groups {
+  display: grid;
+  gap: 28px;
+  min-width: 0;
+}
+
+.career-groups h2 {
+  margin-bottom: 12px;
+}
+
 .career-sites {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
   gap: 12px;
   margin: 0;
   padding: 0;
@@ -87,6 +97,15 @@
 
   .sites-layout {
     margin-top: 24px;
+  }
+
+  /* 모바일은 분류 제목 없이 한 목록으로 둔다 */
+  .career-groups {
+    gap: 12px;
+  }
+
+  .career-groups h2 {
+    display: none;
   }
 
   .career-sites a {
