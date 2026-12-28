@@ -179,10 +179,11 @@ async def test_http_fetcher_pins_validated_ip_against_dns_rebinding(monkeypatch)
         return httpx.Response(200, content=b"<html><title>ok</title></html>")
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as c:
-        await HttpFetcher(c).fetch("https://careers.example.com:8443/jobs/1", GENERIC)
+        await HttpFetcher(c).fetch("https://careers.example.com:8443/jobs/1#/apply", GENERIC)
     assert resolved == ["careers.example.com"]  # 한 번만 조회
     req = seen[0]
     assert req.url.host == "93.184.216.34"  # 검증한 IP로 직접 연결
+    assert req.url.raw_path == b"/jobs/1"  # 해시는 서버로 보내지 않는다
     assert req.headers["host"] == "careers.example.com:8443"
     assert req.extensions["sni_hostname"] == "careers.example.com"
     assert req.headers["connection"] == "close"  # IP 키 연결이 다른 호스트 요청에 재사용되지 않게

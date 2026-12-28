@@ -1,7 +1,7 @@
 """입력 URL 검증과 정규화.
 
 등록된 채용 사이트는 사이트별 공고 상세 경로만 받아 정해진 형식으로 정규화한다.
-등록되지 않은 호스트는 '기업 자체 채용 사이트'로 보고 추적 파라미터와 해시만 지운다.
+등록되지 않은 호스트는 '기업 자체 채용 사이트'로 보고 추적 파라미터와 화면 위치용 해시(#top)만 지운다.
 """
 
 from __future__ import annotations
@@ -12,13 +12,12 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from app.models import NormalizedURL, Site
 
-# 공고 식별값이 아닌 추적·유입 파라미터
+# 추적용으로만 쓰는 파라미터. sn, ref, from, src처럼 공고 번호로도 쓰는 이름은 넣지 않는다(다른 공고가 하나로 합쳐진다)
 TRACKING_PARAMS = {
-    "gclid", "fbclid", "igshid", "mc_cid", "mc_eid", "ref", "referrer", "source", "src",
-    "t_ref", "t_ref_content", "t_ref_scnid", "relaynonce", "search_uuid", "view_type",
-    "searchword", "searchtype", "gz", "paid_fl", "immediately_apply_layer_open", "recommend_ids",
-    "ismypage", "logpath", "rpagecode", "sn", "sc", "inner_source", "inner_medium",
-    "inner_campaign", "inner_term", "dpid", "referer", "from", "utm",
+    "gclid", "fbclid", "igshid", "mc_cid", "mc_eid", "utm", "referrer", "referer",
+    "t_ref", "t_ref_content", "t_ref_scnid", "relaynonce", "search_uuid", "searchword", "searchtype",
+    "paid_fl", "immediately_apply_layer_open", "recommend_ids", "logpath", "rpagecode",
+    "inner_source", "inner_medium", "inner_campaign", "inner_term",
 }
 
 
@@ -214,7 +213,9 @@ def _normalize_generic(parts, host: str) -> NormalizedURL:
             if k.lower() not in TRACKING_PARAMS and not k.lower().startswith("utm_")]
     path = parts.path or "/"
     netloc = host if parts.port in (None, 80, 443) else f"{host}:{parts.port}"
-    url = urlunsplit((parts.scheme, netloc, path, urlencode(kept, doseq=True), ""))
+    # '#/jobs/1', '#!/jobs/1'은 화면을 JS로 바꾸는 사이트의 공고 경로라 남긴다
+    fragment = parts.fragment if parts.fragment.startswith(("/", "!/")) else ""
+    url = urlunsplit((parts.scheme, netloc, path, urlencode(kept, doseq=True), fragment))
     return NormalizedURL(GENERIC, url, url, ())
 
 

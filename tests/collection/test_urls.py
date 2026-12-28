@@ -103,6 +103,17 @@ def test_malformed_url_is_unsupported(url):
         normalize(url)
 
 
+@pytest.mark.parametrize("a,b", [
+    ("https://a.careers/view.do?sn=12", "https://a.careers/view.do?sn=34"),
+    ("https://a.careers/view?ref=A1", "https://a.careers/view?ref=B2"),
+    ("https://a.careers/#/jobs/1", "https://a.careers/#/jobs/2"),
+    ("https://a.careers/app#!/jobs/1", "https://a.careers/app#!/jobs/2"),
+])
+def test_generic_keeps_posting_identifier(a, b):
+    """공고 번호일 수 있는 파라미터와 해시 경로를 지우면 다른 공고가 같은 공고로 합쳐진다."""
+    assert normalize(a).url == a and normalize(b).url == b
+
+
 W24 = "https://www.work24.go.kr/wk/a/b/1500/empDetailAuthView.do?wantedAuthNo=294072&infoTypeCd=CWT&infoTypeGroup=tb_workinfogubun"
 
 
