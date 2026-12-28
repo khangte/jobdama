@@ -161,8 +161,9 @@ dialog::backdrop{background:rgba(18,26,51,.36);backdrop-filter:none}
 .preset-row optgroup{background:var(--brand-wash);color:var(--brand);font-weight:600}.preset-row optgroup option{background:var(--brand-wash);color:var(--ink);font-weight:400}
 .preset-delete{grid-column:2;grid-row:1;padding:0;border:0;background:none;font:inherit;font-size:12px;color:var(--pencil);text-decoration:underline;text-underline-offset:3px;cursor:pointer}.preset-delete:hover{color:var(--st-failed)}
 #defaults-button{display:none}.preset-save{display:inline-block}
-.run-preset{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--ink);white-space:nowrap}
-.run-preset select{min-height:36px;max-width:180px;padding:6px 38px 6px 10px;border:1px solid var(--rule);border-radius:10px;font:inherit;font-size:13px;font-weight:400;color:var(--ink);appearance:none;background:#fff url("/static/collect-select-chevron.png") no-repeat right 8px top calc(50% - 5px)/20px 24px;text-overflow:ellipsis}
+.run-controls{flex-wrap:wrap}
+.run-preset{display:flex;align-items:center;gap:8px;min-width:0;font-size:12px;font-weight:600;color:var(--ink);white-space:nowrap}
+.run-preset select{min-height:36px;min-width:0;max-width:320px;padding:6px 38px 6px 10px;border:1px solid var(--rule);border-radius:10px;font:inherit;font-size:13px;font-weight:400;color:var(--ink);appearance:none;background:#fff url("/static/collect-select-chevron.png") no-repeat right 8px top calc(50% - 5px)/20px 24px;text-overflow:ellipsis}
 .run-preset select:disabled{color:var(--pencil);background-color:var(--desk);cursor:not-allowed}
 .words-details summary:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 
@@ -193,7 +194,7 @@ dialog::backdrop{background:rgba(18,26,51,.36);backdrop-filter:none}
 .sieve-bar .partial,.sieve-legend .partial{--st:var(--st-partial)}
 .sieve-bar .skipped,.sieve-legend .skipped{--st:#d5d9e0}.sieve-bar .failed,.sieve-legend .failed{--st:var(--st-failed)}
 .sieve-foot{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
-.sieve-legend{display:flex;gap:44px;margin:0}
+.sieve-legend{display:flex;flex-wrap:wrap;gap:12px clamp(12px,8vw - 26px,44px);margin:0}
 .sieve-legend div{display:grid}
 .sieve-legend dt{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--pencil)}
 .sieve-legend dt::before{content:"";width:10px;height:10px;border-radius:2px;background:var(--st)}

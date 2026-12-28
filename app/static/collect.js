@@ -202,6 +202,8 @@
     runButton.disabled = true;
     try {
       if (!preset && settingsDirty() && !(await saveSettings())) {
+    // 이름이 길어 잘리면 마우스를 올려 전체를 본다
+    for (const box of [select, conditions]) if (box) box.title = box.selectedOptions[0]?.textContent || "";
         errorMessage = "조건을 저장하지 못해 담기를 시작하지 않았어요.";
       } else {
         const res = await fetch("/api/v1/collect", {
