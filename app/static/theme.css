@@ -312,3 +312,8 @@ dialog::backdrop{background:rgba(18,26,51,.36);backdrop-filter:none}
 /* 담기 실행·공고 담기로 이동 버튼: 선택한 칩과 같은 하늘색 바탕에 남색 글자 */
 #collect-run:not(:disabled),.sites-guide a.primary{background:var(--brand-wash);color:var(--brand);box-shadow:inset 0 0 0 1px #bcd0fa}
 #collect-run:not(:disabled):hover,.sites-guide a.primary:hover{background:#d9e4f9;color:var(--brand-hover)}
+.disconnect-link{min-height:44px;padding:10px 22px;text-align:center;border:1px solid var(--red);border-radius:22px;font-size:13px;font-weight:700}
+.disconnect-link:hover{background:var(--red);color:white}
+/* 버튼 위 구분선 */
+.disconnect-link{position:relative;margin-top:20px}
+.disconnect-link::before{content:"";position:absolute;left:-1px;right:-1px;top:-11px;border-top:1px solid var(--border)}
