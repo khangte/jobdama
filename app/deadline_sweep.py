@@ -12,8 +12,9 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from urllib.parse import urlsplit
 
-from app.collect_runner import BLOCK_MARKERS, MAX_CONSECUTIVE_FETCH_FAILURES, AlreadyRunning, NotionNotReady
+from app.collect_runner import MAX_CONSECUTIVE_FETCH_FAILURES, AlreadyRunning, NotionNotReady
 from app.collection.collector import Collector, Fetcher
+from app.collection.fetcher import BLOCK_MARKERS
 from app.collection.urls import INCRUIT, UnsupportedURL, normalize
 from app.models import KST, Job, JobStatus
 from app.notion.errors import describe_error

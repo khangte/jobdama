@@ -20,7 +20,7 @@ from pathlib import Path
 from app.collection import filters
 from app.collection.collect_config import CollectConfig, load_config, load_presets, save_config, save_presets, write_json
 from app.collection.collector import Collector, Fetcher
-from app.collection.fetcher import FetchError
+from app.collection.fetcher import BLOCK_MARKERS, FetchError
 from app.collection.listing import ListingSource, build_sources, extract_links
 from app.collection.urls import UnsupportedURL, normalize
 from app.models import KST, JobStatus
@@ -29,7 +29,6 @@ from app.service import JobService, Screening
 
 log = logging.getLogger(__name__)
 
-BLOCK_MARKERS = ("봇 확인", "HTTP 403", "HTTP 429")  # 상세 실패 메시지에 있으면 그 사이트를 바로 중단
 MAX_CONSECUTIVE_FETCH_FAILURES = 3
 HISTORY_KEPT = 30  # 실행 기록에 남길 최근 실행 수
 SKIPPED_KEPT_DAYS = 30  # 선별에서 제외한 공고를 다시 받지 않는 기간

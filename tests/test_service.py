@@ -4,6 +4,7 @@ import asyncio
 from types import SimpleNamespace
 
 import httpx
+import pytest
 
 from app.collection.fetcher import BlockedTarget, FetchError, PostingGone
 from dataclasses import replace
@@ -139,11 +140,11 @@ async def test_existing_url_skips_fetch():
 
 
 async def test_fetch_failed_both():
-    svc = make(FakeFetcher(error="HTTP 403"), FakeStore(), FakeFetcher(error="브라우저 로딩 실패", name="playwright"))
+    svc = make(FakeFetcher(error="HTTP 500"), FakeStore(), FakeFetcher(error="브라우저 로딩 실패", name="playwright"))
     job = svc.submit(URL)
     await svc.wait_idle()
     assert job.status is JobStatus.FETCH_FAILED
-    assert "httpx: HTTP 403" in job.message and "playwright" in job.message
+    assert "httpx: HTTP 500" in job.message and "playwright" in job.message
 
 
 async def test_block_page_is_fetch_failed():
@@ -176,12 +177,22 @@ async def test_partial_when_body_missing_and_browser_fallback_used():
     assert len(store.pages) == 1
 
 
-async def test_browser_used_when_http_blocked():
+async def test_browser_used_when_http_failed():
     browser = FakeFetcher(LIVE, name="playwright")
-    svc = make(FakeFetcher(error="HTTP 403"), FakeStore(), browser)
+    svc = make(FakeFetcher(error="응답 시간 초과"), FakeStore(), browser)
     job = svc.submit(URL)
     await svc.wait_idle()
     assert browser.calls == 1 and job.status is JobStatus.SAVED
+
+
+@pytest.mark.parametrize("error", ["HTTP 403", "HTTP 429", "봇 확인 화면"])
+async def test_browser_not_used_when_http_blocked(error):
+    """사이트가 막은 요청을 브라우저로 다시 보내 우회하지 않는다."""
+    browser = FakeFetcher(LIVE, name="playwright")
+    svc = make(FakeFetcher(error=error), FakeStore(), browser)
+    job = svc.submit(URL)
+    await svc.wait_idle()
+    assert browser.calls == 0 and job.status is JobStatus.FETCH_FAILED and error in job.message
 
 
 async def test_blocked_target_not_retried_in_browser():
@@ -218,7 +229,7 @@ async def test_unexpected_error_on_last_fetcher_is_fetch_failed():
         async def fetch(self, url, site):
             raise RuntimeError("Target closed")
 
-    svc = make(FakeFetcher(error="HTTP 403"), FakeStore(), Crashing(name="playwright"))
+    svc = make(FakeFetcher(error="HTTP 500"), FakeStore(), Crashing(name="playwright"))
     job = svc.submit(URL)
     await svc.wait_idle()
     assert job.status is JobStatus.FETCH_FAILED and "playwright: RuntimeError" in job.message
@@ -516,7 +527,6 @@ async def test_collector_skips_catch_body_only_when_configured():
 # ------------------------------------------------------------ 마감 확인
 from datetime import date, timedelta
 
-import pytest
 
 from app.models import Job, Posting
 from app.parsers.common import today_kst

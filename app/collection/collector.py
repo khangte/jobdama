@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Protocol
 
-from app.collection.fetcher import BlockedTarget, FetchError, PostingGone
+from app.collection.fetcher import BLOCK_MARKERS, BlockedTarget, FetchError, PostingGone
 from app.collection.urls import NormalizedURL, Site, same_posting
 from app.models import Posting
 from app.parsers.dispatch import parse_pages
@@ -23,7 +23,7 @@ class Fetcher(Protocol):
 class Collector:
     """사이트별 순서로 수집한다.
 
-    - 기본: httpx → (실패하거나, JS로 그리는 사이트인데 본문이 비면) Playwright
+    - 기본: httpx → (실패하거나, JS로 그리는 사이트인데 본문이 비면) Playwright. 사이트가 막으면(403, 429, 봇 확인) 거기서 멈춘다
     - JS로 그릴 수 있는 자체 채용 사이트: 위와 같되 httpx 결과가
       본문 없이 제목만 있으면 Playwright 결과를 우선한다.
     - 본문을 별도 페이지로 주는 사이트(잡코리아, 인크루트, 캐치)는 본문 페이지도 같은 수집기로 받는다.
@@ -63,6 +63,8 @@ class Collector:
                 reasons.append(f"{fetcher.name}: {e}")
                 gone += isinstance(e, PostingMismatch) or str(e) in ("HTTP 404", "HTTP 410")
                 log.info("수집 실패 %s %s: %s", fetcher.name, target.url, e)
+                if any(m in str(e) for m in BLOCK_MARKERS):  # 사이트가 막은 요청을 브라우저로 우회하지 않는다
+                    break
                 continue
             except Exception as e:  # Playwright Error 등 예상 못 한 오류도 다음 수집기·부분 저장으로 넘긴다
                 reasons.append(f"{fetcher.name}: {type(e).__name__}")

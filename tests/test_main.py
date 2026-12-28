@@ -662,6 +662,9 @@ def test_lifespan_starts_and_stops_without_notion(monkeypatch, tmp_path):
         with TestClient(app, base_url="http://localhost") as client:
             assert client.get("/health").json() == {"ok": True, "notion_ready": False}
             assert client.get("/").status_code == 200
+            # 붙여넣은 링크와 자동 담기가 같은 사이트에 겹쳐도 요청 간격을 함께 지킨다
+            pacer = app.state.service.collector.http._pacer
+            assert pacer is not None and pacer is app.state.collect._fetcher._pacer
     finally:
         get_settings.cache_clear()
 

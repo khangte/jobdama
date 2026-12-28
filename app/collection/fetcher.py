@@ -38,6 +38,8 @@ CHALLENGE_MARKERS = (
     "잠시만 기다려 주십시오", "비정상적인 접근", "접근이 차단",
 )
 
+BLOCK_MARKERS = ("봇 확인", "HTTP 403", "HTTP 429")  # 실패 메시지에 있으면 사이트가 막은 것이다. 브라우저로 다시 열지 않고 그 사이트를 중단한다
+
 _CHARSET_RE = re.compile(rb"""<meta[^>]+charset=["']?\s*([A-Za-z0-9_\-]+)""", re.IGNORECASE)
 
 
@@ -112,7 +114,7 @@ async def check_target(url: str, site: Site) -> str | None:
 
 
 class Pacer:
-    """같은 호스트로 가는 요청 사이에 min_gap~max_gap초 간격을 둔다(자동 담기용). host_gaps로 호스트별 범위를 따로 줄 수 있다."""
+    """같은 호스트로 가는 요청 사이에 min_gap~max_gap초 간격을 둔다. host_gaps로 호스트별 범위를 따로 줄 수 있다."""
 
     def __init__(self, min_gap: float, max_gap: float, *, host_gaps: dict[str, tuple[float, float]] | None = None,
                  clock=time.monotonic, sleep=asyncio.sleep, rand=random.uniform):
