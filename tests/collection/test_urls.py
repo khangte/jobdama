@@ -4,7 +4,7 @@ import pytest
 
 from app.collection.urls import (
     CATCH, GENERIC, GREETING, INCRUIT, JASOSEOL, JOBKOREA, JUMPIT, SARAMIN, WANTED, UnsupportedURL, is_allowed_fetch_url,
-    LINKEDIN, OKKY, PEOPLENJOB, RALLIT, REMEMBER, WORK24, normalize, same_posting,
+    LINKEDIN, OKKY, PEOPLENJOB, RALLIT, REMEMBER, WORK24, normalize, same_posting, with_scheme,
 )
 
 
@@ -159,3 +159,24 @@ def test_work24_keeps_posting_type(qs):
     # 목록의 공고 유형(CSI, 워크넷 연계)을 CWT로 바꾸면 빈 화면이 돌아온다
     raw = "https://www.work24.go.kr/wk/a/b/1500/empDetailAuthView.do?" + qs
     assert normalize(raw).url == raw
+
+
+@pytest.mark.parametrize("raw,url", [
+    ("wanted.co.kr/wd/1", "https://www.wanted.co.kr/wd/1"),
+    ("www.wanted.co.kr/wd/1", "https://www.wanted.co.kr/wd/1"),
+    ("//www.wanted.co.kr/wd/1", "https://www.wanted.co.kr/wd/1"),
+    ("  wanted.co.kr:443/wd/1 ", "https://www.wanted.co.kr/wd/1"),
+    ("example.com:8080/x", "https://example.com:8080/x"),
+    ("http://example.com/x", "http://example.com/x"),
+])
+def test_schemeless_input_gets_https(raw, url):
+    assert normalize(with_scheme(raw)).url == url
+
+
+@pytest.mark.parametrize("raw", [
+    "아무 메모", "메모", "javascript:alert(1)", "mailto:a@b.com", "a@b.com", "ftp://example.com/x", "file:///etc/passwd",
+    "/wd/1", "(wanted.co.kr/wd/1)", "localhost:8000/x", "127.0.0.1/admin", "//192.168.0.1/", "printer.local/x",
+])
+def test_schemeless_input_still_rejects(raw):
+    with pytest.raises(UnsupportedURL):
+        normalize(with_scheme(raw))

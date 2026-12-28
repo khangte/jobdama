@@ -18,7 +18,7 @@ from typing import Literal, Protocol
 
 from app.collection.collector import Collector
 from app.collection.fetcher import FetchError, PostingGone
-from app.collection.urls import NormalizedURL, UnsupportedURL, normalize
+from app.collection.urls import NormalizedURL, UnsupportedURL, normalize, with_scheme
 from app.models import KST, Job, JobStatus, Posting
 from app.notion.errors import is_uncertain_write_error
 from app.notion.pages import page_title, page_url
@@ -85,7 +85,7 @@ class JobService:
         while len(self.jobs) > MAX_JOBS_KEPT:
             self.jobs.popitem(last=False)
         try:
-            target = normalize(raw_url)
+            target = normalize(with_scheme(raw_url))
         except UnsupportedURL as e:
             self._finish(job, JobStatus.INVALID, str(e))
             return job

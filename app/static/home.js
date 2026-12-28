@@ -5,7 +5,7 @@
   const hint = document.getElementById("hint");
   const form = document.getElementById("job-form");
   const URL_RE = /https?:\/\/[^\s<>"']+/g;
-  const BARE_RE = /^[^\s/]+\.\p{L}{2,}(?::\d+)?(?:[/?#]\S*)?$/u;  // 프로토콜 없는 주소(wanted.co.kr/wd/1)
+  const BARE_RE = /^(?:\/\/)?(?:[\p{L}\p{N}_-]+\.)+\p{L}{2,}(?::\d+)?(?:[/?#]\S*)?$/u;  // 프로토콜 없는 주소(wanted.co.kr/wd/1)
   const isLink = (text) => /^https?:\/\//.test(text) || BARE_RE.test(text);
   // 입력칸에서 링크만 남긴다. 지금 보내거나 다시 붙일 링크는 뺀다
   const otherLinks = (urls) => input.value.split(/\s+/).filter((t) => isLink(t) && !urls.includes(t));
@@ -77,12 +77,18 @@
     if (input.disabled) return;
     const trimmed = (text || "").trim();
     if (!trimmed) return;
-    const found = trimmed.match(URL_RE);
-    if (!found && !BARE_RE.test(trimmed) && window.matchMedia("(min-width: 481px)").matches) {
-      showHint("공고 링크가 아니에요. 링크를 확인해 주세요.", true);
-      return false;
+    const tokens = trimmed.split(/\s+/);
+    const onlyLinks = tokens.every(isLink);
+    // 글이 섞였으면 프로토콜 없는 것은 www.로 시작하거나 경로에 번호가 있을 때만 링크로 본다(Node.js, Vue.js/React는 뺀다)
+    const urls = tokens.flatMap((t) => t.match(URL_RE) ||
+      (BARE_RE.test(t) && (onlyLinks || /^www\./i.test(t) || /[^/]\/.*\d/.test(t)) ? [t] : []));
+    if (!urls.length) {
+      if (window.matchMedia("(min-width: 481px)").matches) {
+        showHint("공고 링크가 아니에요. 링크를 확인해 주세요.", true);
+        return false;
+      }
+      urls.push(trimmed);
     }
-    const urls = found || [trimmed];
     input.value = otherLinks(urls).join(" ");  // 접수에 실패해 남은 링크는 새로 붙여넣어도 지우지 않는다
     input.focus({ preventScroll: true });
     showHint(urls.length > 1 ? urls.length + "개 링크 접수" : "접수됨");

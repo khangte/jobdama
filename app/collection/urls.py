@@ -65,6 +65,19 @@ def _num(m: re.Match | None) -> str | None:
     return m.group(1) if m else None
 
 
+# 스킴 없이 적은 "호스트.최상위도메인[:포트][/경로]". 앞의 "//"는 있어도 된다
+_SCHEMELESS = re.compile(r"(?://)?(?:[\w-]+\.)+[^\W\d_]{2,}(?::\d+)?(?:[/?#]\S*)?")
+
+
+def with_scheme(raw: str) -> str:
+    """스킴 없이 적은 주소에는 https://를 붙이고, 그 밖의 입력은 그대로 돌려준다.
+
+    사람이 직접 넣은 링크에만 쓴다. normalize에 넣으면 노션 열 값 같은 주소가 아닌 글도 주소로 읽힌다.
+    """
+    raw = (raw or "").strip()
+    return "https://" + raw.removeprefix("//") if _SCHEMELESS.fullmatch(raw) else raw
+
+
 def normalize(raw: str) -> NormalizedURL:
     raw = (raw or "").strip()
     if not raw:

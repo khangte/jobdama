@@ -741,3 +741,11 @@ async def test_collector_mixed_failure_is_not_gone(first, second):
     with pytest.raises(FetchError) as caught:
         await Collector(FakeFetcher(error=first), browser).collect(normalize(CANON))
     assert type(caught.value) is FetchError
+
+
+async def test_submit_accepts_schemeless_link_and_keeps_input():
+    """프로토콜 없는 링크도 접수하고 입력 원문은 그대로 둔다."""
+    service = JobService(FakeStore(), Collector(FakeFetcher(error=FetchError("HTTP 500")), None))
+    job = service.submit(CANON.removeprefix("https://www."))
+    await service.wait_idle()
+    assert job.normalized_url == CANON and job.input_url == CANON.removeprefix("https://www.")
