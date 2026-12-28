@@ -17,7 +17,14 @@ from app.collection.fetcher import BLOCK_MARKERS
 from app.deadline_sweep import DeadlineSweepRunner
 from app.service import JobService
 
-templates = Jinja2Templates(directory=Path(__file__).parent.parent / "templates")
+def notion_context(request: Request) -> dict:
+    """모든 화면이 공통으로 쓰는 Notion 연결 상태. 연결 여부는 service.notion_ready 하나로 판단한다."""
+    s = request.app.state
+    return {"notion_ready": s.service.notion_ready, "problems": getattr(s, "problems", []),
+            "warnings": getattr(getattr(s, "store", None), "warnings", [])}  # 연결 전에는 store가 점검 전 상태일 수 있다
+
+
+templates = Jinja2Templates(directory=Path(__file__).parent.parent / "templates", context_processors=[notion_context])
 
 # 수집 오류 원문(수집기 이름을 뗀 것) → 화면 문구. 여기 없는 문구는 이미 쉬운 말이라 그대로 보여 준다
 _PLAIN_ERRORS = (

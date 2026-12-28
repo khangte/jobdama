@@ -19,9 +19,9 @@ pages = APIRouter()  # 화면(/, /jobs)과 /health. API 접두사는 main에서 
 api = APIRouter()
 
 @pages.get("/sites", response_class=HTMLResponse)
-async def career_sites(request: Request, service: ServiceDep):
+async def career_sites(request: Request):
     """채용 사이트 바로가기 화면을 표시한다."""
-    return templates.TemplateResponse(request, "sites.html", {"sites": CAREER_SITES, "notion_ready": service.notion_ready})
+    return templates.TemplateResponse(request, "sites.html", {"sites": CAREER_SITES})
 
 
 class SubmitIn(BaseModel):
@@ -34,10 +34,8 @@ class SubmitIn(BaseModel):
 async def index(request: Request, s: StateDep, sweeper: SweeperDep):
     """메인 화면."""
     return templates.TemplateResponse(request, "index.html", {
-        "problems": s.problems,
-        "warnings": getattr(s.store, "warnings", []),  # 연결 전에는 store가 점검 전 상태일 수 있다
         "jobs": s.service.recent(s.settings.max_jobs_shown),
-        "sweeper": sweeper, "notion_ready": s.service.notion_ready,
+        "sweeper": sweeper,
     })
 
 
@@ -138,9 +136,9 @@ async def start_deadline_sweep(request: Request, sweeper: SweeperDep):
 
 
 @pages.get("/deadlines", response_class=HTMLResponse)
-async def deadlines_partial(request: Request, service: ServiceDep, sweeper: SweeperDep):
+async def deadlines_partial(request: Request, sweeper: SweeperDep):
     """진행 중 공고 마감 확인 화면 조각."""
-    return templates.TemplateResponse(request, "_deadlines.html", {"sweeper": sweeper, "notion_ready": service.notion_ready})
+    return templates.TemplateResponse(request, "_deadlines.html", {"sweeper": sweeper})
 
 
 @pages.get("/jobs", response_class=HTMLResponse)

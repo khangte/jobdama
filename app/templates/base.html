@@ -21,10 +21,11 @@
   <a class="brand" href="/" aria-label="잡담아 홈"><img class="brand-logo" src="/static/logo.svg" alt="" width="44" height="44"><span class="brand-name">잡담아</span></a>
   <nav class="nav" aria-label="주 메뉴"><a href="/"{% if page == "home" %} aria-current="page"{% endif %}>공고 담기</a><a href="/collect"{% if page == "collect" %} aria-current="page"{% endif %}>자동 담기</a><a href="/sites"{% if page == "sites" %} aria-current="page"{% endif %}>채용 사이트</a></nav>
   <div class="status-wrap">
-{% block status %}{% endblock %}
+{% include "_notion_status.html" %}
   </div>
 </header>
 {% block main %}{% endblock %}
+{% include "_notion_dialogs.html" %}
 {% block end %}{% endblock %}
 </body>
 </html>

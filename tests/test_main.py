@@ -190,6 +190,34 @@ async def test_notion_page_follows_connection_state(setup_client):
         await asyncio.gather(*notion_routes.closing)
 
 
+async def test_notion_popups_are_same_on_every_page(setup_client, monkeypatch, tmp_path):
+    """상태 버튼, 연결 정보, 연결/해제 창은 세 화면이 같은 마크업을 낸다."""
+    monkeypatch.setattr(main_mod.app.state, "collect", make_runner(tmp_path)[0], raising=False)
+
+    async def popups(ac, dialog):
+        pages = []
+        for path in ("/", "/collect", "/sites"):
+            html = (await ac.get(path)).text
+            status = re.search(r'<div class="status-wrap">.*?</header>', html, re.S).group()
+            assert html.count(f'id="{dialog}"') == 1
+            pages.append(status + re.search(rf'<dialog id="{dialog}".*?</dialog>', html, re.S).group())
+        assert pages[0] == pages[1] == pages[2]
+        return pages[0]
+
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main_mod.app), base_url="http://localhost") as ac:
+        off = await popups(ac, "connect-dialog")
+        assert "Notion 미연결" in off and "NOTION_TOKEN이 설정되지 않음" in off
+        collect = (await ac.get("/collect")).text
+        assert "data-open-connect" in collect and "메인에서" not in collect
+
+        res = await ac.post("/api/v1/notion/connect", json={**VALID, "job_db": NO_CAREER_JOB_ID})
+        assert res.status_code == 200
+        on = await popups(ac, "disconnect-dialog")
+        assert 'id="connection-popover"' in on and "비워 두는 열 1개" in on and 'id="disconnect-open"' in on
+        assert (await ac.post("/api/v1/notion/disconnect")).status_code == 200
+        await asyncio.gather(*notion_routes.closing)
+
+
 async def test_connected_page_lists_blank_columns(setup_client):
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main_mod.app), base_url="http://localhost") as ac:
         res = await ac.post("/api/v1/notion/connect", json={**VALID, "job_db": NO_CAREER_JOB_ID})
