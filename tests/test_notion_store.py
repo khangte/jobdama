@@ -690,3 +690,12 @@ async def test_active_postings_reads_all_pages_without_writing():
         ("p1", raw, "공고", "https://www.notion.so/p1"),
         ("p4", "https://example.com/jobs/4", "둘째 쪽", "https://www.notion.so/p4")]
     assert calls == [("POST", f"/v1/data_sources/{JOB_DS}/query")] * 2
+
+
+def test_location_regions_short_city_and_exit():
+    for name in ("서울", "부산", "대구", "인천", "대전", "울산", "세종"):
+        assert location_regions(f"{name}시") == [name]
+    assert location_regions("서울시 강남구") == ["서울", "강남구"]
+    assert location_regions("경기 광주시") == ["경기", "광주시"]
+    assert location_regions("제주시") == ["제주시"]
+    assert location_regions("서울 강남구 (강남역 3번 출입구)") == ["서울", "강남구"]

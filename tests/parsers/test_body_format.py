@@ -13,7 +13,8 @@ def text(block):
 
 
 def test_body_outline_order():
-    blocks = build_children(Posting(source="s", url="https://x", title="t", raw_title="t", company="A"))
+    blocks = build_children(Posting(source="s", url="https://x", title="t", raw_title="t", company="A",
+                                    fit_note="하 - 일치 기술 없음"))
     assert [text(b) for b in blocks if b["type"] == "heading_2"] == [
         "공고 요약", "주요 업무", "자격 요건", "우대 사항", "기술 스택", "전형 절차", "복지/기타", "원문 링크"]
     summary = [text(b) for b in blocks[2 if blocks[0]["type"] == "callout" else 1:][:10]]
@@ -34,3 +35,13 @@ def test_summary_values_from_sites():
     q = parse_pages(normalize("https://www.jobkorea.co.kr/Recruit/GI_Read/49874788"),
                     {"main": load("jobkorea_49874788.html")})
     assert q.education == "학력무관" and q.salary == "회사 내규에 따름"
+
+
+def test_fit_line_only_when_evaluated():
+    def lines(**kw):
+        p = Posting(source="s", url="https://x", title="t", raw_title="t", company="A", **kw)
+        return [b["bulleted_list_item"]["rich_text"][0]["text"]["content"]
+                for b in build_children(p) if b["type"] == "bulleted_list_item"]
+
+    assert "직무적합성 근거: " not in lines()
+    assert "직무적합성 근거: " in lines(fit_note="중 - 일치 기술: python")

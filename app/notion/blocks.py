@@ -25,6 +25,8 @@ _PROVINCES = {
     "경기도": "경기", "강원도": "강원", "강원특별자치도": "강원", "충청북도": "충북",
     "충청남도": "충남", "전라북도": "전북", "전북특별자치도": "전북", "전라남도": "전남",
     "경상북도": "경북", "경상남도": "경남", "제주도": "제주", "제주특별자치도": "제주",
+    # 광주시는 경기에도 있고 제주시는 시, 군, 구 이름이라 줄이지 않는다
+    "서울시": "서울", "부산시": "부산", "대구시": "대구", "인천시": "인천", "대전시": "대전", "울산시": "울산", "세종시": "세종",
 }
 
 
@@ -47,7 +49,8 @@ def location_regions(value: str | None) -> list[str]:
     if not value:
         return []
     value = split_jeonnam_gwangju(value)
-    regions = [_PROVINCES.get(match.group(), match.group()) for match in _REGION.finditer(value)]
+    regions = [_PROVINCES.get(match.group(), match.group()) for match in _REGION.finditer(value)
+               if not match.group().endswith("입구")]  # "출입구"는 구 이름이 아니다
     bare_city = re.search(r"(?<![가-힣])경기(?:도)?\s+(성남|수원|용인|고양|부천|안양|안산|화성|평택|의정부|남양주|광명|시흥|파주|김포|하남|군포|오산|이천|양주|구리|포천|의왕|안성|여주|양평|동두천|과천)(?=$|[^가-힣])", value)
     if bare_city:
         regions.append(bare_city.group(1))
@@ -146,7 +149,7 @@ def build_children(p: Posting, collected_at: datetime | None = None) -> list[dic
         _labeled("학력", p.education),
         _labeled("연봉/급여", p.salary),
         _labeled("마감일", deadline),
-        _labeled("직무적합성 근거", p.fit_note or "상세 미확인으로 판단 보류"),
+        *([_labeled("직무적합성 근거", p.fit_note)] if p.fit_note else []),
         _labeled("수집일", collected_at.date().isoformat()),
     ]
     for key in BODY_SECTIONS:
