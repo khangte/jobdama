@@ -441,6 +441,15 @@ async def test_collect_page_shows_reason_and_site_error(collect_client):
     assert "근무지 제외: 부산" in res.text and "HTTP 403" in res.text and "미리보기" in res.text
 
 
+async def test_collect_page_hides_run_exception_name(collect_client):
+    client, runner, _ = collect_client(sources=())
+    runner._last = _run(error="KeyError")
+    runner.history = [{**_run(error="KeyError"), "preset": None, "stopped": False, "when": "11-08 09:30"}]
+    async with client:
+        text = (await client.get("/collect")).text
+    assert "실행 중 오류가 났어요." in text and "실행 오류" in text and "KeyError" not in text
+
+
 @pytest.mark.parametrize("path", ["/collect", "/collect/results?status=failed"])
 async def test_collect_renders_skip_reason_counts(collect_client, path):
     """제외 사유는 필터와 무관하게 집계하며 공고명 제외 단어는 하나로 합친다."""
@@ -1026,7 +1035,7 @@ async def test_collect_results_show_remembered_count(collect_client):
 
 
 def test_plain_error_keeps_code_and_passes_plain_text():
-    """수집 오류는 쉬운 말과 원래 코드로 보이고, 연속 실패를 차단이라고 하지 않는다."""
+    """수집 오류는 쉬운 말로(HTTP 코드는 남기고 예외 이름은 숨겨) 보이고, 연속 실패를 차단이라고 하지 않는다."""
     from app.collect_runner import INCRUIT_HTTP_520_ERROR, STOPPED_PREFIX
     from app.routes.deps import plain_error
 
@@ -1036,6 +1045,10 @@ def test_plain_error_keeps_code_and_passes_plain_text():
     assert plain_error(STOPPED_PREFIX + "httpx: HTTP 403") == "이 사이트는 수집을 중단했어요. " + blocked
     failed = plain_error(STOPPED_PREFIX + "httpx: 연결 실패: ConnectError")
     assert failed.startswith("이 사이트는 수집을 중단했어요. 여러 번") and "막았" not in failed
-    assert failed.endswith("(연결 실패: ConnectError)")
+    assert failed.endswith("사이트에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.")
+    for raw in ("httpx: KeyError", "playwright: InvalidURL", "브라우저 로딩 실패: TimeoutError",
+                "원티드 목록 형식 오류: KeyError", "Expecting value: line 1 column 1 (char 0)"):
+        shown = plain_error(raw)
+        assert shown.endswith("요.") and not any(c.isascii() and c.isalpha() for c in shown), shown
     for text in ("", "공고 링크 0건", "같은 공고 URL의 항목이 이미 있음", "노션 조회 실패: TimeoutError", INCRUIT_HTTP_520_ERROR):
         assert plain_error(text) == text

@@ -132,6 +132,7 @@ class JobService:
         try:
             posting = await collector.collect(normalize(job.normalized_url))
         except Exception as e:  # 수집 실패는 확인 불가로 남긴다
+            log.warning("마감 확인 수집 실패 %s: %s %s", job.normalized_url, type(e).__name__, e)
             check["fetch_error"] = str(e) if isinstance(e, FetchError) else type(e).__name__
             check["gone"] = isinstance(e, PostingGone)
             check["note"] = f"원문을 가져오지 못함: {check['fetch_error']}"

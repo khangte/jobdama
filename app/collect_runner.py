@@ -257,6 +257,7 @@ class CollectRunner:
                     html, _ = await self._fetcher.fetch(page.url, source.site, body=page.body, content_type=page.content_type)
                 by_keyword.setdefault(page.keyword, []).extend(extract_links(source.site.key, html, (cfg.career_min, cfg.career_max), page.keyword))
             except (FetchError, ValueError) as e:
+                log.warning("목록 수집 실패 %s %s: %s", site["key"], page.url, e)  # 화면은 예외 이름을 숨긴다
                 site["error"] = str(e)  # 일부 페이지만 실패했으면 받은 링크는 그대로 처리한다
                 blocked = any(m in site["error"] for m in BLOCK_MARKERS)
                 if blocked:  # 막은 사이트에는 목록도 상세도 더 요청하지 않는다

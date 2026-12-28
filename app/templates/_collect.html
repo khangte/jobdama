@@ -2,7 +2,7 @@
   <section class="panel run-status-narrow" aria-label="담기 상태">
     <div>
       {% if running %}<strong>담는 중이에요</strong><p>사이트를 하나씩 확인하고 있어요. 지금까지 {{ counts.all }}건을 처리했어요.</p>
-      {% elif run %}<strong>마지막 실행 {{ run.started_at[:16].replace('T', ' ') }}</strong><p>실행 방식 {{ '화면' if run.trigger == 'screen' else '스케줄' }}{% if run.finished_at %}, 완료 {{ run.finished_at[11:16] }}{% endif %}{% if run.error %}, 실행 오류: {{ run.error }}{% endif %}</p>
+      {% elif run %}<strong>마지막 실행 {{ run.started_at[:16].replace('T', ' ') }}</strong><p>실행 방식 {{ '화면' if run.trigger == 'screen' else '스케줄' }}{% if run.finished_at %}, 완료 {{ run.finished_at[11:16] }}{% endif %}{% if run.error %}, 실행 중 오류가 났어요.{% endif %}</p>
       {% else %}<strong>아직 실행 기록이 없어요.</strong><p>담기 실행을 누르거나 스케줄을 등록하세요.</p>{% endif %}
     </div>
     {% if running %}<span class="state-chip">진행 중</span>{% endif %}{% if run and run.dry_run %}<span class="state-chip preview">미리보기</span>{% endif %}
@@ -15,7 +15,7 @@
       <div class="run-status" aria-label="담기 상태">
         {# 점 span은 hx-preserve로 2초 폴링 교체에도 살아남아 애니메이션이 끊기지 않는다 #}
         {% if running %}<p class="run-title">{{ '중지하는 중이에요' if stopping else '공고 정보를 가져오고 있어요' }}<span id="collect-dots" class="loading-dots" hx-preserve aria-hidden="true"></span></p><p>{% set found = run.sites|sum(attribute='candidates') if run else 0 %}{% if stopping %}지금 확인 중인 공고까지만 처리하고 멈춰요.{% elif found %}후보 {{ found }}건 중 {{ counts.all }}건을 확인했어요.{% else %}사이트에서 공고 목록을 받고 있어요.{% endif %}</p>
-        {% elif run %}<p class="run-title">마지막 실행 {{ run.started_at[:16].replace('T', ' ') }}</p><p>{{ '화면' if run.trigger == 'screen' else '스케줄' }}에서 {% if run.preset %}'{{ run.preset }}' 조건으로 {% endif %}{{ '실행했다가 중지했어요.' if run.stopped else '실행했어요.' }}{% if run.error %} 실행 오류: {{ run.error }}{% endif %}</p>
+        {% elif run %}<p class="run-title">마지막 실행 {{ run.started_at[:16].replace('T', ' ') }}</p><p>{{ '화면' if run.trigger == 'screen' else '스케줄' }}에서 {% if run.preset %}'{{ run.preset }}' 조건으로 {% endif %}{{ '실행했다가 중지했어요.' if run.stopped else '실행했어요.' }}{% if run.error %} 실행 중 오류가 났어요.{% endif %}</p>
         {% else %}<p class="run-title">아직 실행 기록이 없어요</p><p>설정한 조건으로 지금 공고를 확인해요.</p>{% endif %}
         {% if run and run.dry_run %}<span class="state-chip preview">미리보기</span>{% endif %}
       </div>
@@ -54,7 +54,7 @@
       {% for h in history %}{% set failed_sites = h.sites|selectattr('error')|map(attribute='name')|list %}
       <tr><td>{{ h.when }}</td><td>{{ '화면' if h.trigger == 'screen' else '스케줄' }}{% if h.preset %}, {{ h.preset }}{% endif %}{% if h.dry_run %} 미리보기{% endif %}</td>
         <td>{{ h.sites|sum(attribute='candidates') }}</td><td>{% if h.dry_run %}통과 {% endif %}{{ h.sites|sum(attribute='saved') }}</td>
-        <td>{% if h.error %}<span class="history-bad">실행 오류: {{ h.error }}</span>{% elif failed_sites %}<span class="history-bad">{{ failed_sites|join(', ') }} 중단</span>{% elif h.stopped %}중지함{% else %}<span class="history-ok">없음</span>{% endif %}</td></tr>
+        <td>{% if h.error %}<span class="history-bad">실행 오류</span>{% elif failed_sites %}<span class="history-bad">{{ failed_sites|join(', ') }} 중단</span>{% elif h.stopped %}중지함{% else %}<span class="history-ok">없음</span>{% endif %}</td></tr>
       {% endfor %}
     </tbody></table>
   </details>
