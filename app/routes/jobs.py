@@ -15,7 +15,7 @@ from app.routes.career_site_directory import CAREER_SITES
 from app.routes.deps import ServiceDep, StateDep, SweeperDep, foreign_origin, templates, plain_error
 from app.service import DeadlineMismatch
 
-pages = APIRouter()  # 화면(/, /jobs)과 /health. API 접두사는 main에서 붙인다
+pages = APIRouter()  # 화면(/, /jobs, /deadlines)과 /health. API 접두사는 main에서 붙인다
 api = APIRouter()
 
 @pages.get("/sites", response_class=HTMLResponse)
@@ -31,12 +31,9 @@ class SubmitIn(BaseModel):
 
 
 @pages.get("/", response_class=HTMLResponse)
-async def index(request: Request, s: StateDep, sweeper: SweeperDep):
+async def index(request: Request, s: StateDep):
     """메인 화면."""
-    return templates.TemplateResponse(request, "index.html", {
-        "jobs": s.service.recent(s.settings.max_jobs_shown),
-        "sweeper": sweeper,
-    })
+    return templates.TemplateResponse(request, "index.html", {"jobs": s.service.recent(s.settings.max_jobs_shown)})
 
 
 @api.post("/jobs", status_code=202)
@@ -135,7 +132,23 @@ async def start_deadline_sweep(request: Request, sweeper: SweeperDep):
     return {"running": True}
 
 
+@api.post("/deadlines/stop", status_code=202)
+async def stop_deadline_sweep(request: Request, sweeper: SweeperDep):
+    """실행 중인 마감 확인을 지금 확인 중인 공고까지만 하고 멈추게 한다."""
+    if denied := foreign_origin(request):
+        return denied
+    if not sweeper.stop():
+        return JSONResponse({"problems": ["실행 중인 마감 확인 없음"]}, status_code=409)
+    return {"stopping": True}
+
+
 @pages.get("/deadlines", response_class=HTMLResponse)
+async def deadlines_page(request: Request, sweeper: SweeperDep):
+    """진행 중 공고 마감 확인 화면."""
+    return templates.TemplateResponse(request, "deadlines.html", {"sweeper": sweeper})
+
+
+@pages.get("/deadlines/results", response_class=HTMLResponse)
 async def deadlines_partial(request: Request, sweeper: SweeperDep):
     """진행 중 공고 마감 확인 화면 조각."""
     return templates.TemplateResponse(request, "_deadlines.html", {"sweeper": sweeper})

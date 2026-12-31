@@ -21,17 +21,8 @@
     min-width: 0;
   }
 
-  .collect-layout .run-side > .run-panel {
-    /* 1줄: 제목과 실행 조건, 2줄: 미리보기와 버튼. 실행 중이거나 오류가 있으면 그 사이에 상태가 들어간다 */
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-    align-items: center;
-    gap: 8px 16px;
-    padding: 20px 24px;
-  }
+  .collect-layout .run-side > .run-panel { padding: 24px; }
 
-  .run-panel .run-info,
-  .run-panel .run-controls { display: contents; }
-  .run-panel .run-info .run-heading h2 { display: block; align-self: baseline; }
   .run-panel .run-heading p,
   .run-panel .run-status,
   .run-panel .run-preset { display: none; }
@@ -41,8 +32,8 @@
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    order: 2;
-    grid-column: 1 / -1;
+    order: 1;
+    grid-column: 1 / span 2;
     gap: 2px 12px;
   }
 
@@ -52,9 +43,7 @@
 
   .run-panel .run-selection {
     display: flex;
-    order: 1;
-    grid-column: 2 / -1;
-    align-self: baseline;
+    grid-area: 1 / 2;
     gap: 16px;
     align-items: baseline;
     min-width: 0;
@@ -80,16 +69,13 @@
     gap: 4px 20px;
     order: 3;
     grid-column: 1 / span 2;
+    margin-top: 10px;
   }
   .run-checks .recheck-check { color: var(--pencil); }
   .run-panel .run-controls .preview-check {
     white-space: nowrap;
     color: var(--pencil);
   }
-  .run-panel .run-controls button { order: 3; width: auto; min-height: 38px; padding-block: 6px; }
-  .run-panel #collect-stop { grid-column: 3; }
-  .run-panel #collect-error { order: 4; grid-column: 1 / -1; }
-  .run-panel #collect-run { grid-column: 4; min-width: 152px; box-shadow: none; }
 
   .run-side .run-history {
     min-width: 0;
@@ -239,4 +225,40 @@
   .run-summary .skip-reasons::before { content: "제외 사유"; position: absolute; left: 0; }
   .run-summary .skip-reasons strong { color: inherit; font-weight: inherit; }
   .run-summary .skip-reasons strong::after { content: "건"; }
+}
+
+/* 담기 실행 상자: 첫 줄에 제목과 실행 조건, 그 아래 글, 오른쪽 가운데에 버튼. 높이는 theme.css에서 마감 확인 상자와 맞춘다 */
+@media (min-width: 481px) {
+  .collect-layout .run-side > .run-panel { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 0 8px; }
+  .run-panel .run-info,
+  .run-panel .run-controls { display: contents; }
+  .run-panel .run-info .run-heading h2 { display: block; grid-area: 1 / 1; margin-right: 8px; }
+  .run-panel .run-controls button { order: 3; grid-row: 1 / span 6; align-self: center; width: auto; min-height: 38px; padding-block: 6px; }
+  .run-panel #collect-stop { grid-column: 3; }
+  .run-panel #collect-run { grid-column: 4; min-width: 152px; box-shadow: none; }
+  .run-panel #collect-error { order: 4; grid-column: 1 / -1; }
+  .run-panel .run-info.is-running .run-status .run-title { font-size: 15px; }
+}
+@media (481px <= width < 1100px) {
+  .run-panel .run-preset { grid-area: 1 / 2; justify-self: start; }
+  .run-panel .run-status { display: none; }
+  .run-panel .is-running .run-status,
+  .run-panel .has-error .run-status { display: contents; }
+  .run-panel .run-status p,
+  .run-panel .run-info .run-status .run-title { grid-column: 1 / span 2; margin-top: 4px; }
+  .run-panel .run-checks { display: flex; flex-direction: row; flex-wrap: wrap; gap: 4px 20px; grid-column: 1 / span 2; margin-top: 10px; }
+}
+@media (min-width: 1100px) {
+  .run-panel .run-info .run-heading h2 { align-self: baseline; }
+  .run-panel .run-selection { align-self: baseline; }
+  /* 좁은 데스크톱에서도 실행 조건은 한 줄. 전체 사이트는 왼쪽 담기 조건에 있다 */
+  .run-selection-details { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; white-space: nowrap; }
+  #run-sites { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #run-max-links { flex: none; }
+  .run-panel .run-checks { margin-top: 4px; }
+}
+@media (481px <= width < 700px) {
+  .collect-layout .run-side > .run-panel { padding-block: 16px; }
+  .run-panel .run-preset select { min-height: 34px; padding-block: 4px; }
+  .run-panel .run-checks { margin-top: 4px; }
 }

@@ -38,6 +38,7 @@ class Sweep:
     checked: int = 0
     skipped: int = 0  # 지원하지 않는 링크라 확인하지 않은 공고 수
     error: str | None = None
+    cancelled: bool = False  # 사용자가 중지해 남은 공고를 확인하지 않았는지
     stopped: list[dict] = field(default_factory=list)  # 중단한 호스트: site, reason, unchecked(남은 공고 수)
     jobs: list[Job] = field(default_factory=list)
     listed: list[Job] = field(default_factory=list)  # 끝났을 때 마감됐거나 마감일이 바뀌었거나 원문이 없는 공고. 고친 뒤에도 결과를 보여 주려고 고정한다
@@ -63,11 +64,24 @@ class DeadlineSweepRunner:
         self.collector = batch_collector(fetcher, browser)
         self.sweep: Sweep | None = None  # 실행 중이거나 마지막으로 끝난 확인
         self._task: asyncio.Task | None = None
+        self._stop = False
 
     @property
     def running(self) -> bool:
         """확인이 실행 중인지."""
         return self._task is not None and not self._task.done()
+
+    @property
+    def stopping(self) -> bool:
+        """중지를 요청했고 아직 끝나지 않았는지."""
+        return self.running and self._stop
+
+    def stop(self) -> bool:
+        """지금 확인 중인 공고까지만 끝내고 멈추도록 요청한다. 실행 중이 아니면 False."""
+        if not self.running:
+            return False
+        self._stop = True
+        return True
 
     def find(self, job_id: str) -> Job | None:
         """마지막 확인에 들어 있는 공고."""
@@ -80,6 +94,7 @@ class DeadlineSweepRunner:
         if not self._service.notion_ready:
             raise NotionNotReady
         self.sweep = Sweep()
+        self._stop = False
         self._task = asyncio.create_task(self._run(self.sweep, self._service.store))
         self._service.track(self._task)  # 연결이 바뀌어도 이 확인이 끝난 뒤에 이전 store를 닫게 한다
 
@@ -134,6 +149,9 @@ class DeadlineSweepRunner:
         """한 호스트의 공고를 한 건씩 확인한다. 차단되거나 연속으로 실패하면 남은 공고를 확인하지 않는다."""
         failures = 0
         for done, job in enumerate(jobs, 1):
+            if self._stop:
+                sweep.cancelled = True
+                return
             if self._service.store is not store or not self._service.notion_ready:
                 sweep.error = "확인하는 동안 Notion 연결이 바뀌거나 끊겨 중단했어요. 연결을 확인한 뒤 다시 실행해 주세요."
                 return

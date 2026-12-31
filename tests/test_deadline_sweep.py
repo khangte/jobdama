@@ -175,3 +175,13 @@ async def test_aclose_cancels_sweep():
     await asyncio.wait_for(started.wait(), 2)
     await runner.aclose()
     assert not runner.running and collector.urls == [sa(1)] and runner.sweep.finished_at is None
+
+
+async def test_stop_finishes_current_posting_only():
+    runner, *_ = make([sa(1), sa(2), sa(3)])
+    runner.collector = UrlCollector(on_call=lambda: runner.stop())
+    await sweep_all(runner)
+    assert runner.sweep.cancelled and runner.sweep.checked == 1 and not runner.stopping
+    runner.collector = UrlCollector()
+    await sweep_all(runner)
+    assert not runner.sweep.cancelled and runner.sweep.checked == 3

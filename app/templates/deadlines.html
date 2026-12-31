@@ -1,0 +1,30 @@
+{% set page = "deadlines" %}
+{% extends "base.html" %}
+{% block title %}잡담아 | 마감 확인{% endblock %}
+{% block skip %}
+<a class="skip-link" href="#deadlines">마감 확인으로 건너뛰기</a>
+{% endblock %}
+{% block page_css %}
+<link rel="stylesheet" href="/static/home.css">{# 왼쪽 패널 배치는 공고 담기와 같다. theme.css보다 먼저 받아야 덮이지 않는다 #}
+{{ super() }}
+{% endblock %}
+{% block page_script %}
+<script src="/static/deadline-actions.js" defer></script>
+{{ super() }}
+{% endblock %}
+{% block main %}
+<main class="workspace">
+  <h1>담아둔 기회, <br>아직 열려 있을까요?</h1>
+  <p class="subtitle">마감됐거나 마감일이 바뀐 공고를 찾아 정리해요.</p>
+  <div class="home-layout"><div>
+    <section class="deadline-sweep" aria-labelledby="deadlines-title"><div id="deadlines" hx-get="/deadlines/results" hx-trigger="every 2s [!!document.querySelector('#deadlines [data-running]')], deadlines-changed from:body" hx-swap="innerHTML">{% include "_deadlines.html" %}</div></section>
+  </div><aside class="home-aside"><section class="panel destination-panel"><h2>이곳의 공고를 확인해요</h2><div class="destination"><span class="notion-logo">N</span><div><strong>채용 지원 관리</strong><p>Notion 데이터베이스</p></div></div><ol class="steps"><li>Notion에서 진행 중 공고 불러오기</li><li>공고 원문 다시 확인하기</li><li>결과를 보고 종료 처리나 삭제하기</li></ol></section><p class="aside-note">지원하지 않는 링크는 확인에서 빠져요.</p></aside></div>
+</main>
+{% endblock %}
+{% block end %}
+{% include "_trash_dialog.html" %}
+<dialog id="end-all-dialog" class="confirm-dialog" aria-labelledby="end-all-title" aria-describedby="end-all-copy">
+  <form method="dialog"><div class="dialog-body"><h2 id="end-all-title">마감 공고를 모두 종료 처리할까요?</h2><p class="confirm-copy" id="end-all-copy"></p></div>
+  <div class="dialog-footer"><button class="secondary" value="">취소</button><button class="primary" value="ok">종료 처리</button></div></form>
+</dialog>
+{% endblock %}

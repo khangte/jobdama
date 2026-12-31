@@ -191,17 +191,17 @@ async def test_notion_page_follows_connection_state(setup_client):
 
 
 async def test_notion_popups_are_same_on_every_page(setup_client, monkeypatch, tmp_path):
-    """상태 버튼, 연결 정보, 연결/해제 창은 세 화면이 같은 마크업을 낸다."""
+    """상태 버튼, 연결 정보, 연결/해제 창은 모든 화면이 같은 마크업을 낸다."""
     monkeypatch.setattr(main_mod.app.state, "collect", make_runner(tmp_path)[0], raising=False)
 
     async def popups(ac, dialog):
         pages = []
-        for path in ("/", "/collect", "/sites"):
+        for path in ("/", "/collect", "/deadlines", "/sites"):
             html = (await ac.get(path)).text
             status = re.search(r'<div class="status-wrap">.*?</header>', html, re.DOTALL).group()
             assert html.count(f'id="{dialog}"') == 1
             pages.append(status + re.search(rf'<dialog id="{dialog}".*?</dialog>', html, re.DOTALL).group())
-        assert pages[0] == pages[1] == pages[2]
+        assert len(set(pages)) == 1
         return pages[0]
 
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main_mod.app), base_url="http://localhost") as ac:
@@ -709,7 +709,7 @@ EXPECTED_ROUTES = {
     ("POST", "/api/v1/jobs/{job_id}/deadline-check", 200), ("POST", "/api/v1/jobs/{job_id}/deadline", 200),
     ("POST", "/api/v1/jobs/{job_id}/close", 200),
     ("GET", "/api/v1/collect/presets", 200), ("PUT", "/api/v1/collect/presets", 200), ("DELETE", "/api/v1/collect/presets/{name}", 200),
-    ("POST", "/api/v1/deadlines/check", 202), ("GET", "/deadlines", 200),
+    ("POST", "/api/v1/deadlines/check", 202), ("POST", "/api/v1/deadlines/stop", 202), ("GET", "/deadlines", 200), ("GET", "/deadlines/results", 200),
 }
 
 
@@ -970,20 +970,47 @@ async def test_deadline_sweep_start_responses(monkeypatch):
         assert (await client.post(path)).status_code == 503
 
 
+async def test_deadline_sweep_stop(monkeypatch):
+    from tests.test_deadline_sweep import sa
+
+    client, sweeper, _, _, _ = sweep_app(monkeypatch, [sa(1), sa(2)])
+    path = "/api/v1/deadlines/stop"
+    gate, collect = asyncio.Event(), sweeper.collector.collect
+
+    async def held(target):  # 확인이 먼저 끝나지 않게 붙잡는다
+        await gate.wait()
+        return await collect(target)
+
+    sweeper.collector.collect = held
+    async with client:
+        assert (await client.post(path)).status_code == 409
+        sweeper.start()
+        assert 'id="deadlines-stop"' in (await client.get("/deadlines/results")).text
+        assert (await client.post(path, headers={"origin": "https://evil.example"})).status_code == 403
+        assert (await client.post(path)).status_code == 202
+        assert "멈춰요" in (await client.get("/deadlines/results")).text
+        gate.set()
+        await sweeper.wait()
+        done = (await client.get("/deadlines/results")).text
+    assert sweeper.sweep.cancelled and sweeper.sweep.checked < 2
+    assert " 중지, " in done and 'id="deadlines-stop"' not in done
+
+
 async def test_deadlines_partial_idle_running_finished(monkeypatch):
     from tests.test_deadline_sweep import sa
 
     client, sweeper, _, _, _ = sweep_app(monkeypatch, [sa(1), "https://www.jobkorea.co.kr/Search/?stext=python"])
     async with client:
-        idle = (await client.get("/deadlines")).text
+        idle = (await client.get("/deadlines/results")).text
         assert "모두 확인" in idle and "data-running" not in idle
-        assert 'id="deadlines-check"' in (await client.get("/")).text
+        assert 'id="deadlines-check"' in (await client.get("/deadlines")).text
+        assert 'id="deadlines-check"' not in (await client.get("/")).text
         sweeper.start()
-        running = (await client.get("/deadlines")).text
+        running = (await client.get("/deadlines/results")).text
         assert "data-running" in running and "확인하는 중" in running and "disabled" in running
         await sweeper.wait()
-        done = (await client.get("/deadlines")).text
-    assert "data-running" not in done and "1/1건 확인" in done and "마감일 바뀜 1건" in done
+        done = (await client.get("/deadlines/results")).text
+    assert "data-running" not in done and "1/1건 확인" in done and "<dt>마감일 바뀜</dt><dd>1</dd>" in done
     assert "지원하지 않는 링크 1건" in done and "공고 0" in done and f'data-job-id="{sweeper.sweep.jobs[0].id}"' in done
 
 
@@ -1000,7 +1027,7 @@ async def test_sweep_job_deadline_check_and_fix(monkeypatch):
         assert check["changed"] and check["fetch_error"] is None and len(sweeper.collector.urls) == 2 and store.writes == []
         done = await client.post(base + "/deadline", json={"deadline": later})
         assert done.status_code == 200 and store.writes == [("page-0", later)]
-        page = (await client.get("/deadlines")).text
+        page = (await client.get("/deadlines/results")).text
     assert "고치기" not in page and "공고 0" in page  # 고친 공고도 결과 목록에 남는다
 
 
@@ -1017,9 +1044,9 @@ async def test_deadlines_end_all_button_counts_unhandled_closed(monkeypatch):
         for check in checks:
             check.update(state="closed", done=None)
         checks[0]["done"] = "지원 단계를 종료로 바꿈"
-        assert "마감된 2건 모두 종료 처리" in (await client.get("/deadlines")).text
+        assert "마감된 2건 모두 종료 처리" in (await client.get("/deadlines/results")).text
         checks[1]["done"] = "지원 단계를 종료로 바꿈"
-        assert "deadlines-end-all" not in (await client.get("/deadlines")).text
+        assert "deadlines-end-all" not in (await client.get("/deadlines/results")).text
 
 
 async def test_collect_results_show_remembered_count(collect_client):

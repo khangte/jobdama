@@ -1,0 +1,2 @@
+/* 배치는 home.css, 태블릿·데스크톱 모양은 theme.css. 이 화면은 태블릿과 데스크톱 전용이라 모바일에서는 목록을 숨긴다 */
+@media(max-width:480px){.deadline-sweep{display:none}}

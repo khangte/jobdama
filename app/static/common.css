@@ -58,3 +58,8 @@ select,textarea{font:inherit}select:focus-visible,textarea:focus-visible{outline
   .job-links { flex-wrap: wrap; }
   .job-links a { display: inline-flex; align-items: center; min-height: 44px; }
 }
+/* 마감 확인은 태블릿과 데스크톱 전용 */
+@media (max-width: 480px) { .topbar .nav .nav-deadlines { display: none; } }
+/* 메뉴가 네 개라 태블릿 폭에서 글자가 접히지 않게 한다 */
+@media (min-width: 481px) and (max-width: 800px) { .topbar .nav { gap: 16px; } .nav a { white-space: nowrap; } }
+@media (min-width: 601px) and (max-width: 660px) { .topbar .nav { gap: 10px; } .topbar .nav a { font-size: 13px; } .topbar .status-button { white-space: nowrap; } }
